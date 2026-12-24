@@ -1,0 +1,28 @@
+
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const env=vm.createContext({});
+const src=fs.readFileSync('web/ship.js','utf8');
+vm.runInContext(src.split('class Ship extends Phaser.Scene')[0],env);
+const visual=kind=>vm.runInContext('basicEnemyVisual('+JSON.stringify({kind})+')',env);
+assert.equal(visual('grunt'),null);
+assert.equal(visual('brood'),null);
+assert.equal(visual('fast').key,'fast0');
+assert.equal(visual('fast').cycle,'fastCycle');
+assert.equal(visual('fast').size,76);
+assert.equal(visual('spitter').key,'spit0');
+assert.equal(visual('spitter').cycle,'cycle4');
+assert.equal(visual('spitter').size,106);
+const asset=fs.readFileSync('web/basic-enemies.png');
+assert.equal(asset.readUInt32BE(16),1376);
+assert.equal(asset.readUInt32BE(20),768);
+assert.ok(asset.equals(fs.readFileSync('docs/basic-enemies.png')));
+for(const dir of ['web','docs']){
+ const ship=fs.readFileSync(dir+'/ship.js','utf8'),guide=fs.readFileSync(dir+'/bestiary.js','utf8'),sw=fs.readFileSync(dir+'/sw.js','utf8'),html=fs.readFileSync(dir+'/index.html','utf8');
+ assert.ok(ship.includes("this.load.image('basicEnemies','basic-enemies.png')"));
+ assert.ok(ship.includes('this.makeBasicEnemyTextures()')&&ship.includes("this.textures.addCanvas((row?'spit':'fast')+i"));
+ assert.ok(ship.includes('variant?.size')&&ship.includes('variant?.key')&&ship.includes('variant?.cycle'));
+ assert.ok(guide.includes("sprite:'fast0'")&&guide.includes("sprite:'spit0'"));
+ assert.ok(sw.includes('/basic-enemies.png'));
+ for(const name of ['ship.js','bestiary.js'])assert.ok(sw.includes(html.match(new RegExp(name.replace('.','\\.')+'\\?v=[^"]+'))[0]));
+}
+console.log('Original grunt preserved, dedicated Firefly sprite atlas and animation routing, visual sizes, cache and bestiary synchronization passed');

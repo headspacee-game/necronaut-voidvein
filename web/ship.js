@@ -1,6 +1,11 @@
 'use strict';
 // Phaser owns the camera, time, animation tracks and depth-sorted scene.
 // The existing combat simulation uses world units, independently of screen DPI.
+function basicEnemyVisual(o){
+ if(o.kind==='fast')return {key:'fast0',cycle:'fastCycle',size:76};
+ if(o.kind==='spitter'||o.special==='spitter')return {key:'spit0',cycle:'cycle4',size:106};
+ return null;
+}
 class Ship extends Phaser.Scene {
  preload(){
 
@@ -8,6 +13,7 @@ class Ship extends Phaser.Scene {
   this.load.spritesheet('jammer','jammer.webp',{frameWidth:128,frameHeight:128});
   this.load.image('mutant','mutant.webp');
   this.load.image('motion','motion.webp');
+  this.load.image('basicEnemies','basic-enemies.png');
   this.load.image('bestiary','bestiary.webp');
   this.load.image('machinery','machinery.webp');
   this.load.image('sections','sections.webp');
@@ -41,7 +47,7 @@ class Ship extends Phaser.Scene {
   if(key.startsWith('mini'))this.textures.addCanvas(key,this.enemyContrast(small,key[4]==='0'?'charge':'elder'));
   else if(key.startsWith('beast'))this.textures.addCanvas(key,this.enemyContrast(small,['leech','shell','elder','charge'][+key[5]]));
   else if(/^run[123]/.test(key)){
-   if(key.startsWith('run1'))this.textures.addCanvas('spit'+key.at(-1),this.enemyContrast(small,'acid'));
+   // Distinct acid and runner frames are created from their own atlas below.;
    this.textures.addCanvas(key,this.enemyContrast(small,key.startsWith('run2')?'charge':key.startsWith('run3')?'elder':'common'));
   }else this.textures.addCanvas(key,small);
   if(key.startsWith('walk')||key.startsWith('mut')){
@@ -51,19 +57,53 @@ class Ship extends Phaser.Scene {
    this.feet[key]=(foot+.5)/small.height
   }
  }
+
+ // The original grunt keeps motion.webp. Fast and acid enemies use an
+ // independent Firefly-generated 4x2 sprite atlas. Only the renderer changes.
+ makeBasicEnemyTextures(){
+  const sheet=this.textures.get('basicEnemies').getSourceImage();
+  const w=Math.floor(sheet.width/4),h=Math.floor(sheet.height/2);
+  for(let row=0;row<2;row++){
+   const frames=[];
+   for(let col=0;col<4;col++){
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const p=c.getContext('2d');p.imageSmoothingEnabled=false;p.drawImage(sheet,col*w,row*h,w,h,0,0,w,h);
+    const pixels=p.getImageData(0,0,w,h),a=pixels.data;
+    let minX=w,minY=h,maxX=-1,maxY=-1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+     const i=(y*w+x)*4,gap=Math.min(a[i],a[i+2])-a[i+1];
+     if(gap>54)a[i+3]=0;
+     else if(gap>6){a[i]=Math.min(a[i],a[i+1]+7);a[i+2]=Math.min(a[i+2],a[i+1]+6);a[i+3]=Math.max(0,255-4*gap)}
+     if(a[i+3]>120){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y)}
+    }
+    p.putImageData(pixels,0,0);
+    if(maxX<minX)throw new Error('Empty basic enemy sprite frame '+row+':'+col);
+    frames.push({c,x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1});
+   }
+   // Normalize uniformly per cycle, preserving proportions and preventing size jitter.
+   const scale=60/Math.max(...frames.map(f=>Math.max(f.w,f.h)));
+   frames.forEach((f,i)=>{
+    const c=document.createElement('canvas');c.width=c.height=80;
+    const p=c.getContext('2d');p.imageSmoothingEnabled=false;
+    const dw=Math.round(f.w*scale),dh=Math.round(f.h*scale);
+    p.drawImage(f.c,f.x,f.y,f.w,f.h,Math.round((80-dw)/2),Math.round((80-dh)/2),dw,dh);
+    this.textures.addCanvas((row?'spit':'fast')+i,this.enemyContrast(c,row?'acid':'fast'));
+   });
+  }
+ }
  enemyContrast(source,kind){
   const c=document.createElement('canvas');c.width=source.width;c.height=source.height;
   const p=c.getContext('2d'),w=c.width,h=c.height;
   p.drawImage(source,0,0);
   const img=p.getImageData(0,0,w,h),d=img.data,old=new Uint8ClampedArray(d);
-  const ink=kind==='leech'?[122,188,164]:kind==='shell'?[150,177,194]:kind==='acid'?[157,163,83]:kind==='charge'?[184,120,85]:kind==='elder'?[160,134,186]:[136,153,149];
+  const ink=kind==='leech'?[122,188,164]:kind==='shell'?[150,177,194]:kind==='acid'?[157,163,83]:kind==='charge'?[184,120,85]:kind==='elder'?[160,134,186]:kind==='fast'?[158,182,186]:[136,153,149];
   const opaque=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&old[(y*w+x)*4+3]>96;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const i=(y*w+x)*4,alpha=old[i+3],edge=!opaque(x-1,y)||!opaque(x+1,y)||!opaque(x,y-1)||!opaque(x,y+1);
    if(alpha>96){
     const l=(old[i]+old[i+1]+old[i+2])/3;
     for(let k=0;k<3;k++){
-     const lifted=old[i+k]*1.23+14;
+     const lifted=kind==='fast'?old[i+k]*1.32+20:old[i+k]*1.23+14;
      d[i+k]=kind==='acid'?lifted*.65+(l*.85+ink[k]*.35)*.35:lifted;
      if(edge)d[i+k]=d[i+k]*.46+ink[k]*.54;
     }
@@ -106,6 +146,8 @@ class Ship extends Phaser.Scene {
    }
    this.anims.create({key:'cycle'+row,frames,frameRate:[11,12,10,5][row],repeat:-1})
   }
+  this.makeBasicEnemyTextures();
+  this.anims.create({key:'fastCycle',frames:[0,1,2,3].map(i=>({key:'fast'+i})),frameRate:12,repeat:-1});
   this.anims.create({key:'cycle4',frames:[0,1,2,3].map(i=>({key:'spit'+i})),frameRate:10,repeat:-1});
   const b=this.textures.get('bestiary').getSourceImage(),bw=Math.floor(b.width/4),bh=Math.floor(b.height/4);
   for(let row=0;row<4;row++){
@@ -187,10 +229,10 @@ class Ship extends Phaser.Scene {
    .setPosition(o.x-Math.cos(o.aim||0)*recoil*5,o.y+8-Math.sin(o.aim||0)*recoil*5).setDepth(o.y).setRotation(0);
  }
  pose(o,hero){
-  const row=hero?0:o.elder?3:o.special==='charger'?2:1,acid=!hero&&o.special==='spitter',beast=({leech:0,shellback:1,whisperer:2,carrier:3,brood:0})[o.kind],mini=o.kind==='warden'?0:o.kind==='choir'?1:null,cycle=mini!=null?'miniCycle'+mini:beast!=null?'beastCycle'+beast:'cycle'+(acid?4:row);
+  const row=hero?0:o.elder?3:o.special==='charger'?2:1,variant=hero?null:basicEnemyVisual(o),beast=({leech:0,shellback:1,whisperer:2,carrier:3,brood:0})[o.kind],mini=o.kind==='warden'?0:o.kind==='choir'?1:null,cycle=mini!=null?'miniCycle'+mini:beast!=null?'beastCycle'+beast:(variant?.cycle??'cycle'+row);
   let s=this.units.get(o);
   if(!s){
-   s=this.add.sprite(o.x,o.y,hero?'walk30':mini!=null?'mini'+mini+'0':beast!=null?'beast'+beast+'0':acid?'spit0':'run'+row+'0');
+   s=this.add.sprite(o.x,o.y,hero?'walk30':mini!=null?'mini'+mini+'0':beast!=null?'beast'+beast+'0':(variant?.key??'run'+row+'0'));
    if(!hero)s.play(cycle);
    this.units.set(o,s)
   }
@@ -202,7 +244,7 @@ class Ship extends Phaser.Scene {
     .setFlipX(o.x>game.p.x).setPosition(o.x,o.y).setDepth(o.y).setRotation(0);
    return
   }
-  const size=({leech:92,shellback:123,whisperer:122,carrier:117,brood:48,warden:165,choir:156})[o.kind]??[105,o.fast?76:85,105,206][row],dir=o.dir||0;
+  const size=variant?.size??({leech:92,shellback:123,whisperer:122,carrier:117,brood:48,warden:165,choir:156})[o.kind]??[105,o.fast?76:85,105,206][row],dir=o.dir||0;
   const wind=o.state==='windup'||!!(o.elder||o.mini)&&(o.marks?.length>0||o.lanes?.length>0||!!o.volley),stunned=o.stunUntil>game.t,stagger=o.recoilUntil>game.t,facing=Math.cos(dir)<0?-1:1;
   if(!s.anims.isPlaying)s.play(cycle);
   s.anims.timeScale=mode!=='playing'||wind||stunned||stagger||o.state==='recover'||o.recoverUntil>game.t?0:o.state==='charge'?1.9:o.fast?1.3:1;
