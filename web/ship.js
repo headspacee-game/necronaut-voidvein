@@ -19,7 +19,7 @@ function basicEnemyMoving(state,o,t){
  return t-state.last<.14;
 }
 function basicEnemyVisual(o){
- if(o.kind==='fast')return {key:'fast0',cycle:'fastCycle',size:76};
+ if(o.kind==='grunt')return {key:'fast0',cycle:'fastCycle',size:85};
  if(o.kind==='spitter'||o.special==='spitter')return {key:'spit0',cycle:'cycle4',size:106};
  return null;
 }
@@ -163,7 +163,7 @@ class Ship extends Phaser.Scene {
    this.anims.create({key:'cycle'+row,frames,frameRate:[11,12,10,5][row],repeat:-1})
   }
   this.makeBasicEnemyTextures();
-  this.anims.create({key:'fastCycle',frames:[0,1,2,3].map(i=>({key:'fast'+i})),frameRate:11,repeat:-1});
+  this.anims.create({key:'fastCycle',frames:[0,1,2,3].map(i=>({key:'fast'+i})),frameRate:8,repeat:-1});
   this.anims.create({key:'cycle4',frames:[0,1,2,3].map(i=>({key:'spit'+i})),frameRate:7,repeat:-1});
   const b=this.textures.get('bestiary').getSourceImage(),bw=Math.floor(b.width/4),bh=Math.floor(b.height/4);
   for(let row=0;row<4;row++){

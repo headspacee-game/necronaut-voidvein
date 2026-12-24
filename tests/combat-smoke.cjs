@@ -25,4 +25,15 @@ run('start();game.shotgun=1;game.enemies=[{x:868,y:570,hp:300,r:15,speed:0,hit:0
 assert.equal(run('game.shots.length'),5);assert.equal(run('game.flashes[0].kind'),'shotgun');assert.equal(run('new Set(game.shots.map(b=>b.blast)).size'),1);
 run('start();game.coil=1;game.enemies=[{x:868,y:570,hp:300,r:15,speed:0,hit:0}];step(.025)');
 assert.ok(run('game.enemies[0].stunUntil>game.t&&game.arcs.length===1'));
+run('start();globalThis.acidEnemy={x:game.p.x,y:game.p.y,r:16,hp:1,kind:"spitter",special:"spitter"};game.enemies=[acidEnemy];damageEnemy(acidEnemy,99,"rifle",0);damageEnemy(acidEnemy,99,"rifle",0)');
+assert.equal(run('game.acidPools.length'),1,'one pool on death');
+assert.equal(run('game.p.hp'),100,'no unavoidable instant damage');
+run('game.t=.44;acidPoolStep(game)');assert.equal(run('game.p.hp'),100);
+run('game.t=.46;acidPoolStep(game)');assert.equal(run('game.p.hp'),94);
+run('game.p.hit=0;game.t=.8;acidPoolStep(game)');assert.equal(run('game.p.hp'),94);
+run('game.t=1.32;game.dashActive=true;acidPoolStep(game)');assert.equal(run('game.p.hp'),94);
+run('game.dashActive=false;acidPoolStep(game)');assert.equal(run('game.p.hp'),88);
+run('game.t=4.51;game.p.hit=0;acidPoolStep(game)');assert.equal(run('game.acidPools.length'),0);
+assert.equal(run('game.p.hp'),88);
+run('start()');assert.equal(run('game.acidPools.length'),0);
 console.log('Combat: per-blast impulse, wall collision, stun cooldown, boss resistance, muzzle events and coil passed');

@@ -13,11 +13,11 @@ assert.equal(evaluate('basicEnemyFacing(.6,true)'),false);
 assert.equal(evaluate('basicEnemyFacing(-.6,false)'),true);
 assert.equal(evaluate('(()=>{const s={};basicEnemyMoving(s,{x:0,y:0},0);return basicEnemyMoving(s,{x:0,y:0},.2)})()'),false);
 assert.equal(evaluate('(()=>{const s={};basicEnemyMoving(s,{x:0,y:0},0);return basicEnemyMoving(s,{x:5,y:0},.2)})()'),true);
-assert.equal(visual('grunt'),null);
+assert.equal(visual('grunt').key,'fast0');
+assert.equal(visual('grunt').cycle,'fastCycle');
+assert.equal(visual('grunt').size,85);
 assert.equal(visual('brood'),null);
-assert.equal(visual('fast').key,'fast0');
-assert.equal(visual('fast').cycle,'fastCycle');
-assert.equal(visual('fast').size,76);
+assert.equal(visual('fast'),null);
 assert.equal(visual('spitter').key,'spit0');
 assert.equal(visual('spitter').cycle,'cycle4');
 assert.equal(visual('spitter').size,106);
@@ -30,8 +30,8 @@ for(const dir of ['web','docs']){
  assert.ok(ship.includes("this.load.image('basicEnemies','basic-enemies.png')"));
  assert.ok(ship.includes('this.makeBasicEnemyTextures()')&&ship.includes("this.textures.addCanvas((row?'spit':'fast')+i"));
  assert.ok(ship.includes('variant?.size')&&ship.includes('variant?.key')&&ship.includes('variant?.cycle'));
- assert.ok(guide.includes("sprite:'fast0'")&&guide.includes("sprite:'spit0'"));
+ assert.ok(/id:'grunt'[^\n]*sprite:'fast0'/.test(guide)&&/id:'fast'[^\n]*sprite:'run10'/.test(guide)&&guide.includes("sprite:'spit0'"));
  assert.ok(sw.includes('/basic-enemies.png'));
  for(const name of ['ship.js','bestiary.js'])assert.ok(sw.includes(html.match(new RegExp(name.replace('.','\\.')+'\\?v=[^"]+'))[0]));
 }
-console.log('Original grunt preserved, dedicated Firefly sprite atlas and animation routing, visual sizes, cache and bestiary synchronization passed');
+console.log('Swapped grunt/runner visuals, registered Firefly animation, visual sizes, cache and bestiary synchronization passed');
