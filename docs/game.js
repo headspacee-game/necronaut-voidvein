@@ -519,7 +519,7 @@ function acidPoolStep(g){
  g.acidPools=pools.filter(q=>g.t<q.until);
  if(g.t<(g.acidNextHitAt??0))return;
  for(const q of g.acidPools){
-  if(g.t<q.next||dist(g.p,q)>q.r||!clearPath(q,g.p,2))continue;
+  if(g.t<q.next||dist(g.p,q)>acidEdge(q,Math.atan2(g.p.y-q.y,g.p.x-q.x))||!clearPath(q,g.p,2))continue;
   // The existing hit protection/dash immunity also prevents overlapping puddle damage stacks.
   if(hurt(ACID_POOL.damage)){g.acidNextHitAt=q.next=g.t+ACID_POOL.interval;break}
  }
@@ -1563,33 +1563,57 @@ function drawExpeditionTarget(g){
  ctx.fillText(label,x,y-radius-9);
  ctx.restore();
 }
+function acidEdge(q,a){
+ const seed=(q.x*.013+q.y*.021)%6.283;
+ return q.r-3+3.8*Math.sin(a*5+seed)+3.2*Math.cos(a*3-seed)+1.8*Math.sin(a*9+seed);
+}
 function acidPoolCanvas(q){
- const pad=q.r+4,c=document.createElement('canvas');c.width=c.height=pad*2;
+ const pad=q.r+12,c=document.createElement('canvas');c.width=c.height=pad*2;
  const p=c.getContext('2d');
- for(let y=-q.r;y<=q.r;y+=5)for(let x=-q.r;x<=q.r;x+=5){
-  const d=Math.hypot(x,y),edge=q.r+2*Math.sin(x*.18+y*.22),point={x:q.x+x,y:q.y+y};
-  if(d>edge||blocked(point.x,point.y,1)||!clearPath(q,point,1))continue;
-  const n=Math.abs(Math.sin(x*17+y*31+q.x)*433)%1;
-  p.fillStyle=d>q.r-6?'#bdd94e':n>.88?'#a5b939':n>.62?'#596f24':'#354c1b';
-  p.fillRect(pad+x-2,pad+y-2,5,5);
+ // Layered, hand-pixel-style wet stain: organic shoreline, dark undercut,
+ // coherent olive clusters and broken specular reflections instead of noise tiles.
+ for(let y=-pad+2;y<pad-2;y+=3)for(let x=-pad+2;x<pad-2;x+=3){
+  const a=Math.atan2(y,x),d=Math.hypot(x,y),rim=acidEdge(q,a)-d,point={x:q.x+x,y:q.y+y};
+  if(rim<0||blocked(point.x,point.y,1)||!clearPath(q,point,1))continue;
+  const swells=Math.sin(x*.14+y*.19)+Math.cos(x*.09-y*.24)+Math.sin(x*.22-y*.08);
+  const sheen=Math.sin(y*.49+x*.11+Math.cos(x*.24)*1.4);
+  let color;
+  if(rim<2.2)color='#132716';
+  else if(rim<5.5)color=swells>.1?'#879c41':'#485d28';
+  else if(rim<8&&sheen>.56)color='#b1c960';
+  else if(swells>1.45&&sheen>.5)color='#829c48';
+  else if(swells>.9)color='#4d682b';
+  else if(swells>-.4)color='#334d24';
+  else color='#203920';
+  p.fillStyle=color;p.fillRect(pad+x-1,pad+y-1,3,3);
  }
  return c;
 }
 function drawAcidPools(g){
  for(const q of g.acidPools??[]){
-  const age=g.t-q.at,life=q.until-g.t,fade=Math.min(1,life/.5),grace=age<ACID_POOL.grace;
+  const age=g.t-q.at,life=q.until-g.t,fade=Math.min(1,life/.65),grace=age<ACID_POOL.grace;
   ctx.save();ctx.globalAlpha=fade;
-  // Cache static pixels once; one draw call per pool.
-  const ground=q.canvas??=acidPoolCanvas(q),pad=q.r+4;
-  ctx.globalAlpha=fade*(grace?.47:.79);ctx.drawImage(ground,Math.round(q.x-pad),Math.round(q.y-pad));ctx.globalAlpha=fade;
+  if(settings.quality!=='low')tileLight(q.x,q.y,q.r+20,'#738c32',fade*(grace?.1:.19));
+  const ground=q.canvas??=acidPoolCanvas(q),pad=q.r+12;
+  ctx.globalAlpha=fade*(grace?.72:1);ctx.drawImage(ground,Math.round(q.x-pad),Math.round(q.y-pad));ctx.globalAlpha=fade;
   if(age<.32){
    const u=age/.32;
-   fxSprite('flash',q.x,q.y-12,3+u*5,0,'acid',1-u);
-   for(let i=0;i<8;i++){const a=i*Math.PI/4;fxSprite('spit',q.x+Math.cos(a)*q.r*u,q.y+Math.sin(a)*q.r*u-8,1.7,a,'acid',1-u)}
+   fxSprite('flash',q.x,q.y-12,2.2+u*3.5,0,'acid',1-u);
+   for(let i=0;i<8;i++){const a=i*Math.PI/4;fxSprite('spit',q.x+Math.cos(a)*q.r*u,q.y+Math.sin(a)*q.r*u-8,1.4,a,'acid',1-u)}
   }
-  if(!grace)for(let i=0;i<7;i++){
-   const a=i*2.4+q.x*.03,r=13+(i*17)%32,x=q.x+Math.cos(a)*r,y=q.y+Math.sin(a)*r;
-   if(!blocked(x,y,1)&&clearPath(q,{x,y},1)){const pulse=(age*1.7+i*.33)%1;ctx.globalAlpha=fade*(1-pulse);rect(x,y-pulse*7,3,3,'#edff89')}
+  if(!grace)for(let i=0;i<8;i++){
+   const a=i*2.4+q.x*.03,r=10+(i*17)%32,x=q.x+Math.cos(a)*r,y=q.y+Math.sin(a)*r;
+   if(!blocked(x,y,1)&&clearPath(q,{x,y},1)){
+    const u=(age*.85+i*.37)%1;
+    if(u<.72){
+     const k=1+Math.floor(u*2);ctx.globalAlpha=fade*.8;
+     rect(x-k,y-k,k*2+2,k*2+2,'#26391d');
+     rect(x-k,y-k,k+1,1,'#b8cf6a');
+     rect(x+k,y,1,2,'#6b8840');
+    }else{
+     ctx.globalAlpha=fade*(1-u)*2;rect(x,y-3-u*6,2,2,'#e1f5a0');
+    }
+   }
   }
   ctx.restore();
  }
