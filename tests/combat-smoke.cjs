@@ -33,6 +33,8 @@ run('game.t=.46;acidPoolStep(game)');assert.equal(run('game.p.hp'),94);
 run('game.p.hit=0;game.t=.8;acidPoolStep(game)');assert.equal(run('game.p.hp'),94);
 run('game.t=1.32;game.dashActive=true;acidPoolStep(game)');assert.equal(run('game.p.hp'),94);
 run('game.dashActive=false;acidPoolStep(game)');assert.equal(run('game.p.hp'),88);
+run('game.acidPools.push({...game.acidPools[0],next:0});game.t=2;game.p.hit=0;acidPoolStep(game)');
+assert.equal(run('game.p.hp'),88,'overlapping pools share the same damage interval');
 run('game.t=4.51;game.p.hit=0;acidPoolStep(game)');assert.equal(run('game.acidPools.length'),0);
 assert.equal(run('game.p.hp'),88);
 run('start()');assert.equal(run('game.acidPools.length'),0);

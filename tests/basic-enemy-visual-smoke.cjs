@@ -29,6 +29,7 @@ for(const dir of ['web','docs']){
  const ship=fs.readFileSync(dir+'/ship.js','utf8'),guide=fs.readFileSync(dir+'/bestiary.js','utf8'),sw=fs.readFileSync(dir+'/sw.js','utf8'),html=fs.readFileSync(dir+'/index.html','utf8');
  assert.ok(ship.includes("this.load.image('basicEnemies','basic-enemies.png')"));
  assert.ok(ship.includes('this.makeBasicEnemyTextures()')&&ship.includes("this.textures.addCanvas((row?'spit':'fast')+i"));
+ assert.ok(ship.includes("gait=!!variant||o.kind==='fast'")&&ship.includes('moving=gait?basicEnemyMoving'));
  assert.ok(ship.includes('variant?.size')&&ship.includes('variant?.key')&&ship.includes('variant?.cycle'));
  assert.ok(/id:'grunt'[^\n]*sprite:'fast0'/.test(guide)&&/id:'fast'[^\n]*sprite:'run10'/.test(guide)&&guide.includes("sprite:'spit0'"));
  assert.ok(sw.includes('/basic-enemies.png'));

@@ -261,9 +261,9 @@ class Ship extends Phaser.Scene {
    return
   }
   const size=variant?.size??({leech:92,shellback:123,whisperer:122,carrier:117,brood:48,warden:165,choir:156})[o.kind]??[105,o.fast?76:85,105,206][row],dir=o.dir||0;
-  const wind=o.state==='windup'||!!(o.elder||o.mini)&&(o.marks?.length>0||o.lanes?.length>0||!!o.volley),stunned=o.stunUntil>game.t,stagger=o.recoilUntil>game.t,facing=(variant?basicEnemyFacing(Math.cos(dir),s.flipX):Math.cos(dir)<0)?-1:1;
+  const wind=o.state==='windup'||!!(o.elder||o.mini)&&(o.marks?.length>0||o.lanes?.length>0||!!o.volley),stunned=o.stunUntil>game.t,stagger=o.recoilUntil>game.t,gait=!!variant||o.kind==='fast',facing=(gait?basicEnemyFacing(Math.cos(dir),s.flipX):Math.cos(dir)<0)?-1:1;
   if(!s.anims.isPlaying)s.play(cycle);
-  const moving=variant?basicEnemyMoving(s.basicMotion??={},o,game.t):true;
+  const moving=gait?basicEnemyMoving(s.basicMotion??={},o,game.t):true;
   s.anims.timeScale=mode!=='playing'||wind||stunned||stagger||!moving||o.state==='recover'||o.recoverUntil>game.t?0:o.state==='charge'?1.9:variant?1:o.fast?1.3:1;
   const recoil=Math.max(0,(o.hit||0)/.14);
   const bob=o.elder?Math.sin(game.t*2)*7:o.kind==='whisperer'?-12+Math.sin(game.t*3)*6:0;
