@@ -1,6 +1,23 @@
 'use strict';
 // Phaser owns the camera, time, animation tracks and depth-sorted scene.
 // The existing combat simulation uses world units, independently of screen DPI.
+// A single registration rectangle for the entire atlas row keeps the torso
+// in the same place as limbs extend and retract, preserving the drawn footfall.
+function basicEnemyRegistration(frames){
+ const x=Math.min(...frames.map(f=>f.x)),y=Math.min(...frames.map(f=>f.y));
+ const w=Math.max(...frames.map(f=>f.x+f.w))-x,h=Math.max(...frames.map(f=>f.y+f.h))-y;
+ const scale=60/Math.max(w,h);
+ return {x,y,w,h,dw:Math.round(w*scale),dh:Math.round(h*scale)};
+}
+function basicEnemyFacing(cos,flipped){
+ return cos<-.18?true:cos>.18?false:flipped;
+}
+function basicEnemyMoving(state,o,t){
+ if(state.x===undefined||Math.hypot(o.x-state.x,o.y-state.y)>.12){
+  state.x=o.x;state.y=o.y;state.last=t;
+ }
+ return t-state.last<.14;
+}
 function basicEnemyVisual(o){
  if(o.kind==='fast')return {key:'fast0',cycle:'fastCycle',size:76};
  if(o.kind==='spitter'||o.special==='spitter')return {key:'spit0',cycle:'cycle4',size:106};
@@ -80,13 +97,12 @@ class Ship extends Phaser.Scene {
     if(maxX<minX)throw new Error('Empty basic enemy sprite frame '+row+':'+col);
     frames.push({c,x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1});
    }
-   // Normalize uniformly per cycle, preserving proportions and preventing size jitter.
-   const scale=60/Math.max(...frames.map(f=>Math.max(f.w,f.h)));
+   // Keep original per-cell registration instead of re-centering individual silhouettes.
+   const {x,y,w:rw,h:rh,dw,dh}=basicEnemyRegistration(frames);
    frames.forEach((f,i)=>{
     const c=document.createElement('canvas');c.width=c.height=80;
     const p=c.getContext('2d');p.imageSmoothingEnabled=false;
-    const dw=Math.round(f.w*scale),dh=Math.round(f.h*scale);
-    p.drawImage(f.c,f.x,f.y,f.w,f.h,Math.round((80-dw)/2),Math.round((80-dh)/2),dw,dh);
+    p.drawImage(f.c,x,y,rw,rh,Math.round((80-dw)/2),Math.round((80-dh)/2),dw,dh);
     this.textures.addCanvas((row?'spit':'fast')+i,this.enemyContrast(c,row?'acid':'fast'));
    });
   }
@@ -147,8 +163,8 @@ class Ship extends Phaser.Scene {
    this.anims.create({key:'cycle'+row,frames,frameRate:[11,12,10,5][row],repeat:-1})
   }
   this.makeBasicEnemyTextures();
-  this.anims.create({key:'fastCycle',frames:[0,1,2,3].map(i=>({key:'fast'+i})),frameRate:12,repeat:-1});
-  this.anims.create({key:'cycle4',frames:[0,1,2,3].map(i=>({key:'spit'+i})),frameRate:10,repeat:-1});
+  this.anims.create({key:'fastCycle',frames:[0,1,2,3].map(i=>({key:'fast'+i})),frameRate:11,repeat:-1});
+  this.anims.create({key:'cycle4',frames:[0,1,2,3].map(i=>({key:'spit'+i})),frameRate:7,repeat:-1});
   const b=this.textures.get('bestiary').getSourceImage(),bw=Math.floor(b.width/4),bh=Math.floor(b.height/4);
   for(let row=0;row<4;row++){
    const frames=[];
@@ -245,9 +261,10 @@ class Ship extends Phaser.Scene {
    return
   }
   const size=variant?.size??({leech:92,shellback:123,whisperer:122,carrier:117,brood:48,warden:165,choir:156})[o.kind]??[105,o.fast?76:85,105,206][row],dir=o.dir||0;
-  const wind=o.state==='windup'||!!(o.elder||o.mini)&&(o.marks?.length>0||o.lanes?.length>0||!!o.volley),stunned=o.stunUntil>game.t,stagger=o.recoilUntil>game.t,facing=Math.cos(dir)<0?-1:1;
+  const wind=o.state==='windup'||!!(o.elder||o.mini)&&(o.marks?.length>0||o.lanes?.length>0||!!o.volley),stunned=o.stunUntil>game.t,stagger=o.recoilUntil>game.t,facing=(variant?basicEnemyFacing(Math.cos(dir),s.flipX):Math.cos(dir)<0)?-1:1;
   if(!s.anims.isPlaying)s.play(cycle);
-  s.anims.timeScale=mode!=='playing'||wind||stunned||stagger||o.state==='recover'||o.recoverUntil>game.t?0:o.state==='charge'?1.9:o.fast?1.3:1;
+  const moving=variant?basicEnemyMoving(s.basicMotion??={},o,game.t):true;
+  s.anims.timeScale=mode!=='playing'||wind||stunned||stagger||!moving||o.state==='recover'||o.recoverUntil>game.t?0:o.state==='charge'?1.9:variant?1:o.fast?1.3:1;
   const recoil=Math.max(0,(o.hit||0)/.14);
   const bob=o.elder?Math.sin(game.t*2)*7:o.kind==='whisperer'?-12+Math.sin(game.t*3)*6:0;
   const phase=wind?clamp(1-(o.wind??.45)/(o.windTotal||.7),0,1):0,charging=o.state==='charge',spit=o.special==='spitter'&&game.t-(o.attackAt??-10)<.22;
