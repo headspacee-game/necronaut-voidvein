@@ -1,9 +1,9 @@
 'use strict';
 // Only the primary game's own assets are cached. Live rankings and archived versions are never intercepted.
-const CACHE='necronaut-pages-190d118';
+const CACHE='necronaut-pages-190d119';
 const FILES=['./','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable.png','./apple-touch-icon.png','./apple-touch-icon-167.png','./apple-touch-icon-152.png','./favicon-32.png',
- './style.css?v=190d1compact','./rewards.css?v=190d118','./audio.js?v=190d1compact','./leaderboard.js?v=190d1compact','./ink.js?v=190d1compact','./phaser.js',
- './ship-world.js?v=190d118','./game.js?v=190d118','./room.js?v=190d118','./hero.js?v=190d1compact','./fx.js?v=190d110','./ship.js?v=190d116','./bestiary.css?v=190d18','./bestiary.js?v=190d114','./app-shell.js?v=190d1compact',
+ './style.css?v=190d1compact','./rewards.css?v=190d119','./audio.js?v=190d1compact','./leaderboard.js?v=190d1compact','./ink.js?v=190d1compact','./phaser.js',
+ './ship-world.js?v=190d119','./game.js?v=190d119','./room.js?v=190d119','./hero.js?v=190d1compact','./fx.js?v=190d110','./ship.js?v=190d116','./bestiary.css?v=190d18','./bestiary.js?v=190d114','./app-shell.js?v=190d1compact',
  './walk.webp','./jammer.webp','./mutant.webp','./motion.webp','./basic-enemies.png','./bestiary.webp','./machinery.webp','./sections.webp','./miniboss.webp','./centerpieces.webp'];
 const paths=new Set(FILES.map(p=>new URL(p,self.registration.scope).pathname));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
