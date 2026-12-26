@@ -144,3 +144,19 @@ run('start("ship");extract()');yes('game.resultRecord.won&&!game.secretStarter&&
 storage.delete(LAB);run('start("ship");goCard();labMissionStep(game,0)');denyWrite=true;run('extract()');denyWrite=false;
 yes('game.resultRecord.won&&!game.secretBank.saved&&!readLabProgress().unlocked');
 console.log('secret-lab: defensive persistence, physical/nav gate, extraction-only card/archive, attacks/retreat/pause, independent starter score, baseline evacuation verified');
+
+ // The approved atlas must contain two registered square frames with transparent palette entries.
+ const atlas=fs.readFileSync('web/secret-archon.png');
+ assert.equal(atlas.readUInt32BE(16),448);assert.equal(atlas.readUInt32BE(20),224);
+ assert.ok(atlas.includes(Buffer.from('tRNS'))||[4,6].includes(atlas[25]),'atlas has transparency');
+ const cache=fs.readFileSync('web/sw.js','utf8');
+ assert.match(cache,/secret-archon\.png\?v=190d124archon/);
+ assert.match(fs.readFileSync('web/index.html','utf8'),/secret-lab\.js\?v=190d124archon/);
+ // Exact vulnerability state selects the image frame; missing/incorrect image remains safe.
+ run('secretBossAtlas=null');yes('!drawSecretBossAtlas({recoverUntil:1},0)');
+ run('secretBossAtlas={complete:false,naturalWidth:448,naturalHeight:224}');yes('!drawSecretBossAtlas({recoverUntil:1},0)');
+ run('secretBossAtlas={complete:true,naturalWidth:400,naturalHeight:224}');yes('!drawSecretBossAtlas({recoverUntil:1},0)');
+ run('secretBossAtlas={complete:true,naturalWidth:448,naturalHeight:224};ctx.drawImage=(...args)=>{globalThis.archonDraw=args};ctx.imageSmoothingEnabled=true');
+ yes('drawSecretBossAtlas({recoverUntil:1},1)&&archonDraw[1]===0&&archonDraw[3]===224&&archonDraw[5]===-104&&archonDraw[7]===208&&!ctx.imageSmoothingEnabled');
+ yes('drawSecretBossAtlas({recoverUntil:1.01},1)&&archonDraw[1]===224&&archonDraw[3]===224&&archonDraw[5]===-104&&archonDraw[7]===208');
+ console.log('secret-lab art: atlas registration, transparency, cached asset, real vulnerability frame, nearest-neighbor and fallback verified');

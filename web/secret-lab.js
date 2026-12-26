@@ -3,6 +3,17 @@
 // boss gate, wave schedule, score, or persistent unlocks.
 const SECRET_BOSS_NAME='Нулевой Архонт';
 const SECRET_BOSS_HP=1550;
+const SECRET_ARCHON_CELL=224,SECRET_ARCHON_SIZE=208;
+let secretBossAtlas=typeof Image==='function'?new Image():null;
+if(secretBossAtlas)secretBossAtlas.src='secret-archon.png?v=190d124archon';
+function drawSecretBossAtlas(b,t){
+ const image=secretBossAtlas,cell=SECRET_ARCHON_CELL,size=SECRET_ARCHON_SIZE;
+ if(!image?.complete||image.naturalWidth!==cell*2||image.naturalHeight!==cell)return false;
+ const frame=secretCoreOpen(b,t)?1:0;
+ ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(image,frame*cell,0,cell,cell,-size/2,-101,size,size);
+ return true;
+}
 const secretRange=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const secretLabRoom=(world,p)=>!!world?.lab?.contains?.(p.x,p.y);
 function isCurrentSecretBoss(g,b){
@@ -159,6 +170,7 @@ function drawSecretBoss(g){
  // Orthographic asymmetric hull: a blackened head, hard plated mantle, one
  // fused cable arm and a segmented throat. No humanoid torso or wings.
  ctx.fillStyle='#05090d88';ctx.beginPath();ctx.ellipse(4,17,71,43,0,0,Math.PI*2);ctx.fill();
+ if(!drawSecretBossAtlas(b,t)){
  const sway=Math.round(Math.sin(t*4.4)*1.5),charge=b.cast&&!b.cast.fired;
  const tips=[[-10,7,-15,14],[-7,10,-10,19],[-3,11,-4,20],[2,11,5,19],[7,10,12,16],[10,7,18,11]];
  for(let i=0;i<tips.length;i++){
@@ -197,12 +209,13 @@ function drawSecretBoss(g){
  block(-1,0,2,4,open?'#ffffff':charge?'#f2c5ef':'#78a5a9');
  if(!open){block(-4,1,3,1,'#21363d');block(2,2,3,1,'#21363d')}
  block(-4,8,2,2,'#b7b299');block(3,8,2,2,'#9a9f91');
+ }
  // Visible tell and health; compact enough not to cover the player.
  const y=-101;
  rect(-59,y,118,9,'#061015');
  rect(-57,y+2,114*Math.max(0,b.hp/b.max),5,open?'#b8f4ec':'#ba85c5');
  rect(-59,y,118,1,'#93b7b2');
  ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle='#d5dad6';ctx.fillText(SECRET_BOSS_NAME,0,y-3);
- if(open){ctx.font='bold 10px sans-serif';ctx.fillStyle='#b8f4ec';ctx.fillText('ЯДРО ОТКРЫТО',0,y+23)}
+ if(open){ctx.font='bold 10px sans-serif';ctx.fillStyle='#b8f4ec';ctx.fillText('ЯДРО ОТКРЫТО',0,y-18)}
  ctx.restore();
 }
