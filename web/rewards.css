@@ -37,3 +37,14 @@
 @media (orientation:landscape) and (max-height:520px){
  #app #hud #missionHint{grid-column:1/-1;grid-row:5;font-size:11px;margin:0}
 }
+
+#app #panel.briefingPanel{gap:9px}
+#app #panel.briefingPanel h2{margin-bottom:2px}
+#app #panel .briefingBlock{padding:9px 10px;border:1px solid #405d50;background:#10211bb0;border-radius:4px}
+#app #panel .briefingBlock b{font-size:13px;color:#e3cda4}
+#app #panel .briefingBlock p{margin:4px 0 0;font-size:14px;line-height:1.35;color:#e2eee4}
+@media (orientation:landscape) and (max-height:520px){
+ #app #panel.briefingPanel{gap:6px;padding:12px}
+ #app #panel .briefingBlock{padding:5px 8px}
+ #app #panel .briefingBlock p{font-size:13px;line-height:1.25}
+}

@@ -8,7 +8,7 @@ for(const dir of ['web','docs']){
  for(const f of ['audio','ink','ship-world'])run(fs.readFileSync(dir+'/'+f+'.js','utf8'));
  run('const ranking={nick:"QA",playerId:"test",score:()=>0};');
  const source=fs.readFileSync(dir+'/game.js','utf8');run(source);
- assert.match(source,/nick\.focus\(\);return\}start\('ship'\)/);
+ assert.match(source,/nick\.focus\(\);return\}requestRun\(\)/);
  run("start('ship');");
  assert.equal(run('game.seamless&&!!shipWorld'),true);
  // Old machine footprints and new corridor rails use the same world frame.

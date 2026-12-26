@@ -18,15 +18,19 @@ for(const dir of ['web','docs']){
  const panel=els.get('panel');
  assert.ok(panel.children.some(b=>b.textContent==='Начать забег'));
  assert.ok(!panel.children.some(b=>/экспедиц|ящик/i.test(b.textContent)));
- panel.children.find(b=>b.textContent==='Начать забег').listeners.click();
- assert.equal(run("game.seamless&&escapePhase(game)==='systems'"),true);
+ const click=label=>panel.children.findLast(b=>b.textContent===label).listeners.click();
+ click('Начать забег');assert.equal(run("mode==='briefing'&&game===null"),true);
+ assert.match(panel.innerHTML,/WASD.*Стрельба автоматическая/);assert.equal(storage.get('eh-briefing-confirmed-v1'),undefined);
+ run('step(60)');assert.equal(run("mode==='briefing'&&game===null"),true);
+ click('Назад');assert.equal(run("mode==='menu'&&game===null"),true);assert.equal(storage.get('eh-briefing-confirmed-v1'),undefined);
+ env.navigator.maxTouchPoints=2;click('Начать забег');assert.match(panel.innerHTML,/Второй палец.*Стрельба автоматическая/);
+ click('Назад');run('settings.dashMode="fixed"');click('Начать забег');assert.match(panel.innerHTML,/Кнопка «Рывок»/);
+ click('Назад');run('settings.dashMode="dynamic"');env.navigator.maxTouchPoints=0;click('Начать забег');
+ click('Понятно, начать');assert.equal(storage.get('eh-briefing-confirmed-v1'),'1');
+ assert.equal(run("game.seamless&&escapePhase(game)==='systems'&&game.t===0&&game.enemies.length===0"),true);
  assert.match(els.get('missionStatus').textContent,/Реактор ↑ реле 0\/3 · Медблок ← капсулы 0\/2 · Грузовой → ячейка/);
- assert.match(els.get('missionHint').textContent,/WASD.*автоатака/);
- assert.equal(storage.get('eh-briefing-seen'),'1');
- env.navigator.maxTouchPoints=2;assert.match(run('escapeHint(game)'),/2-й палец.*автоатака/);
- run('settings.dashMode="fixed"');assert.match(run('escapeHint(game)'),/кнопка «Рывок»/);
- run('settings.dashMode="dynamic"');env.navigator.maxTouchPoints=0;
- run('game.t=12;updateHud()');assert.match(els.get('missionHint').textContent,/подходите к меткам/);run('game.t=0');
+ assert.match(els.get('missionHint').textContent,/подходите к меткам/);
+ run('menu()');click('Начать забег');assert.equal(run("mode==='playing'&&game.t===0"),true);
  assert.equal(run('Object.keys(escapeSites).every(key=>{const p=escapePoint(key);return !blocked(p.x,p.y,R)&&shipWorld.zone(p.x,p.y)===p.deck&&nearestCell(p,R,navField(game.p).d)>=0})'),true);
  // Scripted positions and quiet conditions isolate mission state machines from random combat.
  run(`function quiet(){Object.assign(game,{spawn:Infinity,nextAnomaly:Infinity,ghostAt:Infinity,nextPool:Infinity,
