@@ -231,8 +231,8 @@ class Ship extends Phaser.Scene {
   refreshGuideSprites();
   this.layer(-10010,()=>{this.floor()});
   this.layer(-10005,()=>{if(game)drawGround()});
-  this.layer(H+20,()=>{if(game)this.air()});
-  this.layer(H+30,()=>{if(game)screenEffects();else {ctx.fillStyle='#03090786';ctx.fillRect(0,0,vw,vh)}},true);
+  this.layer(1820,()=>{if(game)this.air()});
+  this.layer(1830,()=>{if(game)screenEffects();else {ctx.fillStyle='#03090786';ctx.fillRect(0,0,vw,vh)}},true);
   fit()
  }
  refreshProps(){
@@ -267,7 +267,7 @@ class Ship extends Phaser.Scene {
   cam.setZoom(scale*canvas.width/vw).centerOn(cx+worldw/2+kick*(Math.random()-.5),cy+worldh/2+kick*(Math.random()-.5));
   const all=new Set([p,...game.enemies]);
   for(const [o,s] of this.units)if(!all.has(o)){s.destroy();this.units.delete(o)}
-  for(const o of all)this.pose(o,o===p);
+  for(const o of all)if(!o.secretBoss)this.pose(o,o===p);
   // Props remain opaque. Display-list depth uses their footprint coordinate.
   this.props.forEach(s=>s.setAlpha(1));
   if(game.moving&&!game.dashActive&&game.t>this.lastStep+.165){
@@ -354,16 +354,18 @@ class Ship extends Phaser.Scene {
  }
  air(){
   const p=game.p,t=game.t;
+  if(typeof drawSecretBoss==="function")drawSecretBoss(game);
   for(const [o] of this.units)if(o.hit>0)tileLight(o.x,o.y,39,'#cfa76a',.36);
   for(const f of game.flashes){const u=1-(t-f.at)/f.life;tileLight(f.x,f.y,f.kind==='shotgun'?94:64,f.evo?'#91e3c3':'#ffb460',u*.45)}
   projectiles();drawMissionCarrier(game);
   drawEncounterObject(game);drawArtifactContainers(game);jammerArt(game);
   for(const e of game.enemies){
+   if(e.secretBoss)continue;
    if(e.mini||e.elder){if(!fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))bossBodyFx(e,t);}
    else enemyChargeBody(e,t)
   }
   for(const e of game.enemies){
-   if(e.elder||e.mini||e.hp<=0||e.hp>=e.max||!(e.healthUntil>t)||fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))continue;
+   if(e.secretBoss||e.elder||e.mini||e.hp<=0||e.hp>=e.max||!(e.healthUntil>t)||fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))continue;
    const w=e.jammer||e.special||e.kind==='shellback'||e.kind==='carrier'?40:29,y=e.y-({jammer:98,leech:32,shellback:48,whisperer:70,carrier:46,brood:20}[e.kind]??(e.special?44:34)),ratio=e.hp/e.max;
    ctx.save();ctx.globalAlpha=Math.min(1,(e.healthUntil-t)*3);
    rect(e.x-w/2-1,y-1,w+2,5,'#08100f');rect(e.x-w/2,y,w,3,'#3b2f2b');rect(e.x-w/2,y,w*ratio,3,e.stunUntil>t?'#8fe5df':'#c6a775');ctx.restore()

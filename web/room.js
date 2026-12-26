@@ -275,6 +275,96 @@ function shipHallTile(h){
  }
  const tile={canvas:c,left,top};hallTiles.set(h,tile);return tile
 }
+// Static lab branch at native 3-unit pixel resolution. No decorative collider:
+// the open containment floor is intentionally a dodge arena.
+const labTiles=new Map();
+function labTile(open){
+ if(labTiles.has(open))return labTiles.get(open);
+ const left=54,top=795,right=846,bottom=open?1752:960;
+ const c=document.createElement('canvas'),s=3;
+ c.width=(right-left)/s;c.height=(bottom-top)/s;
+ const p=c.getContext('2d');p.scale(1/s,1/s);p.translate(-left,-top);
+ const box=(color,x,y,w,h)=>{p.fillStyle=color;p.fillRect(x,y,w,h)};
+ p.save();p.beginPath();p.rect(330,807,240,open?318:117);if(open)p.rect(66,1080,768,660);p.clip();
+ box('#17272c',left,top,right-left,bottom-top);
+ for(let y=795;y<bottom;y+=48)for(let x=54;x<right;x+=72){
+  const n=Math.abs(x*13+y*7)%7;
+  box(n%2?'#293940':'#25343a',x+3,y+3,66,42);
+  box('#52605e',x+3,y+3,66,3);box('#111c22',x,y+45,72,3);
+  box('#111c22',x+69,y,3,48);box('#65716b',x+9,y+9,3,3);
+  box('#425654',x+21+n*6,y+24+n*2,9,3)
+ }
+ // Painted guides and inlaid cable tracks, with cool teal illumination.
+ for(let y=819;y<(open?1080:924);y+=36){
+  box('#40575a',351,y,6,24);box('#40575a',543,y,6,24);
+  box('#809075',351,y,6,6);box('#809075',543,y,6,6)
+ }
+ if(open){
+  const center=shipWorld.lab.center;
+  for(let i=0;i<120;i++){
+   const a=i*Math.PI/60;
+   for(const radius of [108,207,285]){
+    if(radius===285&&i%3===0)continue;
+    const x=Math.round((center.x+radius*Math.cos(a))/3)*3;
+    const y=Math.round((center.y+radius*Math.sin(a))/3)*3;
+    box(radius===108?'#546c67':'#3b5559',x,y,6,3)
+   }
+  }
+  // Flat floor circuits run to edge-mounted containment rails.
+  for(const x of [126,738]){
+   box('#0e2026',x,1110,36,588);box('#384d50',x+3,1110,30,588);
+   for(let y=1116;y<1695;y+=18){
+    box('#101e25',x+6,y,24,9);box('#426260',x+9,y,18,3);
+    if(y%54===18)box('#82b4a0',x+15,y+3,9,3)
+   }
+  }
+  for(const x of [204,636])for(const y of [1140,1668]){
+   box('#15252a',x-24,y-18,48,36);box('#425b5c',x-21,y-15,42,30);
+   box('#1c3038',x-15,y-9,30,18);box('#547f7a',x-9,y-6,18,6);
+   box('#84978b',x-18,y+12,3,3);box('#84978b',x+15,y+12,3,3);
+  }
+  // Irregular worn biological stains, not bright attack warning marks.
+  for(let i=0;i<24;i++){
+   const x=90+(i*137)%708,y=1101+(i*83)%600;
+   box('#26302e',x,y,18+i%4*6,3);box('#283d38',x+3,y+3,9,6)
+  }
+ }
+ p.restore();
+ const rail=(x,y,w,h)=>{box('#0c171c',x,y,w,h);box('#405355',x+3,y+3,Math.max(3,w-6),Math.max(3,h-6))};
+ rail(324,807,6,open?273:117);rail(570,807,6,open?273:117);
+ if(open){
+  rail(60,1080,6,660);rail(834,1080,6,660);rail(60,1740,780,9);
+  rail(66,1071,264,9);rail(570,1071,264,9)
+ }
+ const tile={canvas:c,left,top};labTiles.set(open,tile);return tile
+}
+function drawLabFloor(t){
+ const lab=shipWorld.lab;if(!lab||!visibleRect(54,795,846,1752))return;
+ const open=shipWorld.labUnlocked,q=labTile(open),d=lab.door;
+ ctx.drawImage(q.canvas,q.left,q.top,q.canvas.width*3,q.canvas.height*3);
+ const box=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
+ // Bright, segmented bulkhead and service-panel latch. The lamp changes state.
+ box('#142329',d.left-9,d.top-9,18,42);box('#142329',d.right-9,d.top-9,18,42);
+ box('#536563',d.left-6,d.top-6,6,36);box('#536563',d.right,d.top-6,6,36);
+ if(!open){
+  box('#11191f',d.left,d.top,d.right-d.left,24);
+  for(let x=d.left+3;x<d.right-3;x+=27){
+   box('#39484c',x,d.top+3,24,18);box('#61716d',x,d.top+3,24,3);
+   box('#223236',x+3,d.top+15,18,3)
+  }
+  box('#1d2c30',d.x-18,d.top+3,36,18);box('#9f6b51',d.x-12,d.top+6,24,12)
+ }else{
+  box('#1b2b30',d.left,d.top+9,d.right-d.left,6);
+  for(let x=d.left+9;x<d.right-6;x+=24)box('#68785e',x,d.top+9,12,6)
+ }
+ const glow=open?'#7db39a':'#d09167';
+ box(glow,d.left-6,d.top-9,6,6);box(glow,d.right,d.top-9,6,6);
+ if(settings.quality!=='low'){tileLight(d.left-3,d.top-6,42,glow,.34);tileLight(d.right+3,d.top-6,42,glow,.34)}
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 14px monospace';
+ ctx.fillStyle='#0b181e';ctx.fillRect(d.x-120,822,240,24);
+ ctx.fillStyle=open?'#a1c7b1':'#c4a187';ctx.fillText(open?'ЛАБОРАТОРИЯ · ОПАСНО':'ЛАБОРАТОРИЯ · ЗАПЕРТО',d.x,834);
+ ctx.restore()
+}
 function drawConnectedFloor(t){
  ctx.imageSmoothingEnabled=false;
  for(const r of shipWorld.rooms){
@@ -285,6 +375,7 @@ function drawConnectedFloor(t){
   if(r.id===0&&settings.quality!=='low')ctx.drawImage(detailCanvas,r.x,r.y);
  }
  for(const h of shipWorld.halls){const b=h.bounds;if(!visibleRect(b.left,b.top,b.right,b.bottom))continue;const q=shipHallTile(h);ctx.drawImage(q.canvas,q.left,q.top,q.canvas.width*3,q.canvas.height*3)}
+ drawLabFloor(t);
  for(const q of fixtures){if(!visibleRect(q.x-120,q.y-140,q.x+120,q.y+120))continue;
   const hue=({0:'#28846c',4:'#3d9c9f',6:'#aa7137',7:'#337baf',8:'#8ac1b8',9:'#e19a36',10:'#a87b41',11:'#669d73'})[q.k];
   if(hue)tileLight(q.x,q.y-38,110,hue,.5+.1*Math.sin(t*3+q.x))
