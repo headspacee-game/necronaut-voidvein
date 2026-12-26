@@ -171,6 +171,12 @@ function shipHallTile(h){
   p.fillStyle='#111e22';p.fillRect(x,y+45,72,3);p.fillRect(x+69,y,3,48);
   p.fillStyle='#687064';p.fillRect(x+60,y+36,3,3);
  }
+ // Painted corner markers identify the maneuver bays, never solid props.
+ for(const a of h.bays||[]){
+  const x=a.x-a.w/2,y=a.y-a.h/2;
+  p.fillStyle='rgba(95,120,115,.12)';p.fillRect(x+12,y+12,a.w-24,a.h-24);
+  p.fillStyle='#68776b';for(const sx of [-1,1])for(const sy of [-1,1]){const cx=a.x+sx*(a.w/2-18),cy=a.y+sy*(a.h/2-18);p.fillRect(sx<0?cx:cx-24,cy,30,6);p.fillRect(cx,sy<0?cy:cy-24,6,30)}
+ }
  const vertical=h.to===2;
  p.fillStyle='#777052';
  if(h.elbow){
