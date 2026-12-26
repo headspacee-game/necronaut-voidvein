@@ -23,6 +23,58 @@ function basicEnemyVisual(o){
  if(o.kind==='spitter'||o.special==='spitter')return {key:'spit0',cycle:'cycle4',size:106};
  return null;
 }
+// Rig the original opaque pixel pieces, never repainting the actors. The atlas is
+// cut once at scene creation; each phase becomes a cached 80x80 Phaser texture.
+function makeBasicGaitFrames(source,row,registration){
+ const B=row===0,canvas=()=>{const c=document.createElement('canvas');c.width=344;c.height=384;return c};
+ const part=pts=>{const c=canvas(),p=c.getContext('2d');p.imageSmoothingEnabled=false;p.beginPath();pts.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));p.closePath();p.clip();p.drawImage(source,0,0);return c};
+ const limb=(a,b,c,upper,lower,foot)=>({a,b,c,upper:part(upper),lower:part(lower),foot:part(foot)});
+ const torso=part(B?[[0,0],[344,0],[344,150],[207,150],[191,173],[176,186],[147,186],[136,176],[0,200]]:
+ [[0,0],[344,0],[344,280],[245,280],[213,278],[201,284],[167,284],[154,288],[128,282],[104,278],[103,239],[53,219],[0,235]]);
+ const legs=B?[
+ limb([155,175],[128,242],[44,314],[[140,159],[168,174],[151,223],[137,259],[115,254],[112,222]],[[137,218],[146,255],[104,266],[78,261],[67,283],[69,314],[24,326],[33,285],[62,219],[87,219],[104,229]],[[23,299],[68,299],[73,341],[27,345]]),
+ limb([166,171],[230,224],[219,320],[[147,145],[188,155],[239,208],[245,227],[221,242],[179,210],[148,189],[137,172]],[[223,206],[246,218],[246,241],[209,263],[226,304],[235,323],[198,329],[195,316],[166,255],[177,240]],[[192,304],[228,305],[277,347],[198,348]])
+ ]:[
+ limb([137,272],[123,321],[128,340],[[107,260],[156,260],[159,289],[135,325],[103,337],[98,310]],[[125,308],[143,322],[132,334],[141,340],[119,350],[105,347],[99,326]],[[114,333],[139,333],[168,359],[124,365]]),
+ limb([240,272],[265,320],[269,330],[[221,250],[250,249],[266,282],[283,318],[254,333],[230,309],[212,288]],[[253,308],[280,308],[287,334],[259,340]],[[250,323],[287,323],[285,359],[263,366],[245,350]]),
+ limb([76,244],[77,303],[35,341],[[49,222],[99,222],[105,274],[99,299],[86,318],[50,310],[48,264]],[[64,293],[98,299],[94,315],[55,338],[56,350],[22,350],[18,345],[25,322]],[[18,331],[57,331],[75,363],[22,367]]),
+ limb([178,258],[191,310],[200,337],[[160,245],[199,241],[201,278],[184,287],[211,315],[185,336],[159,306],[146,284]],[[181,294],[205,300],[221,327],[223,342],[180,348],[184,335],[170,319]],[[178,330],[223,330],[223,368],[178,372],[170,351]])
+ ];
+ const dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]),angle=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]);
+ function piece(p,art,start,end,toA,toB){p.save();p.translate(...toA);p.rotate(angle(toA,toB));p.scale(dist(toA,toB)/Math.max(1,dist(start,end)),1);p.rotate(-angle(start,end));p.translate(-start[0],-start[1]);p.drawImage(art,0,0);p.restore()}
+ function leg(p,L,phi,hip,idle){
+  const a=[L.a[0],L.a[1]+hip],stance=idle||phi<.5,stride=B?56:24;
+  const travel=idle?0:stance?stride-4*stride*phi:-stride+4*stride*(phi-.5);
+  const c=[(B?L.a[0]:L.c[0])+travel+(idle&&B?(L.a[0]<160?-12:12):0),L.c[1]-(stance?0:(B?30:16)*Math.sin((phi-.5)*2*Math.PI))];
+  const u=dist(L.a,L.b),l=dist(L.b,L.c),d=Math.max(.1,dist(a,c)),side=B?-1:L.c[0]<L.a[0]?1:-1;
+  const theta=angle(a,c)+side*Math.acos(Math.max(-1,Math.min(1,(u*u+d*d-l*l)/(2*u*d))));
+  const b=[a[0]+u*Math.cos(theta),a[1]+u*Math.sin(theta)];
+  // A separate foot keeps contact level rather than rotating with its shin.
+  p.save();p.translate(...c);if(!stance)p.rotate(Math.sin((phi-.5)*Math.PI*2)*.22);p.translate(-L.c[0],-L.c[1]);p.drawImage(L.foot,0,0);p.restore();
+  piece(p,L.lower,L.b,L.c,b,c);piece(p,L.upper,L.a,L.b,a,b);
+ }
+ const frames=[],N=12,{x,y,w,h,dw,dh}=registration;
+ const k=60/Math.max(w,h);
+ for(let i=0;i<=N;i++){
+  const idle=i===N,phase=i/N,hip=idle?0:2*Math.sin(phase*Math.PI*4),raw=document.createElement('canvas');
+  raw.width=408;raw.height=448;const p=raw.getContext('2d');p.imageSmoothingEnabled=false;p.translate(32,32);
+  if(B){leg(p,legs[0],(phase+.5)%1,hip,idle);leg(p,legs[1],phase,hip,idle);p.drawImage(torso,0,hip)}
+  else{leg(p,legs[0],phase,hip,idle);leg(p,legs[1],(phase+.5)%1,hip,idle);p.drawImage(torso,0,hip);leg(p,legs[2],(phase+.5)%1,hip,idle);leg(p,legs[3],phase,hip,idle)}
+  const out=document.createElement('canvas');out.width=out.height=80;const q=out.getContext('2d');q.imageSmoothingEnabled=false;
+  q.drawImage(raw,Math.round((80-dw)/2-(x+32)*k),Math.round((80-dh)/2-(y+32)*k),Math.round(raw.width*k),Math.round(raw.height*k));
+  frames.push(out);
+ }
+ return frames;
+}
+function basicEnemyGait(state,o,t,moving,stride){
+ if(state.x===undefined){state.x=o.x;state.y=o.y;state.t=t;state.phase=0;state.frame=12;return 12}
+ const d=Math.hypot(o.x-state.x,o.y-state.y),elapsed=t-state.t;
+ state.x=o.x;state.y=o.y;state.t=t;
+ if(moving&&elapsed>0&&d>.08&&d<stride*1.5){state.phase=(state.phase+d/stride)%1;state.frame=Math.floor(state.phase*12)}
+ else if(!moving&&d<.08)state.frame=12;
+ return state.frame;
+}
+
 class Ship extends Phaser.Scene {
  preload(){
 
@@ -98,13 +150,14 @@ class Ship extends Phaser.Scene {
     frames.push({c,x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1});
    }
    // Keep original per-cell registration instead of re-centering individual silhouettes.
-   const {x,y,w:rw,h:rh,dw,dh}=basicEnemyRegistration(frames);
+   const registration=basicEnemyRegistration(frames),{x,y,w:rw,h:rh,dw,dh}=registration;
    frames.forEach((f,i)=>{
     const c=document.createElement('canvas');c.width=c.height=80;
     const p=c.getContext('2d');p.imageSmoothingEnabled=false;
     p.drawImage(f.c,x,y,rw,rh,Math.round((80-dw)/2),Math.round((80-dh)/2),dw,dh);
     this.textures.addCanvas((row?'spit':'fast')+i,this.enemyContrast(c,row?'acid':'fast'));
    });
+   makeBasicGaitFrames(frames[0].c,row,registration).forEach((c,i)=>this.textures.addCanvas((row?'spitGait':'gruntGait')+i,this.enemyContrast(c,row?'acid':'fast')));
   }
  }
  enemyContrast(source,kind){
@@ -263,8 +316,13 @@ class Ship extends Phaser.Scene {
   }
   const size=variant?.size??({leech:92,shellback:123,whisperer:122,carrier:117,brood:48,warden:165,choir:156})[o.kind]??[105,o.fast?76:85,105,206][row],dir=o.dir||0;
   const wind=o.state==='windup'||!!(o.elder||o.mini)&&(o.marks?.length>0||o.lanes?.length>0||!!o.volley),stunned=o.stunUntil>game.t,stagger=o.recoilUntil>game.t,gait=!!variant||o.kind==='fast',facing=(gait?basicEnemyFacing(Math.cos(dir),s.flipX):Math.cos(dir)<0)?-1:1;
-  if(!s.anims.isPlaying)s.play(cycle);
   const moving=gait?basicEnemyMoving(s.basicMotion??={},o,game.t):true;
+  if(variant){
+   const walk=mode==='playing'&&moving&&!wind&&!stunned&&!stagger&&o.state!=='recover'&&!(o.recoverUntil>game.t);
+   const frame=basicEnemyGait(s.rigMotion??={},o,game.t,walk,variant.key==='spit0'?34:52);
+   const texture=(variant.key==='spit0'?'spitGait':'gruntGait')+frame;
+   if(s.anims.isPlaying||s.texture.key!==texture)s.stop().setTexture(texture);
+  }else if(!s.anims.isPlaying)s.play(cycle);
   s.anims.timeScale=mode!=='playing'||wind||stunned||stagger||!moving||o.state==='recover'||o.recoverUntil>game.t?0:o.state==='charge'?1.9:variant?1:o.fast?1.3:1;
   const recoil=Math.max(0,(o.hit||0)/.14);
   const bob=o.elder?Math.sin(game.t*2)*7:o.kind==='whisperer'?-12+Math.sin(game.t*3)*6:0;
