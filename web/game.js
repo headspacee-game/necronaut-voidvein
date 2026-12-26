@@ -6,6 +6,13 @@ const W=1536,H=960, R=15, defaults={master:100,music:70,effects:80,quality:'high
 let settings={...defaults};try{settings={...defaults,...JSON.parse(localStorage.getItem('eh-settings')||'{}')}}catch{}
 let mode='menu', returnMode='menu', keys=new Set(), joy={x:0,y:0,id:null}, game=null, last=0, vw=1,vh=1,scale=1,cx=0,cy=0, audio=null, musicTimer=0;
 const briefingKey='eh-briefing-confirmed-v1';let briefingSeen=false;try{briefingSeen=localStorage.getItem(briefingKey)==='1'}catch{}
+const scenarios=Object.freeze({
+ standard:Object.freeze({name:'Протокол эвакуации',note:'Рекомендуется · базовый побег без дополнительных угроз.',brief:'Обычный протокол эвакуации.'}),
+ quarantine:Object.freeze({name:'Карантин',note:'Медблок: очаги снижают рассудок до получения кодов.',brief:'Очаги в медблоке снижают рассудок, пока нет кодов.',interval:8,warning:1.2,active:3,radius:62,tick:.85}),
+ power:Object.freeze({name:'Критическое питание',note:'Медицинский переход: импульсы тока до стабилизации реактора.',brief:'Медицинский переход перегружен. Можно пройти через Центральный отсек.',calm:12,warning:2,active:5,slow:.8})
+});
+const scenarioId=id=>Object.hasOwn(scenarios,id)?id:'standard';
+let chosenScenario='standard';try{chosenScenario=scenarioId(localStorage.getItem('eh-scenario'))}catch{}
 const touch=()=>matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0;
 // Floor coordinates in the 840-wide reference, clockwise from the port airlock.
 // The floor polygon is also the collision boundary.
@@ -63,15 +70,25 @@ let lastTap=null;function clearInput(){lastTap=null;$('dashMarker').hidden=true;
 function visibleGame(on){gameAudio.setScene(mode==='artifact'?'upgrade':mode);$('app').setAttribute('data-mode',mode);hud.hidden=!on;stick.hidden=true;$('xpHud').hidden=!on;$('sanityHud').hidden=!on;const dynamic=touch()&&settings.dashMode==='dynamic';$('dash').hidden=dynamic;$('dynamicDashStatus').hidden=!dynamic;overlay.hidden=mode==='playing';fit();}
 function btn(label,action,primary=false){const b=document.createElement('button');b.textContent=label;if(primary)b.className='primary';b.addEventListener('click',()=>{unlock();sfx('click');action()});panel.append(b);return b}
 function html(s){panel.innerHTML=s}
-function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Будет виден в общей таблице рекордов.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);btn('Таблица лидеров',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.23　·　СЕКТОР 07</div>')}
+function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Будет виден в общей таблице рекордов.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}selectScenario()},true);btn('Таблица лидеров',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.23　·　СЕКТОР 07</div>')}
 function clearBriefingPanel(){panel.classList.remove('briefingPanel');panel.removeAttribute?.('role');panel.removeAttribute?.('aria-modal');panel.removeAttribute?.('aria-labelledby')}
-function requestRun(){
- if(briefingSeen){start('ship');return}
+function selectScenario(){
+ clearBriefingPanel();mode='scenario';clearInput();visibleGame(false);panel.classList.add('briefingPanel');
+ html('<h2>Сценарий катастрофы</h2><p class="statNote">Один корабль · общий рейтинг только базового сценария.</p>');
+ for(const [id,def] of Object.entries(scenarios)){
+  const b=btn(def.name,()=>{chosenScenario=id;try{localStorage.setItem('eh-scenario',id)}catch{};clearBriefingPanel();requestRun(id)},id===chosenScenario);
+  b.classList.add('scenarioChoice');const note=document.createElement('small');note.textContent=def.note;b.append(note);if(id===chosenScenario)b.focus?.()
+ }
+ btn('Назад',menu)
+}
+function requestRun(id='standard'){
+ id=scenarioId(id);
+ if(briefingSeen){start('ship',id);return}
  mode='briefing';clearInput();visibleGame(false);panel.classList.add('briefingPanel');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','briefingTitle');
  const movement=touch()?'Проведите пальцем по арене для движения.':'WASD или стрелки — движение.';
  const dash=touch()?(settings.dashMode==='dynamic'?'Второй палец или двойное касание — рывок.':'Кнопка «Рывок» — уклонение.'):'Пробел или Shift — рывок, Esc — пауза.';
- html('<h2 id="briefingTitle">Перед забегом</h2><div class="briefingBlock"><b>Управление</b><p>'+movement+' '+dash+' Стрельба автоматическая.</p></div><div class="briefingBlock"><b>Цель: покинуть корабль</b><p>Запустите реактор, получите коды медблока и доставьте ячейку к шлюзу. Подходите к меткам в любом порядке. Затем победите Иш-Ваала и эвакуируйтесь.</p></div>');
- const confirm=btn('Понятно, начать',()=>{if(mode!=='briefing')return;briefingSeen=true;try{localStorage.setItem(briefingKey,'1')}catch{};clearBriefingPanel();start('ship')},true);btn('Назад',menu);confirm.focus?.();
+ html('<h2 id="briefingTitle">Перед забегом</h2><div class="briefingBlock"><b>Управление</b><p>'+movement+' '+dash+' Стрельба автоматическая.</p></div><div class="briefingBlock"><b>Цель: покинуть корабль</b><p>Запустите реактор, получите коды медблока и доставьте ячейку к шлюзу. Подходите к меткам в любом порядке. Затем победите Иш-Ваала и эвакуируйтесь.</p>'+(id==='standard'?'':'<p>'+scenarios[id].brief+'</p>')+'</div>');
+ const confirm=btn('Понятно, начать',()=>{if(mode!=='briefing')return;briefingSeen=true;try{localStorage.setItem(briefingKey,'1')}catch{};clearBriefingPanel();start('ship',id)},true);btn('Назад',selectScenario);confirm.focus?.();
 }
 function controls(from){returnMode=from;mode='controls';visibleGame(false);html('<h2>Управление</h2>'+ (touch()?'<p>Коснитесь свободной области арены и тяните палец для перемещения. В динамическом режиме коснитесь арены ещё одним пальцем при удержании джойстика или дважды быстро коснитесь одной области. В фиксированном режиме нажмите кнопку «Рывок». Выбор режима находится в настройках.</p>':'<div class="keys">W A S D / ↑ ← ↓ →</div><p>Перемещение персонажа. Пробел или Shift — рывок. Esc — пауза.</p>')+'<p>Оружие автоматически атакует ближайшего противника в радиусе действия. Ручного прицеливания нет.</p><p>Уходите из круга до вспышки. Разлом выжигает рассудок, гравитация притягивает. Белые кристаллы особых врагов дают +4 очка рассудка. Светлые зоны с крестом и «Якорь сознания» восстанавливают рассудок. Рассудок измеряется в очках (начальный максимум 100). При 70 очках слышен шёпот, при 50 появляются фантомы. Развейте их рывком. При 30 очках и ниже урон Ока Бездны, щупалец и мутационных эволюций +25%, появляются метки. Мутант с биооружием сохраняет скорость. Первое биоубийство во время перезарядки рывка сокращает её на 1 с. Без биооружия скорость −20%. При 31–70 очках смешанный арсенал (технологическое и биологическое оружие) получает +8% урона. Выбор стабилизации даёт обычному оружию +8% урона при рассудке выше 70. При 10 очках теряете 2 HP каждые 4 с. При нуле входящий урон +50%, преследователь исчезает при восстановлении рассудка. Для побега пройдите рядом с тремя релейными узлами в реакторном отсеке. После третьего реле реактор выходит на мощность 22 с, ждать на месте не нужно. В медблоке вскройте две капсулы, уничтожьте трёх отмеченных заражённых и заберите коды в консоли. В грузовом отсеке подберите энергоячейку и доставьте к разъёму у южного шлюза. Подходите к объектам, удерживать кнопку или стоять на месте не нужно. Каждая завершённая задача даёт +25 XP. После готовности систем и 3:00 придите к месту прорыва в Центральном отсеке. Победите Иш-Ваала и удерживайте зону южного шлюза до завершения эвакуации. Каждый пятый уровень предлагает три мутации или стабилизацию: +25 рассудка, фоновая потеря −15% за выбор (макс. −30%). Страж и Хор оставляют контейнеры: подберите контейнер, чтобы выбрать один из трёх артефактов. Артефакты действуют до конца забега; проклятые имеют цену. События появляются прямо на палубе. Встаньте в светящийся круг и неподвижно удерживайтесь 1,5 с для активации. Бой не останавливается. Цена и награда указаны у объекта. До 4 видов оружия, до 5 уровней каждого. Эволюции активируются автоматически. Рецепты есть в паузе. За забег можно трижды перебросить обычные улучшения.</p><p>Дробовик и импульс отталкивают врагов, дуговой разряд оглушает. Босс невосприимчив к контролю. Рывок защищает от урона, базовая перезарядка — 3 секунды. Страж появляется с '+fmt(MINI_TIMES.warden)+', Хор с '+fmt(MINI_TIMES.choir)+' после победы над Стражем. У Иш-Ваала три фазы; после атаки открывается ядро, урон по нему выше. Бонусные станции отличаются от задач побега. После победы над мини-боссами постойте на площадке бонусной станции 0,75 с; каждая используется один раз. Отсеки соединены коридорами, и враги продолжают преследование при смене зоны. Паразит выжигает рассудок в бирюзовом круге. Панцирник фиксирует направление тарана, затем стоит две секунды: рывком обходите его и бейте в спину с бонусом к урону. У Шепчущего сплошная фиолетовая метка настоящая, тусклые призрачные — обман. Носитель выпускает мелких паразитов при смерти. Глушитель появляется раньше, с 0:55, в том числе рядом с мини-боссами. Он заряжает фиолетовое кольцо: выйдите из него, укройтесь за стеной или прервите заряд оглушением. Попадание замедляет на 35% и наносит урон. Перед рывком таранщик пригибается и оставляет след когтей на пути атаки. Плюющийся враг заряжает сгусток кислоты, его траекторию отмечают брызги. Светящиеся трещины на полу предупреждают об ударе Бездны.</p>');btn('Назад',()=>back(from))}
 function save(){gameAudio.update(settings);try{localStorage.setItem('eh-settings',JSON.stringify(settings))}catch{}}
@@ -80,9 +97,9 @@ const l=document.createElement('label');l.className='setting';l.innerHTML='<span
 const dashSelect=document.createElement('label');dashSelect.className='setting';dashSelect.innerHTML='<span>Управление рывком (сенсорное)</span><select><option value="dynamic">Динамическое — касанием</option><option value="fixed">Фиксированная кнопка</option></select><small>Динамический режим: второй палец на арене или двойное касание.</small>';dashSelect.querySelector('select').value=settings.dashMode;dashSelect.querySelector('select').onchange=e=>{settings.dashMode=e.target.value;save()};panel.append(dashSelect);
 const check=document.createElement('label');check.innerHTML='<input type="checkbox" '+(settings.shake?'checked':'')+'> Тряска экрана';check.querySelector('input').onchange=e=>{settings.shake=e.target.checked;save()};panel.append(check);btn('Проверить звук',()=>sfx('preview'));btn('Проверить музыку',()=>sfx('musicPreview'));btn('Проверить тему босса',()=>sfx('bossMusicPreview'));btn('Сбросить настройки',()=>{settings={...defaults};save();options(from)});btn('Назад',()=>back(from));}
 function back(from){if(from==='paused')pause();else menu()}
-function start(runMode){useShipWorld(runMode==='ship');if(!shipWorld)setDeck(0);game={seamless:!!shipWorld,deck:0,mission:shipWorld?newEscapeMission():null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};
- mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
-function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+escapeHud(game)+'<br>'+escapeHint(game)+'</p>':'')+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
+function start(runMode,id='standard'){useShipWorld(runMode==='ship');if(!shipWorld)setDeck(0);game={seamless:!!shipWorld,scenarioId:shipWorld?scenarioId(id):'standard',deck:0,mission:shipWorld?newEscapeMission():null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};
+ if(game.mission&&game.scenarioId!=='standard')game.catastrophe={next:scenarios[game.scenarioId].interval||0,zone:null};mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
+function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+scenarios[scenarioId(game.scenarioId)].name+'<br>'+escapeHud(game)+'<br>'+escapeHint(game)+'</p>':'')+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
 function resume(){mode='playing';clearInput();visibleGame(true)}
 function fmt(t){const n=Math.floor(t);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 // Prototype timings; the provisional 3:00 combat ramp is a minimum, not a deadline.
@@ -141,6 +158,65 @@ function escapeHud(g){
  const med=m.med?'Медблок ✓':medWaveReady(m)?'Медблок: коды':pods<2?'Медблок'+(central?' ←':'')+' капсулы '+pods+'/2':'Медблок: враги '+(3-m.podDefeated)+(m.podQueue.length?' · ожидают '+m.podQueue.length:'');
  const cargo=m.cargo?'Питание ✓':m.carryingCell?'Ячейка → шлюз':'Грузовой'+(central?' →':'')+' ячейка';
  return reactor+' · '+med+' · '+cargo
+}
+// Scenario threats are separate from base anomalies, never change the map or consume RNG.
+const powerFault=Object.freeze({x:-650,y:-1200,w:170,h:216});
+function quarantineZone(g){
+ const r=scenarios.quarantine.radius, sites=['pod1','pod2','med'].map(escapePoint), points=[];
+ for(let y=285;y<=735;y+=75)for(let x=280;x<=1200;x+=75){
+  const q=worldPoint(1,{x,y,r});
+  if(!blocked(q.x,q.y,r+R)&&sites.every(t=>dist(q,t)>r+t.r+R+45)&&shipWorld.zone(q.x,q.y)===1)points.push(q)
+ }
+ return points.sort((a,b)=>dist(g.p,a)-dist(g.p,b))[0]||null
+}
+function powerPhase(g){
+ if(!g.mission||escapeSystems(g).reactor)return 'stable';
+ const d=scenarios.power,u=g.t%(d.calm+d.warning+d.active);
+ return u<d.calm?'calm':u<d.calm+d.warning?'warning':'active'
+}
+function stepCatastrophe(g){
+ if(!g.catastrophe||!g.mission||mode!=='playing'||g.p.hp<=0)return;
+ const c=g.catastrophe, d=scenarios[g.scenarioId];
+ if(g.scenarioId==='quarantine'){
+  if(g.mission.med){c.zone=null;return}
+  if(c.zone&&g.t>=c.zone.until)c.zone=null;
+  const origin=shipWorld.origins[1],lx=g.p.x-origin.x,ly=g.p.y-origin.y;
+  if(g.deck===1&&lx>=180&&lx<=1368&&ly>=192&&ly<=840&&g.t>=c.next&&!c.zone){
+   c.next=g.t+d.interval;
+   const q=quarantineZone(g);if(q)c.zone={...q,arm:g.t+d.warning,until:g.t+d.warning+d.active,tick:g.t+d.warning};
+   if(q)sfx('warning')
+  }
+  const q=c.zone;
+  if(q&&g.t>=q.arm&&g.t>=q.tick&&!g.dashActive&&dist(g.p,q)<=q.r){setSanity(g,g.sanity-1);q.tick=g.t+d.tick}
+ }else if(g.scenarioId==='power'){
+  const phase=powerPhase(g),q=powerFault;
+  if(phase==='warning'&&c.phase!=='warning'&&Math.hypot(g.p.x-q.x-q.w/2,g.p.y-q.y-q.h/2)<350)sfx('warning');
+  c.phase=phase;
+  if(phase==='active'&&!g.dashActive&&g.p.x>=q.x&&g.p.x<=q.x+q.w&&g.p.y>=q.y&&g.p.y<=q.y+q.h)g.zoneSlow=Math.min(g.zoneSlow,d.slow)
+ }
+}
+function scenarioLabel(g){
+ const id=scenarioId(g.scenarioId),name=scenarios[id].name;
+ if(id==='quarantine'){
+  const q=g.catastrophe?.zone;return name+(g.mission.med?' · очаги подавлены':q?' · '+(g.t<q.arm?'скоро очаг':'избегайте очага'):' · медблок опасен')
+ }
+ if(id==='power'){
+  const p=powerPhase(g);return name+(p==='stable'?' · обход стабилен':p==='calm'?' · обход: безопасно':p==='warning'?' · обход: импульс скоро':' · обход: ток! Через Центр')
+ }
+ return name
+}
+function drawCatastrophe(g){
+ const id=g.scenarioId;if(id==='quarantine'){
+  const q=g.catastrophe?.zone;if(!q||g.mission.med||!visibleRect(q.x-q.r,q.y-q.r,q.x+q.r,q.y+q.r))return;
+  const active=g.t>=q.arm,c=active?'#ba83e1':'#d7ad72';ctx.save();ctx.globalAlpha=active?.27:.16;ctx.fillStyle=c;ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.95;ctx.strokeStyle=c;ctx.lineWidth=3;ctx.setLineDash(active?[]:[9,7]);ctx.stroke();ctx.setLineDash([]);ctx.restore();
+  ctx.save();ctx.font='bold 17px monospace';ctx.textAlign='center';const label=active?'ОЧАГ · −РАССУДОК':'ОЧАГ · ОТОЙДИ';const w=ctx.measureText(label).width+14;rect(q.x-w/2,q.y-q.r-24,w,23,'#182128');ctx.fillStyle=c;ctx.fillText(label,q.x,q.y-q.r-7);ctx.restore()
+ }else if(id==='power'){
+  const phase=powerPhase(g),q=powerFault;if(phase==='stable'||!visibleRect(q.x,q.y,q.x+q.w,q.y+q.h))return;
+  const c=phase==='active'?'#f0a08a':phase==='warning'?'#e7bb72':'#78968a';ctx.save();ctx.globalAlpha=phase==='active'?.35:phase==='warning'?.20:.13;rect(q.x,q.y,q.w,q.h,c);ctx.globalAlpha=.9;ctx.strokeStyle=c;ctx.lineWidth=3;ctx.strokeRect(q.x,q.y,q.w,q.h);
+  for(let y=q.y+10;y<q.y+q.h-4;y+=18)for(let x=q.x+4;x<q.x+q.w-8;x+=28)rect(x,y,11,3,c);
+  if(phase==='active'){ctx.strokeStyle='#ffddb0';ctx.lineWidth=2;for(let i=0;i<3;i++){let y=q.y+32+i*62;ctx.beginPath();ctx.moveTo(q.x+5,y);for(let n=1;n<9;n++)ctx.lineTo(q.x+5+n*20,y+Math.sin(g.t*24+n*2.7+i)*16);ctx.stroke()}}
+  ctx.font='bold 16px monospace';ctx.textAlign='center';const label=phase==='active'?'ТОК · ЗАМЕДЛЕНИЕ':phase==='warning'?'ПЕРЕГРУЗКА':'ОБХОД · СТАБИЛЕН',w=ctx.measureText(label).width+12;rect(q.x+q.w/2-w/2,q.y-24,w,22,'#182128');ctx.fillStyle=c;ctx.fillText(label,q.x+q.w/2,q.y-7);ctx.restore()
+ }
 }
 function missionNotice(g,text){g.mission.notice={text,until:g.t+4}}
 function escapeHint(g){
@@ -221,7 +297,7 @@ function finish(win){
  if(!game.resultRecord){
   endEncounter(game,false);
   expireEncounter(game,false);
-  game.resultRecord={playerId:ranking.playerId,nickname:game.nickname,seconds:Math.floor(game.t),kills:game.kills,level:game.level,won:win};
+  game.resultRecord={playerId:ranking.playerId,nickname:game.nickname,seconds:Math.floor(game.t),kills:game.kills,level:game.level,won:win,...(game.mission?{scenarioId:scenarioId(game.scenarioId)}:{})};
   ranking.result=game.resultRecord;
   clearInput();sfx(win?'victory':'death')
  }
@@ -231,14 +307,14 @@ function showResult(){
  const record=game.resultRecord,win=record.won;
  mode='result';visibleGame(false);
  const title=win?(game.mission?'Эвакуация завершена':'Забег завершён — победа'):'Вы погибли';
- html('<h2 style="color:'+(win?'#d9ba77':'#df7979')+'">'+title+'</h2>');
+ html('<h2 style="color:'+(win?'#d9ba77':'#df7979')+'">'+title+'</h2>'+(game.mission?'<p class="statNote">Сценарий: '+scenarios[scenarioId(record.scenarioId)].name+'</p>':''));
  for(const [label,v] of [['Время выживания',fmt(game.t)],['Уничтожено противников',game.kills],['Нанесено урона',game.dealt],['Получено урона',game.taken],['Достигнутый уровень',game.level],['Минимум рассудка',Math.round(game.minSanity)],['Получено мутаций',Object.values(game.mutations).reduce((a,b)=>a+b,0)]]){
   let d=document.createElement('div');d.className='resultline';d.innerHTML='<span>'+label+'</span><strong>'+v+'</strong>';panel.append(d)
  }
  if(ownedArtifacts(game).length){const d=document.createElement('p');d.className='statNote';d.textContent='Артефакты: '+ownedArtifacts(game).map(a=>a.name).join(', ');panel.append(d)}
  if(game.encounters?.history.length){const d=document.createElement('p');d.className='statNote';d.textContent='События: '+game.encounters.history.filter(e=>e.status==='complete').length+' завершено · '+game.encounters.history.filter(e=>e.status==='failed').length+' не выполнено';panel.append(d)}
  renderScoreSave(record);
- btn('Повторить забег',()=>start(game?.seamless?'ship':undefined),true);
+ btn('Повторить забег',()=>start(game?.seamless?'ship':undefined,game?.scenarioId),true);
  btn('Таблица лидеров',()=>leaderboard('result'));
  btn('Главное меню',menu)
 }
@@ -267,8 +343,8 @@ function renderScoreSave(record){
  }
  retry.onclick=send;send()
 }
-function leaderboard(from){mode='leaderboard';visibleGame(false);html('<h2>Таблица лидеров</h2><p>Лучшие результаты текущего сезона. Очки = устранения × 100 + секунды выживания + 1000 за победу.</p>');const table=document.createElement('div');table.className='leaderTable';panel.append(table);async function show(){table.textContent='Загрузка…';try{const rows=await ranking.get();table.replaceChildren();if(!rows.length){table.textContent='Пока нет рекордов. Станьте первым!';return}const head=document.createElement('div');head.className='leaderRow header';for(const label of ['№','Ник','Очки','Время']){const d=document.createElement('span');d.textContent=label;head.append(d)}table.append(head);rows.forEach((e,i)=>{const row=document.createElement('div');row.className='leaderRow';for(const v of [i+1,e.nickname,e.score,fmt(e.seconds)]){const d=document.createElement('span');d.textContent=String(v);row.append(d)}table.append(row)})}catch{table.textContent='Таблица временно недоступна.'}}btn('Обновить',show);btn('Назад',()=>{if(from==='result'&&game?.resultRecord){showResult()}else menu()});show()}
-$('pause').onclick=pause;addEventListener('keydown',e=>{if((mode==='playing'||mode==='paused')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Escape'].includes(e.key))e.preventDefault();if(e.key==='Escape'&&!e.repeat){if(mode==='playing')pause();else if(mode==='paused')resume();else if(mode==='controls'||mode==='settings')back(returnMode);else if(mode==='fieldGuide'||mode==='briefing')menu();return}if(mode==='briefing')return;keys.add(e.code);if(mode==='playing'&&!e.repeat&&(e.code==='Space'||e.code==='ShiftLeft'||e.code==='ShiftRight')){e.preventDefault();triggerDash()}});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{if(mode==='playing')pause();clearInput()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pause();gameAudio.visible(document.hidden)});
+function leaderboard(from){let id=scenarioId(from==='result'?game?.resultRecord?.scenarioId:chosenScenario);mode='leaderboard';visibleGame(false);html('<h2>Таблица лидеров</h2><p>Базовый сценарий: общий рейтинг. Другие сценарии: рекорды в этом браузере. Очки = устранения × 100 + секунды выживания + 1000 за победу.</p>');const filter=document.createElement('label');filter.className='setting';filter.innerHTML='<span>Сценарий</span><select>'+Object.entries(scenarios).map(([key,d])=>'<option value="'+key+'">'+d.name+'</option>').join('')+'</select>';const select=filter.querySelector('select');select.value=id;select.onchange=()=>{id=scenarioId(select.value);show()};panel.append(filter);const table=document.createElement('div');table.className='leaderTable';panel.append(table);let generation=0;async function show(){const rev=++generation;table.textContent='Загрузка…';try{const rows=await ranking.get(id);if(rev!==generation)return;table.replaceChildren();if(!rows.length){table.textContent='Пока нет рекордов. Станьте первым!';return}const head=document.createElement('div');head.className='leaderRow header';for(const label of ['№','Ник','Очки','Время']){const d=document.createElement('span');d.textContent=label;head.append(d)}table.append(head);rows.forEach((e,i)=>{const row=document.createElement('div');row.className='leaderRow';for(const v of [i+1,e.nickname,e.score,fmt(e.seconds)]){const d=document.createElement('span');d.textContent=String(v);row.append(d)}table.append(row)})}catch{if(rev===generation)table.textContent='Таблица временно недоступна.'}}btn('Обновить',show);btn('Назад',()=>{if(from==='result'&&game?.resultRecord){showResult()}else menu()});show()}
+$('pause').onclick=pause;addEventListener('keydown',e=>{if((mode==='playing'||mode==='paused')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Escape'].includes(e.key))e.preventDefault();if(e.key==='Escape'&&!e.repeat){if(mode==='playing')pause();else if(mode==='paused')resume();else if(mode==='controls'||mode==='settings')back(returnMode);else if(mode==='briefing')selectScenario();else if(mode==='fieldGuide'||mode==='scenario')menu();return}if(mode==='briefing'||mode==='scenario')return;keys.add(e.code);if(mode==='playing'&&!e.repeat&&(e.code==='Space'||e.code==='ShiftLeft'||e.code==='ShiftRight')){e.preventDefault();triggerDash()}});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{if(mode==='playing')pause();clearInput()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pause();gameAudio.visible(document.hidden)});
 function inputDir(){return {x:(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,y:(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y}}
 function triggerDash(){if(mode!=='playing'||!game||game.dashCd>0)return false;let g=game,dir=inputDir(),m=Math.hypot(dir.x,dir.y);g.dashDir=m>.1?{x:dir.x/m,y:dir.y/m}:{...g.moveDir};g.dashCd=hasArtifact(g,"dashCoil")?2.5:3;g.mutantDashRefunded=false;g.dashLeft=.18;g.dashAt=g.t;g.dashEnd=g.t+.18;g.dashActive=true;sfx('dash');updateHud();return true}
 $('dash').addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){e.preventDefault();triggerDash()}});
@@ -1363,6 +1439,7 @@ function updateHud(){const g=game;const dash=$('dash');$('dashStatus').textConte
    buildHud.animate?.([{opacity:.45},{opacity:1}],{duration:300});
   }
  }
+ const scenarioHud=$('scenarioStatus');if(scenarioHud){const txt=g.mission?scenarioLabel(g):'';if(scenarioHud.textContent!==txt)scenarioHud.textContent=txt}
  const missionHud=$('missionStatus');
  const objective=escapeHud(g);
  if(missionHud.textContent!==objective)missionHud.textContent=objective;
@@ -1512,7 +1589,7 @@ function drawElder(b,t){
  ctx.restore();
 }
 
-function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=dt;spawnWave(g,dt);let {x,y}=inputDir(),m=Math.max(1,Math.hypot(x,y));g.dashCd=Math.max(0,g.dashCd-dt);g.moving=Math.hypot(x,y)>.1;if(g.moving){let len=Math.hypot(x,y);g.moveDir={x:x/len,y:y/len};p.dir=Math.atan2(y,x)}if(!dashMove(g,dt)){const speed=g.speed*dt*Math.min(g.zoneSlow,g.jammedUntil>g.t?JAMMER.slow:1)*sanityMoveFactor(g);move(p,x/m*speed,y/m*speed,R)}updateAnomaly(g,dt);shipStep(g,dt);if(mode!=='playing')return;mindStep(g,dt);powerStep(g);p.hit=Math.max(0,p.hit-dt);g.fire=Math.max(0,g.fire-dt);if(g.rifle>0&&g.fire<=0){let target=null,best=350;for(const e of g.enemies){let d=dist(p,e);if(e.hp>0&&d<=best&&clearPath(p,e,2)){target=e;best=d}}if(target){let a=Math.atan2(target.y-p.y,target.x-p.x);p.dir=a;g.shots.push({x:p.x+Math.cos(a)*17,y:p.y+Math.sin(a)*17,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:.7,pierce:evolved(g,"rifle")?new Set():null});g.fire=(evolved(g,"rifle")?.4:.5)*attackCooldown(g);muzzle(g,'rifle',a,evolved(g,'rifle'));sfx('rifle')}}
+function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=dt;spawnWave(g,dt);let {x,y}=inputDir(),m=Math.max(1,Math.hypot(x,y));g.dashCd=Math.max(0,g.dashCd-dt);g.moving=Math.hypot(x,y)>.1;if(g.moving){let len=Math.hypot(x,y);g.moveDir={x:x/len,y:y/len};p.dir=Math.atan2(y,x)}if(!dashMove(g,dt)){const speed=g.speed*dt*Math.min(g.zoneSlow,g.jammedUntil>g.t?JAMMER.slow:1)*sanityMoveFactor(g);move(p,x/m*speed,y/m*speed,R)}updateAnomaly(g,dt);shipStep(g,dt);stepCatastrophe(g);if(mode!=='playing')return;mindStep(g,dt);powerStep(g);p.hit=Math.max(0,p.hit-dt);g.fire=Math.max(0,g.fire-dt);if(g.rifle>0&&g.fire<=0){let target=null,best=350;for(const e of g.enemies){let d=dist(p,e);if(e.hp>0&&d<=best&&clearPath(p,e,2)){target=e;best=d}}if(target){let a=Math.atan2(target.y-p.y,target.x-p.x);p.dir=a;g.shots.push({x:p.x+Math.cos(a)*17,y:p.y+Math.sin(a)*17,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:.7,pierce:evolved(g,"rifle")?new Set():null});g.fire=(evolved(g,"rifle")?.4:.5)*attackCooldown(g);muzzle(g,'rifle',a,evolved(g,'rifle'));sfx('rifle')}}
 if(!g.nav||g.t>=g.nav.until)g.nav=navField(p);
 for(const e of g.enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);if(e.elder){elderStep(e,g,dt);continue}if(e.mini){miniStep(e,g,dt);continue}const reacting=reactionStep(e,g,dt);if(jammerStep(g,e,dt)||reacting)continue;if(e.special)specialEnemy(e,g,dt);else if(e.kind==='shellback')shellbackStep(e,p,dt);else if(e.kind==='carrier')carrierStep(e,p,dt);else if(e.fast)skitter(e,p,dt);else chase(e,p,dt);for(const other of g.enemies){if(e.state==='windup'||e.state==='charge'||other===e||other.hp<=0)continue;let d=dist(other,e),min=(other.r+e.r)*.75;if(d>0&&d<min)move(e,(e.x-other.x)/d*(min-d)*.15,(e.y-other.y)/d*(min-d)*.15,e.r)}}
 fireExtras(g,dt);if(g.pulse>0){g.pulseCd=Math.max(0,g.pulseCd-dt);if(g.pulseCd<=0&&g.enemies.some(e=>e.hp>0&&dist(p,e)<=115)){g.pulseCd=3*attackCooldown(g);g.rings.push({x:p.x,y:p.y,life:.45});for(const e of g.enemies)if(dist(p,e)<=115)damageEnemy(e,24+(g.pulse-1)*8,'pulse');sfx('pulse')}}
@@ -1683,6 +1760,7 @@ function drawMissionCarrier(g){
 }
 function drawEscapeSites(g){
  if(!g.mission)return;
+ drawCatastrophe(g);
  const phase=escapePhase(g);
  for(const id of Object.keys(escapeSites)){
   const q=escapePoint(id),{x,y,r}=q;

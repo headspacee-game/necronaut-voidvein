@@ -48,3 +48,15 @@
  #app #panel .briefingBlock{padding:5px 8px}
  #app #panel .briefingBlock p{font-size:13px;line-height:1.25}
 }
+
+#scenarioStatus{grid-column:1/-1;color:#c7dfd2;font:600 11px/1.2 system-ui,sans-serif;overflow-wrap:anywhere;min-width:0}
+#scenarioStatus:empty{display:none}
+#app #panel .scenarioChoice{text-align:left;display:flex;flex-direction:column;gap:4px;padding:8px 12px}
+#app #panel .scenarioChoice small{font-size:11px;line-height:1.25;color:#c6ded0;letter-spacing:0;font-weight:400}
+@media (orientation:landscape) and (max-height:520px){
+ #app #hud #scenarioStatus{grid-column:1/-1;grid-row:4;font-size:10px}
+ #app #hud #missionStatus{grid-row:5}
+ #app #hud #missionHint{grid-row:6}
+ #app #panel .scenarioChoice{padding:5px 8px;gap:2px;min-height:44px}
+}
+#app #panel .scenarioChoice.primary small{color:#173129}
