@@ -158,6 +158,85 @@ function tileLight(x,y,r,c,alpha,pen=ctx){
 // Corridors share their collision polygon with the painted floor.
 const shipTiles=new Map(),hallTiles=new Map();
 function visibleRect(l,t,r,b){return l<cx+vw/scale+130&&r>cx-130&&t<cy+vh/scale+140&&b>cy-140}
+const hallTrim=[
+ {ink:'#739082',dim:'#4d675d',metal:'#344844',mark:'MED 01'},
+ {ink:'#a38b62',dim:'#725e43',metal:'#48463b',mark:'CARGO 03'},
+ {ink:'#9d8257',dim:'#6e543b',metal:'#464037',mark:'CORE 02'},
+ {ink:'#72958a',dim:'#45695e',metal:'#303f3c',mark:'M R 04'},
+ {ink:'#a38b62',dim:'#756043',metal:'#44413a',mark:'C R 05'}
+];
+// Five-by-five pixels, deliberately stencilled rather than anti-aliased text.
+const hallGlyph={M:[17,27,21,17,17],E:[31,16,30,16,31],D:[30,17,17,17,30],C:[15,16,16,16,15],A:[14,17,31,17,17],R:[30,17,30,18,17],G:[15,16,19,17,15],O:[14,17,17,17,14],0:[14,19,21,25,14],1:[4,12,4,4,14],2:[14,17,2,4,31],3:[30,1,14,1,30],4:[18,18,31,2,2],5:[31,16,30,1,30]};
+function hallStencil(p,text,x,y,color){
+ p.fillStyle=color;
+ for(const ch of text){
+  const g=hallGlyph[ch];
+  if(g)for(let row=0;row<5;row++)for(let col=0;col<5;col++)if(g[row]&(16>>col))p.fillRect(x+col*3,y+row*3,3,3);
+  x+=g?18:9
+ }
+}
+function hallMouth(h,x,y,X,Y){
+ const b=h.bounds;
+ return h.elbow?(y===Y&&y===b.bottom||x===X&&x===(h.mouth==='right'?b.right:b.left)):
+ h.to===2?(y===Y&&(y===b.top||y===b.bottom)):(x===X&&(x===b.left||x===b.right));
+}
+function paintHallDetail(p,h){
+ const index=h.elbow?(h.from===1?3:4):(h.to===1?0:h.to===3?1:2),q=hallTrim[index];
+ const box=(color,x,y,w,k)=>{p.fillStyle=color;p.fillRect(x,y,w,k)};
+ const area=h.outline.reduce((a,[x,y],i)=>{const [X,Y]=h.outline[(i+1)%h.outline.length];return a+x*Y-y*X},0);
+ // Most detail hugs the bulkheads; do not make decals look like solid obstacles.
+ for(let i=0;i<h.outline.length;i++){
+  const [x,y]=h.outline[i],[X,Y]=h.outline[(i+1)%h.outline.length];
+  const n=Math.abs(X-x)+Math.abs(Y-y);
+  if(n<108||hallMouth(h,x,y,X,Y))continue;
+  const dx=Math.sign(X-x),dy=Math.sign(Y-y),side=Math.sign(area);
+  p.save();p.transform(dx,dy,-dy*side,dx*side,x,y);
+  const a=18+(i*17+index*9)%21;
+  box('#192629',a,9,n-a-15,12);box(q.metal,a,9,n-a-15,3);
+  box(q.dim,a+9,15,n-a-30,3);
+  for(let u=a+24;u<n-30;u+=60){
+   box('#293737',u,6,9,18);box('#59635a',u,6,6,3)
+  }
+  for(let u=a+15;u<n-81;u+=183+(i%3)*21){
+   const variant=(Math.floor(u/100)+i+index)%3;
+   box('#222b2c',u-3,24,75,27);box(q.metal,u,27,69,21);
+   box('#4b514a',u+3,27,63,3);box('#161e20',u+6,33,57,9);
+   if(variant===0){
+    for(let k=0;k<6;k++)box(q.dim,u+9+k*9,33,3,9)
+   }else{
+    box(q.dim,u+9,35,18,4);box(q.ink,u+11,35,9,3);
+    box(variant===1?'#9b7952':'#608579',u+54,35,6,3)
+   }
+   box('#697267',u+3,44,3,3);box('#697267',u+63,44,3,3);
+   if(variant===1){
+    box('#292722',u+69,24,6,27);
+    for(let k=0;k<4;k++)box('#8e7048',u+69,24+k*6,6,3);
+    box('#805643',u+5,21,12,3);
+   }
+  }
+  if(n>190&&i%3!==2){
+   const u=Math.floor(n*.64/3)*3;
+   box('#202b2c',u,21,33,9);box('#6f5241',u+3,24,27,3);box('#bd875c',u+9,24,12,3);
+   box('rgba(142,100,66,.08)',u-15,30,63,24)
+  }
+  p.restore()
+ }
+ // Painted bay identifiers, recessed inspection grilles and a worn line between them.
+ for(const [i,a] of (h.bays||[]).entries()){
+  const x=a.x-a.w/2,y=a.y-a.h/2, flip=(i+index)%2===0;
+  const tx=x+33,ty=flip?y+51:y+a.h-75;
+  box('rgba(18,28,30,.46)',tx-9,ty-6,156,27);
+  hallStencil(p,i===0?q.mark:'0'+(i+1),tx,ty,q.ink);
+  const rx=x+a.w-84,ry=flip?y+a.h-60:y+48;
+  box('#252c2c',rx,ry,45,24);box(q.metal,rx+3,ry+3,39,18);
+  for(let v=5;v<19;v+=5)box('#202a2b',rx+6,ry+v,33,2);
+  box(q.dim,rx+3,ry+3,39,3);
+  for(let j=0;j<7;j++){
+   const k=(i*17+j*11+index*5)%49;
+   box(j%3===0?'#687067':'#414b44',tx+6+(j*19)%120,ty+32+k%12,3+3*(k%5),3)
+  }
+ }
+}
 function shipHallTile(h){
  if(hallTiles.has(h))return hallTiles.get(h);
  const b=h.bounds,c=document.createElement('canvas'),s=3,pad=12;
@@ -186,11 +265,12 @@ function shipHallTile(h){
   for(let x=Math.min(ex,end);x<Math.max(ex,end);x+=72){p.fillRect(x,ey-48,36,6);p.fillRect(x,ey+48,36,6)}
  }else if(vertical){for(let y=b.top;y<b.bottom;y+=72){p.fillRect(706,y,6,36);p.fillRect(826,y,6,36)}}
  else{for(let x=b.left;x<b.right;x+=72){p.fillRect(x,433,36,6);p.fillRect(x,521,36,6)}}
+ paintHallDetail(p,h);
  p.restore();
  // Only the two lateral bulkheads get rails: never draw a barrier across a mouth.
  for(let i=0;i<h.outline.length;i++){
   const [x,y]=h.outline[i],[X,Y]=h.outline[(i+1)%h.outline.length];
-  if(h.elbow?(y===Y&&y===b.bottom||x===X&&x===(h.mouth==='right'?b.right:b.left)):(vertical?(y===Y&&(y===b.top||y===b.bottom)):(x===X&&(x===b.left||x===b.right))))continue;
+  if(hallMouth(h,x,y,X,Y))continue;
   p.beginPath();p.moveTo(x,y);p.lineTo(X,Y);p.lineWidth=9;p.strokeStyle='#121d20';p.stroke();p.lineWidth=3;p.strokeStyle='#687268';p.stroke()
  }
  const tile={canvas:c,left,top};hallTiles.set(h,tile);return tile
