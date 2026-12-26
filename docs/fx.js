@@ -132,33 +132,85 @@ function projectiles(){
   if(u<.65)fxSprite('flash',f.x,f.y,(shot?4.5:3)*(1-u*.65),f.a,pal,1-u);
   fxSprite('smoke',f.x+Math.cos(f.a)*22*u,f.y+Math.sin(f.a)*22*u,1+u*4,f.a,'smoke',u*(1-u)*1.2);
  }
+ const contactAccents=new Set();
  for(const f of g.impacts){
   const u=(g.t-f.at)/f.life,pal=f.kind==='coil'?'arc':(f.kind==='abyss'||f.kind==='lash')?'shard':f.kind==='flame'?'flame':'spark';
   if(u<.8)fxSprite('spark',f.x,f.y,(f.kind==='shotgun'?3:2)*(1+u*.5),f.angle,pal,1-u);
   for(let i=0;i<4;i++){const a=f.angle+(i-1.5)*.55,rad=u*(12+i*4);rect(f.x+Math.cos(a)*rad,f.y+Math.sin(a)*rad,2,2,f.color)}
+  if(['rifle','shotgun','disc','blades','pulse','flame'].includes(f.kind)){
+   const key=f.kind+':'+Math.round(f.x/8)+':'+Math.round(f.y/8)+':'+Math.floor(f.at/.055);
+   if(!contactAccents.has(key)){contactAccents.add(key);drawHitAccent(f,u)}
+  }
  }
  for(const e of g.enemies)if(e.stunUntil>g.t){const t=g.t;for(let i=0;i<3;i++){let a=t*11+i*2.1;fxSprite('spark',e.x+Math.cos(a)*14,e.y-25+Math.sin(a)*7,1.4,a,'arc',.85)}}
  for(const a of g.particles){ctx.globalAlpha=Math.min(1,a.life*3);rect(a.x,a.y,3,3,a.color)}ctx.globalAlpha=1;
 }
 
 // Filled, textured collision footprints: the entire marked area is unsafe.
+// The original damage path remains authoritative. Draw a stable, high-contrast
+// footprint; only the internal motif grows brighter as the committed attack nears.
+function drawWarningLane(reach,radius,f,charge){
+ const pal=charge?'danger':'acid',edge=charge?'#efba80':'#d8e899',base=charge?'#70412c':'#56632e';
+ ctx.beginPath();ctx.rect(0,-radius,reach,radius*2);ctx.clip();
+ ctx.globalAlpha=.53+f*.14;ctx.fillStyle=base;ctx.fillRect(0,-radius,reach,radius*2);
+ // A dark backing under the light edge keeps it separate from metal seams.
+ ctx.globalAlpha=.95;ctx.fillStyle='#111719';
+ ctx.fillRect(0,-radius,reach,7);ctx.fillRect(0,radius-7,reach,7);
+ ctx.fillRect(0,-radius,6,radius*2);ctx.fillRect(reach-6,-radius,6,radius*2);
+ ctx.globalAlpha=.93;ctx.fillStyle=edge;
+ ctx.fillRect(0,-radius+2,reach,3);ctx.fillRect(0,radius-5,reach,3);
+ ctx.fillRect(2,-radius,2,radius*2);ctx.fillRect(reach-4,-radius,2,radius*2);
+ // Broken pixel lugs along both edges identify a hazard even over decals.
+ ctx.globalAlpha=.73+f*.19;
+ for(let d=15;d<reach-6;d+=30){
+  const inner=charge?7:4;
+  ctx.fillRect(d,-radius+5,charge?11:6,inner);
+  ctx.fillRect(d,radius-5-inner,charge?11:6,inner);
+ }
+ // Charge is a dark-backed forward chevron; acid is a rounded broken droplet.
+ // Both stay fully within the already clipped footprint, not new hit zones.
+ for(let d=20;d<reach-6;d+=charge?48:53){
+  const alpha=.73+f*.24;
+  if(charge){
+   fxSprite('warning',d,0,3.8,0,'danger',alpha);
+   fxSprite('shard',d-11,0,1.3,1.4,'danger',.6);
+  }else{
+   fxSprite('spit',d,0,1.7+f*.28,0,pal,alpha);
+   ctx.globalAlpha=.7;ctx.fillStyle=edge;
+   ctx.fillRect(d-12,-2,3,3);ctx.fillRect(d-18,3,2,2);
+  }
+ }
+}
+// A brief contact fracture and a few larger, dark-backed debris pixels
+// read at the game's normal zoom, without changing the existing hit event.
+function drawHitAccent(f,u){
+ if(u<0||u>=1)return;
+ const shot=f.kind==='shotgun',a=f.angle||0,dx=Math.cos(a),dy=Math.sin(a),nx=-dy,ny=dx;
+ const fade=(1-u)*.86,spread=6+u*(shot?28:21);
+ ctx.save();ctx.globalAlpha=fade;
+ for(const side of [-1,1]){
+  const X=f.x+dx*spread+nx*side*(11+u*7),Y=f.y+dy*spread+ny*side*(11+u*7);
+  // One dark rim + one colored shard, with no screen flash or new light source.
+  rect(X-3,Y-3,8,7,'#1c2021');
+  rect(X-2,Y-2,6,4,f.color);
+  if(u<.55)rect(X+1,Y-2,2,2,'#e5e3c9');
+ }
+ if(u<.48){
+  const d=4+u*8;
+  rect(f.x+dx*d-2,f.y+dy*d-2,5,5,'#182321');
+  rect(f.x+dx*d-1,f.y+dy*d-1,3,3,f.color);
+ }
+ ctx.restore();
+}
+
 function drawEnemyWarning(e,g){
  const f=clamp(1-e.wind/(e.windTotal|| (e.special==='charger'?.75:.68)),0,1),charge=e.special==='charger'||e.kind==='shellback';
- const pal=charge?'danger':'acid',edge=charge?'#ee9862':'#d8df79',base=charge?'#93452d':'#7d842d';
+
  for(const {a,dx,dy,start,length,r} of enemyAttackPaths(e,g)){
   if(length<=start)continue;
   const reach=length-start,radius=r+R;
   ctx.save();ctx.translate(e.x+dx*start,e.y+dy*start);ctx.rotate(a);
-  // Flat-ended warning lane stops at obstructions rather than painting through machinery.
-  ctx.beginPath();ctx.rect(0,-radius,reach,radius*2);ctx.clip();
-  ctx.globalAlpha=.30+f*.20;ctx.fillStyle=base;ctx.fillRect(0,-radius,reach,radius*2);
-  ctx.globalAlpha=.9;ctx.fillStyle='#241e1b';ctx.fillRect(0,-radius,reach,5);ctx.fillRect(0,radius-5,reach,5);
-  ctx.globalAlpha=.85+f*.15;ctx.fillStyle=edge;ctx.fillRect(0,-radius+2,reach,2);ctx.fillRect(0,radius-4,reach,2);ctx.fillRect(reach-3,-radius,3,radius*2);
-  for(let d=10;d<reach;d+=charge?45:55){
-   if(charge){fxSprite('warning',d,0,3.2,0,pal,.72+f*.28);
-    for(const side of [-1,1])fxSprite('shard',d-8,side*(radius-8),1.5,.95,pal,.8)
-   }else{fxSprite('spit',d,0,1.55+f*.45,0,pal,.85+f*.15);fxSprite('spark',d-7,radius*.36,1.1,0,pal,.75)}
-  }
+  drawWarningLane(reach,radius,f,charge);
   ctx.restore()
  }
 }
