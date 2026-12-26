@@ -25,7 +25,7 @@ function fixture(folder='web'){
     ['game.t=15','Страж через 55'],
     ['game.t=90;game.defeatedMinis={warden:true}','Хор через 60'],
     ['game.t=100;game.enemies=[{mini:true,hp:80,max:100,kind:"warden"}]','Страж · 80%'],
-    ['game.t=245','Иш-Ваал через 5'],
+    ['game.t=245;game.enemies=[{mini:true,hp:60,max:100,kind:"choir"}]','Хор · 60%'],
     ['game.t=255;game.boss={hp:120,max:200}','Иш-Ваал 60%'],
     ['game.t=270;game.boss={hp:0,max:200}','Босс убит'],
   ]){

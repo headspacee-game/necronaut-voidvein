@@ -45,7 +45,14 @@ for(const path of ['/v041/','/v164/','/v165/']){
  assert.doesNotMatch(game,/ranking\.submit\(/);
  const client=await(await req(path+'leaderboard.js')).text();assert.doesNotMatch(client,/method:'POST'/);
 }
-console.log('EH-009: outdated/missing build and archive referers rejected; historical scores unchanged; archive results read-only');
+const escape={...a,build:'0.19.0-dev.1-escape',kills:50,seconds:370,won:true};
+ assert.equal((await submit(escape)).score,6370);
+ assert.equal((await (await req('/api/leaderboard',{...escape,seconds:249})).status),400);
+ assert.equal((await req('/api/leaderboard',{...escape,seconds:21601})).status,400);
+ assert.equal((await req('/api/leaderboard',{...escape,won:false,seconds:330})).status,200);
+ assert.equal((await req('/api/leaderboard',escape,{referer:'https://example.test/v165/'})).status,409);
+ assert.ok((await (await req('/api/leaderboard')).json()).entries.some(row=>row.nickname==='Legacy'&&row.score===1234));
+ console.log('EH-009: outdated/missing build and archive referers rejected; historical scores unchanged; archive results read-only');
 const manifestResponse=await req('/manifest.webmanifest');
 assert.match(manifestResponse.headers.get('content-type'),/^application\/manifest\+json/);
 const manifest=await manifestResponse.json();assert.equal(manifest.start_url,'/');assert.equal(manifest.name,'NECRONAUT: VOIDVEIN');

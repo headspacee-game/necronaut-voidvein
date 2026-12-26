@@ -10,7 +10,7 @@ vm.runInContext(fs.readFileSync('web/game.js','utf8'),env);
 const run=s=>vm.runInContext(s,env);
 for(let i=1;i<=1;i++)for(let strong of [false,true])console.log(run(`(()=>{
 let seed=${i}; Math.random=()=>((seed=1664525*seed+1013904223>>>0)/4294967296);
-start();let g=game,p=g.p;g.t=249.99;g.nextAnomaly=257;
+start();let g=game,p=g.p;g.t=250;awaken(g);g.nextAnomaly=257;
 Object.assign(g,${strong?'{rifle:5,damageMult:1.9,cooldownMult:.8,pulse:2,coil:2,shotgun:4,mutations:{eye:3,parasite:2}}':'{rifle:5,damageMult:1.3,cooldownMult:.9,pulse:2,coil:2,mutations:{eye:1,parasite:1}}'});
 g.maxHp=p.hp=190;g.sanity=80;g.speed=195;
 let time=null,dir=0;

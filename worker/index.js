@@ -1,5 +1,6 @@
 const ASSETS = __ASSETS__;
-const RANKED_BUILD='0.19.0-dev.1';
+const SURVIVAL_BUILD='0.19.0-dev.1',ESCAPE_BUILD='0.19.0-dev.1-escape';
+const ESCAPE_RECORD_MAX_SECONDS=21600,ESCAPE_RECORD_MIN_WIN_SECONDS=250;
 const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const playerPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -8,7 +9,8 @@ const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 function validate(v){
  if(!v||typeof v!=='object'||typeof v.playerId!=='string'||!playerPattern.test(v.playerId)||typeof v.nickname!=='string')return null;
  const nickname=v.nickname.trim().normalize('NFC');
- if(!namePattern.test(nickname)||!int(v.seconds,0,300)||!int(v.kills,0,1500)||!int(v.level,1,100)||typeof v.won!=='boolean'||(v.won&&v.seconds!==300))return null;
+ const escape=v.build===ESCAPE_BUILD;
+ if(!namePattern.test(nickname)||!int(v.seconds,0,escape?ESCAPE_RECORD_MAX_SECONDS:300)||!int(v.kills,0,1500)||!int(v.level,1,100)||typeof v.won!=='boolean'||(v.won&&(escape?v.seconds<ESCAPE_RECORD_MIN_WIN_SECONDS:v.seconds!==300)))return null;
  return {playerId:v.playerId,nickname,seconds:v.seconds,kills:v.kills,level:v.level,won:v.won,score:v.kills*100+v.seconds+(v.won?1000:0)};
 }
 export default {
@@ -29,7 +31,7 @@ export default {
           const referer=request.headers.get('referer');
           let archive=false;
           if(referer){try{const from=new URL(referer);archive=from.origin===url.origin&&!['/','/index.html'].includes(from.pathname)}catch{}}
-          if(archive||payload?.build!==RANKED_BUILD)return json({error:'Сборка не участвует в рейтинге',code:'BUILD_OUTDATED'},409);
+          if(archive||![SURVIVAL_BUILD,ESCAPE_BUILD].includes(payload?.build))return json({error:'Сборка не участвует в рейтинге',code:'BUILD_OUTDATED'},409);
           const v=validate(payload);if(!v)return json({error:'Некорректные данные результата'},400);
           const write=await env.DB.prepare('INSERT INTO leaderboard (player_id,nickname,score,seconds,kills,level,won) VALUES (?,?,?,?,?,?,?) ON CONFLICT(player_id) DO UPDATE SET nickname=excluded.nickname,score=excluded.score,seconds=excluded.seconds,kills=excluded.kills,level=excluded.level,won=excluded.won,updated_at=CURRENT_TIMESTAMP WHERE excluded.score>leaderboard.score').bind(v.playerId,v.nickname,v.score,v.seconds,v.kills,v.level,v.won?1:0).run();
           const best=await env.DB.prepare('SELECT nickname,score,seconds,kills,level,won FROM leaderboard WHERE player_id=?').bind(v.playerId).first();

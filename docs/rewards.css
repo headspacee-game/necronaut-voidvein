@@ -24,3 +24,10 @@
 #app #panel .choiceHealthTrack{height:6px;background:#263531;overflow:hidden}
 #app #panel .choiceHealthFill{height:100%;background:#d3ad75}
 @media(max-height:500px){#app #panel .choiceHealth{gap:3px;padding-bottom:4px}#app #panel .choiceHealthTrack,#app #panel .choiceSanity .sanityTrack{height:4px}}
+
+/* Keep mission progress distinct from combat, sanity and reward notices. */
+#missionStatus{grid-column:1/-1;color:#e3cda4;font:600 12px/1.2 system-ui,sans-serif;overflow-wrap:anywhere;margin-top:3px}
+#missionStatus:empty{display:none}
+@media (orientation:landscape) and (max-height:520px){
+ #app #hud #missionStatus{grid-column:1/-1;grid-row:4;font-size:11px;margin:2px 0 0}
+}

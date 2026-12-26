@@ -51,7 +51,7 @@ for(const dir of ['web','docs']){
  run('game.defeatedMinis={warden:true};shipStep(game,1);');assert.equal(run('deckState(game,1).used'),true);
  run('game.t=100;globalThis.e=enemy("grunt");');assert.equal(run('!!e&&e.x<0&&!blocked(e.x,e.y,e.r)'),true);
  run('awaken(game);');assert.equal(run('dist(game.p,game.boss)<400&&!blocked(game.boss.x,game.boss.y,game.boss.r)'),true);
- run('menu();startExpedition();');assert.equal(run('shipWorld===null&&layoutIndex===0'),true);
+ run('menu();');assert.equal(run('shipWorld===null&&layoutIndex===0'),true);
  run("start('ship');");assert.equal(run('layoutIndex===0&&game.acidPools.length===0&&game.pickups.length===0'),true);
  console.log(dir+': all 5 corridors traversed in both directions; walkable area ~'+Math.round((area-1)*100)+'%; shared combat, station gating, navigation and restart OK');
 }
