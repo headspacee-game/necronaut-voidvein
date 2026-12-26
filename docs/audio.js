@@ -1,7 +1,7 @@
 'use strict';
 // Original procedural sci-fi sound design. Audio starts only after user interaction.
 class AudioMixer {
-  constructor(){this.ctx=null;this.ready=false;this.scene='menu';this.settings={master:100,music:70,effects:80};this.lastStep=0;this.drones=[];this.tracks={};this.theme=null;this.previewUntil=0;this.previewTheme=null;this.gameVoices=new Set()}
+  constructor(){this.ctx=null;this.ready=false;this.scene='menu';this.settings={master:100,music:70,effects:80};this.lastStep=0;this.drones=[];this.tracks={};this.theme=null;this.previewUntil=0;this.previewTheme=null;this.gameVoices=new Set();this.cueUntil={}}
   init(settings){this.settings=settings;if(!this.ctx){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=this.ctx=new C();this.master=c.createGain();this.music=c.createGain();this.fx=c.createGain();this.gameFx=c.createGain();this.sceneMusic=c.createGain();if(c.createDynamicsCompressor){this.limiter=c.createDynamicsCompressor();this.limiter.threshold.value=-7;this.limiter.knee.value=8;this.limiter.ratio.value=8;this.limiter.attack.value=.006;this.limiter.release.value=.18;this.master.connect(this.limiter).connect(c.destination)}else this.master.connect(c.destination);this.music.connect(this.master);this.sceneMusic.connect(this.music);this.fx.connect(this.master);this.gameFx.connect(this.fx);this.gameFx.gain.value=0;this.sceneMusic.gain.value=.8;
     const len=Math.floor(c.sampleRate*.65);this.noise=c.createBuffer(1,len,c.sampleRate);const a=this.noise.getChannelData(0);for(let i=0;i<len;i++)a[i]=Math.random()*2-1;
     // Two original instrumental scores; no stochastic noise in either track.
@@ -80,7 +80,7 @@ class AudioMixer {
   preview(theme){if(!this.ctx)return;this.previewTheme=theme;this.previewUntil=this.ctx.currentTime+12;this.setTheme(theme)}
   update(s){this.settings=s;if(!this.ctx)return;const t=this.ctx.currentTime;for(const [node,key] of [[this.master,'master'],[this.music,'music'],[this.fx,'effects']])node.gain.setTargetAtTime(Math.max(0,Math.min(100,s[key]))/100,t,.025);}
   setScene(scene){if(scene===this.scene)return;this.scene=scene;if(scene!=='settings')this.previewUntil=0;if(!this.ctx)return;const t=this.ctx.currentTime;
-    if(scene!=='playing'){for(const voice of this.gameVoices){try{voice.stop()}catch{}}this.gameVoices.clear()}
+    if(scene!=='playing'){for(const voice of this.gameVoices){try{voice.stop()}catch{}}this.gameVoices.clear();this.cueUntil={}}
     this.gameFx.gain.setTargetAtTime(scene==='playing'?1:0,t,.015);this.sceneMusic.gain.setTargetAtTime(scene==='playing'?1:scene==='paused'||scene==='upgrade'?.55:.8,t,.15);
   }
   visible(hidden){if(!this.ctx)return;if(hidden){this.ctx.suspend().catch(()=>{})}else{this.ctx.resume().catch(()=>{})}}
@@ -88,8 +88,30 @@ class AudioMixer {
     const c=this.ctx;if(!c||c.state!=='running')return;const t=c.currentTime+delay,o=c.createOscillator(),g=c.createGain(),dest=bus==='music'?this.sceneMusic:bus==='ui'?this.fx:this.gameFx;
     o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+len);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+Math.min(attack,len/2));g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(dest);o.onended=()=>{o.disconnect();g.disconnect();this.gameVoices.delete(o)};if(bus==='game')this.gameVoices.add(o);o.start(t);o.stop(t+len+.01);
   }
-  hiss({len=.12,vol=.045,f=900,type='bandpass',bus='game',delay=0}={}){
-    const c=this.ctx;if(!c||c.state!=='running')return;const t=c.currentTime+delay,o=c.createBufferSource(),g=c.createGain(),b=c.createBiquadFilter();o.buffer=this.noise;b.type=type;b.frequency.value=f;b.Q.value=.7;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol*.58,t+Math.min(.012,len/3));g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(b).connect(g).connect(bus==='ui'?this.fx:this.gameFx);o.onended=()=>{o.disconnect();b.disconnect();g.disconnect();this.gameVoices.delete(o)};if(bus==='game')this.gameVoices.add(o);o.start(t,Math.random()*.05);o.stop(t+len); }
+  hiss({len=.12,vol=.045,f=900,type='bandpass',bus='game',delay=0,startOffset=null}={}){
+    const c=this.ctx;if(!c||c.state!=='running')return;const t=c.currentTime+delay,o=c.createBufferSource(),g=c.createGain(),b=c.createBiquadFilter();o.buffer=this.noise;b.type=type;b.frequency.value=f;b.Q.value=.7;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol*.58,t+Math.min(.012,len/3));g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(b).connect(g).connect(bus==='ui'?this.fx:this.gameFx);o.onended=()=>{o.disconnect();b.disconnect();g.disconnect();this.gameVoices.delete(o)};if(bus==='game')this.gameVoices.add(o);o.start(t,startOffset??Math.random()*.05);o.stop(t+len); }
+  attackCue(kind,distance=0){
+    // Short, nonmusical tells on the existing game-effects bus. Ignore suspended
+    // audio, muted controls, and repeated starts of the same type in a crowd.
+    const c=this.ctx;if(!c||c.state!=='running'||this.scene!=='playing'||this.settings.master<=0||this.settings.effects<=0)return false;
+    if(kind!=='charge'&&kind!=='spit')return false;
+    const now=c.currentTime;if(now<(this.cueUntil[kind]??0))return false;
+    this.cueUntil[kind]=now+.22;
+    const gain=Math.max(.48,1-Math.max(0,distance)/700),t=o=>this.tone({...o,vol:o.vol*gain}),h=o=>this.hiss({...o,vol:o.vol*gain,startOffset:0});
+    if(kind==='charge'){
+      // Low mechanical compression, rising tension, short dry latch.
+      t({f:125,to:255,len:.29,vol:.09,type:'triangle',attack:.035});
+      h({f:540,len:.15,vol:.065});
+      t({f:355,to:185,len:.075,vol:.042,type:'triangle',delay:.13});
+    }else{
+      // Wet, higher-frequency inhalation with a restrained bubble at its end.
+      h({f:1850,len:.26,vol:.105});
+      t({f:275,to:128,len:.145,vol:.045,delay:.035,attack:.035});
+      h({f:680,len:.10,vol:.052,delay:.14});
+    }
+    return true;
+  }
+
   play(name){const t=(o)=>this.tone(o),h=(o)=>this.hiss(o);switch(name){
     case 'click':t({f:640,to:480,len:.055,vol:.045,bus:'ui',type:'triangle'});break;
     case 'start':t({f:98,to:196,len:.35,vol:.09,bus:'ui',type:'triangle'});t({f:294,to:392,len:.2,vol:.03,delay:.1,bus:'ui'});break;
