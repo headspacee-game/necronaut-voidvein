@@ -640,14 +640,18 @@ function acidPoolStep(g){
   if(hurt(ACID_POOL.damage)){g.acidNextHitAt=q.next=g.t+ACID_POOL.interval;break}
  }
 }
-function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){if(e.hp<=0)return;const g=game;if(e.secretBoss&&(typeof secretLabCombatActive!=='function'||!secretLabCombatActive(g)))return;const raw=Math.round(amount*g.damageMult*sanityDamageFactor(g,kind));
+function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){
+ if(e.hp<=0)return;
+ const g=game;
+ if(e.secretBoss&&(typeof isCurrentSecretBoss!=='function'||!isCurrentSecretBoss(g,e)))return;
+ const raw=Math.round(amount*g.damageMult*sanityDamageFactor(g,kind));
  // Chitin absorbs part of a heavy hit. Small hits keep their full value.
  const incoming=angle??Math.atan2(e.y-g.p.y,e.x-g.p.x);
  const armored=e.kind==='shellback'&&['rifle','shotgun','disc','blades','lash'].includes(kind)&&Math.cos(incoming-(e.dir||0))<-.34&&!(e.stunUntil>g.t);
  if(armored)e.guardUntil=g.t+.22;
  const rearBonus=e.kind==='shellback'&&e.state==='recover'&&Math.cos(incoming-(e.dir||0))>.34?1.35:1;
  const bossDmg=raw>35?Math.round(35+15*(1-Math.exp(-(raw-35)/38))):raw;
- const dmg=Math.min(e.hp,e.secretBoss?Math.max(1,Math.min(85,Math.round(raw*(e.recoverUntil>g.t?1.32:.78)))):e.elder?Math.round(bossDmg*(e.recoverUntil>g.t?1.3:1)):e.mini?Math.max(1,Math.min(65,Math.round(raw*(e.recoverUntil>g.t?1.4:.66)))):armored?Math.max(1,Math.round(raw*.32)):Math.round(raw*rearBonus));
+ const dmg=Math.min(e.hp,e.secretBoss?Math.max(1,Math.min(85,Math.round(raw*(secretCoreOpen(e,g.t)?1.32:.78)))):e.elder?Math.round(bossDmg*(e.recoverUntil>g.t?1.3:1)):e.mini?Math.max(1,Math.min(65,Math.round(raw*(e.recoverUntil>g.t?1.4:.66)))):armored?Math.max(1,Math.round(raw*.32)):Math.round(raw*rearBonus));
  e.hp-=dmg;g.dealt+=dmg;e.hit=.14;e.healthUntil=g.t+1.6;
  angle=angle??Math.atan2(e.y-g.p.y,e.x-g.p.x);
  combatReaction(e,kind,angle,blast);
@@ -1077,7 +1081,7 @@ function fireExtras(g,dt){
   const blades=orbit(g);
   for(const e of g.enemies){
    const d=dist(p,e);
-   if(evolved(g,'blades')&&!e.elder&&d>90&&d<168&&e.state!=='charge'){
+   if(evolved(g,'blades')&&!e.elder&&!e.secretBoss&&d>90&&d<168&&e.state!=='charge'){
     move(e,(p.x-e.x)/d*58*dt,(p.y-e.y)/d*58*dt,e.r)
    }
    if(!(e.cutUntil>g.t)&&blades.some(q=>dist(q,e)<e.r+13)){

@@ -39,6 +39,81 @@ assert.equal(storage.has(LAB),false);
 run('start("ship")');yes('!game.secretCard&&!game.secretLabUnlocked');
 run('goCard();labMissionStep(game,0);extract()');yes('game.resultRecord.won&&game.secretBank.saved&&game.secretBank.card&&!shipWorld.labUnlocked');
 assert.deepEqual(JSON.parse(storage.get(LAB)),{unlocked:true,cleared:false});
+
+// Capture the actual boss and vulnerability labels from the canvas renderer.
+const labels=[];
+Object.assign(run('ctx'),{
+ save(){},restore(){},translate(){},beginPath(){},ellipse(){},fill(){},
+ moveTo(){},lineTo(){},closePath(){},fillRect(){},fillText(text){labels.push(text)}
+});
+function drawBossLabels(){
+ labels.length=0;
+ run('drawSecretBoss(game)');
+ return labels;
+}
+
+function checkDiscRetreat(){
+ run(`
+  start('ship');
+  Object.assign(game,{spawn:20,speed:210,disc:1,fire:.4});
+  Object.assign(game.p,{x:450,y:1110});
+  labMissionStep(game,0);
+  const oldArchon=game.secretBoss;
+  oldArchon.hp=10;
+  step(.025);
+ `);
+ yes('game.discs.length===1&&game.discs[0].target===oldArchon');
+ // Cross the threshold and return before the original disc would have hit.
+ run('keys.add("KeyW");for(let i=0;i<6;i++)step(.025);keys.clear()');
+ yes('!game.secretBoss&&!game.enemies.includes(oldArchon)&&game.discs.length===0');
+ run('keys.add("KeyS");for(let i=0;i<6;i++)step(.025);keys.clear();const newArchon=game.secretBoss;step(.025)');
+ yes('newArchon!==oldArchon&&newArchon.hp===1550&&game.enemies.includes(newArchon)');
+ run('damageEnemy(oldArchon,19,"disc")');
+ yes('oldArchon.hp===10&&!game.secretLabDefeated&&game.secretBoss===newArchon');
+ run('oldArchon.hp=0');
+ yes('defeatSecretBoss(game,oldArchon)===false&&!game.secretLabDefeated');
+ assert.ok(drawBossLabels().includes('Нулевой Архонт'));
+ run('damageEnemy(newArchon,50,"rifle")');
+ yes('newArchon.hp===1511&&game.secretBoss===newArchon');
+ run('extract()');
+ yes('game.resultRecord.won&&!game.secretBank&&!readLabProgress().cleared');
+}
+
+function checkSingularity(){
+ run(`
+  start('ship');
+  Object.assign(game,{spawn:20,fire:1,blades:5,pulse:1,pulseCd:10});
+  Object.assign(game.p,{x:450,y:1280});
+  for(let i=0;i<20;i++)step(.025);
+ `);
+ yes('evolved(game,"blades")&&game.secretBoss.hp<1550');
+ yes('dist(game.secretBoss,shipWorld.lab.center)===0');
+}
+
+function checkCoreExposure(){
+ run('start("ship");goRoom();game.spawn=20;game.fire=10;labMissionStep(game,0);game.secretBoss.cd=0;step(.025)');
+ function checkHit(open){
+  assert.equal(drawBossLabels().includes('ЯДРО ОТКРЫТО'),open);
+  const before=run('game.secretBoss.hp');
+  run('damageEnemy(game.secretBoss,50,"rifle")');
+  assert.equal(before-run('game.secretBoss.hp'),open?66:39);
+ }
+ checkHit(false);
+ run('for(let i=0;i<45;i++)step(.025)');
+ yes('game.secretBoss.cast.fired');
+ checkHit(true);
+ run('for(let i=0;i<12;i++)step(.025)');
+ yes('game.secretBoss.cast===null');
+ checkHit(true);
+ run('game.t=game.secretBoss.recoverUntil');
+ checkHit(false);
+}
+
+checkDiscRetreat();
+checkSingularity();
+checkCoreExposure();
+console.log('secret-lab: disc retreat and re-entry, stationary Archon, core display and damage verified');
+
 run('start("ship","shotgun")');yes('game.secretLabUnlocked&&shipWorld.labUnlocked&&!game.secretCard&&!game.secretStarter&&game.rifle===1');
 yes('!blocked(shipWorld.lab.door.x,shipWorld.lab.door.y,R)&&!blocked(shipWorld.lab.center.x,shipWorld.lab.center.y,R)&&clearPath(shipWorld.lab.entrance,shipWorld.lab.center,R)&&nearestCell(shipWorld.lab.center,R,navField(game.p).d)>=0');
 run('goDoor();labMissionStep(game,1)');yes('!game.secretBoss');

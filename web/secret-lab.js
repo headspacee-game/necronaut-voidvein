@@ -5,15 +5,18 @@ const SECRET_BOSS_NAME='Нулевой Архонт';
 const SECRET_BOSS_HP=1550;
 const secretRange=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const secretLabRoom=(world,p)=>!!world?.lab?.contains?.(p.x,p.y);
-function secretLabCombatActive(g){
- return !!(g.secretBoss?.hp>0&&shipWorld?.labUnlocked&&secretLabRoom(shipWorld,g.p));
+function isCurrentSecretBoss(g,b){
+ return !!(b?.secretBoss&&b===g.secretBoss&&!g.secretLabDefeated&&shipWorld?.labUnlocked&&secretLabRoom(shipWorld,g.p));
+}
+function secretCoreOpen(b,t){
+ return b.recoverUntil>t;
 }
 function createSecretBoss(g,world){
  const c=world.lab.center;
  return {x:c.x,y:c.y,r:49,hp:SECRET_BOSS_HP,max:SECRET_BOSS_HP,secretBoss:true,kind:'secretBoss',damage:18,hit:0,turn:0,phase:1,cd:1.55,cast:null,dir:-Math.PI/2,recoverUntil:0};
 }
 function defeatSecretBoss(g,b){
- if(!b?.secretBoss||g.secretLabDefeated)return false;
+ if(!isCurrentSecretBoss(g,b)||b.hp!==0)return false;
  g.secretLabDefeated=true;b.cast=null;g.secretBoss=null;
  g.evoNotice={text:'Архонт уничтожен · эвакуируйте образец памяти',until:g.t+4};
  burst(b.x,b.y,'#90d8df',24);sfx('kill');
@@ -53,7 +56,9 @@ function stepSecretBoss(g,dt){
   if(b){
    // A retreat is allowed at any moment. Crossing the chamber threshold
    // ends the encounter and heals the specimen before the next attempt.
-   b.cast=null;g.enemies=g.enemies.filter(e=>e!==b);
+   b.cast=null;
+   g.enemies=g.enemies.filter(e=>e!==b);
+   g.discs=g.discs.filter(d=>d.target!==b);
    g.secretBoss=null;
    g.evoNotice={text:'Образец восстановится до следующего входа',until:g.t+3};
   }
@@ -147,7 +152,7 @@ function secretPoly(points,color){
 }
 function drawSecretBoss(g){
  const b=g.secretBoss;if(!b||b.hp<=0)return;
- const c=4,t=g.t,hit=b.hit>0,open=b.recoverUntil>g.t&&!b.cast;
+ const c=4,t=g.t,hit=b.hit>0,open=secretCoreOpen(b,t);
  const block=(x,y,w,h,color)=>rect(x*c,y*c,w*c,h*c,color);
  const poly=(points,color)=>secretPoly(points.map(([x,y])=>[x*c,y*c]),color);
  ctx.save();ctx.translate(Math.round(b.x),Math.round(b.y));
