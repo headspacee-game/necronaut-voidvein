@@ -64,7 +64,7 @@ function electric(x,y,tx,ty,phase,alpha){
 function drawElectricalArc(a,t){
  const x=a.x,y=a.y+(a.sourceOffset??-24),tx=a.tx,ty=a.ty+(a.hitOffset??-10);
  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy),nx=len>0?-dy/len:0,ny=len>0?dx/len:1;
- const life=clamp(a.life/.22,0,1),phase=Math.floor(t*41),seed=x*.081+y*.037+tx*.057+ty*.023;
+ const remaining=clamp(a.life/(a.duration??.42),0,1),life=Math.min(1,remaining/.68),phase=Math.floor(t*23),seed=x*.081+y*.037+tx*.057+ty*.023;
  if(life<=0)return;
  const n=clamp(Math.ceil(len/24),2,18),points=[];
  for(let i=0;i<=n;i++){
@@ -289,11 +289,11 @@ function drawVoidMark(q,t,elder,pen=ctx){
 // The damage is instantaneous. Show full contact immediately, then recoil into the root;
 // no cosmetic projectile delay or changes to the hit event.
 function drawOrganicLash(f,t){
- const u=clamp((t-(f.at??f.until-.36))/(f.k==='lash'?.38:.36),0,1);
+ const duration=f.duration??(f.k==='lash'?.70:.68),u=clamp((t-(f.at??f.until-duration))/duration,0,1);
  if(u>=1)return;
  const mutant=f.k==='lash',y=f.y-(mutant?22:30),ty=f.ty+(f.hitOffset??-10);
  const dx=f.tx-f.x,dy=ty-y,len=Math.hypot(dx,dy),nx=len>0?-dy/len:0,ny=len>0?dx/len:1;
- const recoil=clamp((u-.23)/.77,0,1),reach=1-recoil*recoil;
+ const recoil=clamp((u-.36)/.64,0,1),reach=1-recoil*recoil;
  const bend=(dx>=0?1:-1)*Math.min(mutant?26:19,len*.21),nodes=[];
  const thickness=(mutant?11:8)*(1-.55*recoil);
  for(let i=0;i<=12;i++){

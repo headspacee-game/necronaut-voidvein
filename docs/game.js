@@ -1,5 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d'), overlay=$('overlay'),panel=$('panel'), hud=$('hud'),stick=$('stick'),thumb=$('thumb');
+const WEAPON_FX_LIFE={coil:.42,abyss:.68,lash:.70};
 const MINI_TIMES={warden:70,choir:150};
 const W=1536,H=960, R=15, defaults={master:100,music:70,effects:80,quality:'high',shake:true,dashMode:'dynamic'};
 let settings={...defaults};try{settings={...defaults,...JSON.parse(localStorage.getItem('eh-settings')||'{}')}}catch{}
@@ -733,7 +734,7 @@ function mindStep(g,dt){
   if(victims.length){
    g.lashAt=g.t+3;g.lashPose={at:g.t,angle:Math.atan2(victims[0].y-p.y,victims[0].x-p.x)};
    for(const e of victims){
-    g.effects.push({k:'lash',x:p.x,y:p.y,tx:e.x,ty:e.y,hitOffset:e.elder?-5:-10,at:g.t,until:g.t+.38});
+    g.effects.push({k:'lash',x:p.x,y:p.y,tx:e.x,ty:e.y,hitOffset:e.elder?-5:-10,at:g.t,duration:WEAPON_FX_LIFE.lash,until:g.t+WEAPON_FX_LIFE.lash});
     damageEnemy(e,24,'lash')
    }
    p.hp=Math.min(g.maxHp,p.hp+2);sfx('coil')
@@ -1001,7 +1002,7 @@ function fireExtras(g,dt){
   if(k==='abyss'){
    setSanity(g,g.sanity-2);sfx('anomaly');
    for(const e of list.slice(0,3)){
-    g.effects.push({k,x:p.x,y:p.y,tx:e.x,ty:e.y,hitOffset:e.elder?-5:-10,at:g.t,until:g.t+.36});
+    g.effects.push({k,x:p.x,y:p.y,tx:e.x,ty:e.y,hitOffset:e.elder?-5:-10,at:g.t,duration:WEAPON_FX_LIFE.abyss,until:g.t+WEAPON_FX_LIFE.abyss});
     damageEnemy(e,34+lv*12,'abyss')
    }
   }
@@ -1445,7 +1446,7 @@ function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=d
 if(!g.nav||g.t>=g.nav.until)g.nav=navField(p);
 for(const e of g.enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);if(e.elder){elderStep(e,g,dt);continue}if(e.mini){miniStep(e,g,dt);continue}const reacting=reactionStep(e,g,dt);if(jammerStep(g,e,dt)||reacting)continue;if(e.special)specialEnemy(e,g,dt);else if(e.kind==='shellback')shellbackStep(e,p,dt);else if(e.kind==='carrier')carrierStep(e,p,dt);else if(e.fast)skitter(e,p,dt);else chase(e,p,dt);for(const other of g.enemies){if(e.state==='windup'||e.state==='charge'||other===e||other.hp<=0)continue;let d=dist(other,e),min=(other.r+e.r)*.75;if(d>0&&d<min)move(e,(e.x-other.x)/d*(min-d)*.15,(e.y-other.y)/d*(min-d)*.15,e.r)}}
 fireExtras(g,dt);if(g.pulse>0){g.pulseCd=Math.max(0,g.pulseCd-dt);if(g.pulseCd<=0&&g.enemies.some(e=>e.hp>0&&dist(p,e)<=115)){g.pulseCd=3*attackCooldown(g);g.rings.push({x:p.x,y:p.y,life:.45});for(const e of g.enemies)if(dist(p,e)<=115)damageEnemy(e,24+(g.pulse-1)*8,'pulse');sfx('pulse')}}
-if(g.coil>0){g.coilCd=Math.max(0,g.coilCd-dt);if(g.coilCd<=0){const targets=g.enemies.filter(e=>e.hp>0&&dist(p,e)<=220&&clearPath(p,e,2)).sort((a,b)=>dist(p,a)-dist(p,b)).slice(0,hasArtifact(g,'arcRelic')?4:3);if(targets.length){g.coilCd=2*attackCooldown(g);let from=p;for(const e of targets){g.arcs.push({x:from.x,y:from.y,tx:e.x,ty:e.y,sourceOffset:from===p?-24:from.elder?-5:-10,hitOffset:e.elder?-5:-10,life:.22});damageEnemy(e,18+(g.coil-1)*6,'coil');from=e}sfx('coil')}}}
+if(g.coil>0){g.coilCd=Math.max(0,g.coilCd-dt);if(g.coilCd<=0){const targets=g.enemies.filter(e=>e.hp>0&&dist(p,e)<=220&&clearPath(p,e,2)).sort((a,b)=>dist(p,a)-dist(p,b)).slice(0,hasArtifact(g,'arcRelic')?4:3);if(targets.length){g.coilCd=2*attackCooldown(g);let from=p;for(const e of targets){g.arcs.push({x:from.x,y:from.y,tx:e.x,ty:e.y,sourceOffset:from===p?-24:from.elder?-5:-10,hitOffset:e.elder?-5:-10,duration:WEAPON_FX_LIFE.coil,life:WEAPON_FX_LIFE.coil});damageEnemy(e,18+(g.coil-1)*6,'coil');from=e}sfx('coil')}}}
 for(const b of g.shots){b.life-=dt;if(b.life<=0)continue;let dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/7));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,2)){b.life=0;sfx('wall');burst(b.x,b.y,'#83ced4',4);break}for(const e of g.enemies){if(e.hp>0&&!b.pierce?.has(e)&&dist(b,e)<e.r+3){damageEnemy(e,b.power??(20+(g.rifle-1)*5),b.pellet?'shotgun':'rifle',Math.atan2(b.vy,b.vx),b.blast);if(b.pierce)b.pierce.add(e);else{b.life=0;break}}}}}g.enemies=g.enemies.filter(e=>e.hp>0);hatchBrood(g);g.shots=g.shots.filter(b=>b.life>0);
 for(const b of g.hostileShots){b.life-=dt;if(b.life<=0)continue;const dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/6));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,5)){b.life=0;burst(b.x,b.y,'#ecae72',4);break}if(dist(b,p)<R+5){b.life=0;if(!g.dashActive)hurt(b.damage);break}}}g.hostileShots=g.hostileShots.filter(b=>b.life>0);acidPoolStep(g);
 if(p.hit<=0&&!g.dashActive){let e=g.enemies.find(e=>!e.special&&e.kind!=='shellback'&&!(e.stunUntil>g.t)&&dist(p,e)<R+e.r);if(e)hurt(e.damage)}if(p.hp<=0){updateHud();finish(false);return}if(g.labBoss&&!g.enemies.length){updateHud();finish(true);return}

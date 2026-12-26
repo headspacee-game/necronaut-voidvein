@@ -25,13 +25,14 @@ for(const dir of ['web','docs']){
  assert.equal(run('game.enemies.slice(0,3).every(e=>e.hp===282&&e.stunUntil>game.t)'),true);
  assert.equal(run('game.enemies[3].hp'),300,'range excludes the distant target');
  assert.equal(run('game.arcs.slice(1).every((a,i)=>a.x===game.arcs[i].tx&&a.y===game.arcs[i].ty&&a.sourceOffset===game.arcs[i].hitOffset)'),true);
- run('globalThis.bolt={...game.arcs[0],life:.22};drawElectricalArc(bolt,game.t)');
+ run('globalThis.bolt={...game.arcs[0],life:.42};drawElectricalArc(bolt,game.t)');
  assert.ok(marks.some(([op,x,y])=>op==='rect'&&Math.abs(x-run('bolt.x'))<=4&&Math.abs(y-run('bolt.y+bolt.sourceOffset'))<=4),'arc begins at the firing origin');
  assert.ok(marks.some(([op,x,y])=>op==='rect'&&Math.abs(x-run('bolt.tx'))<=4&&Math.abs(y-run('bolt.ty+bolt.hitOffset'))<=4),'arc reaches the actual hit point');
  assert.equal(ctx.globalAlpha,1,'arc preserves canvas opacity');
- const initialBolt=JSON.stringify(marks);marks.length=0;run('drawElectricalArc(bolt,game.t+.04)');
+ const initialBolt=JSON.stringify(marks);marks.length=0;run('drawElectricalArc(bolt,game.t+.06)');
  assert.notEqual(JSON.stringify(marks),initialBolt,'discharge changes shape in flight');
- run('for(let i=0;i<11;i++)step(.025)');assert.equal(run('game.arcs.length'),0,'transient arcs expire');
+ run('for(let i=0;i<11;i++)step(.025)');assert.equal(run('game.arcs.length'),3,'arc remains visible after old lifetime');
+ run('for(let i=0;i<7;i++)step(.025)');assert.equal(run('game.arcs.length'),0,'transient arcs expire');
  run('prepare();game.abyss=1;fireExtras(game,.025)');
  assert.equal(run('game.effects.length'),3);
  assert.equal(run('game.enemies.slice(0,3).every(e=>e.hp===254)'),true);
@@ -40,10 +41,17 @@ for(const dir of ['web','docs']){
  run('globalThis.f=game.effects[0];'); marks.length=0;
  run('drawOrganicLash(f,f.at)');
  assert.ok(marks.some(([op,x,y])=>op==='point'&&Math.abs(x-run('f.tx'))<=4&&Math.abs(y-run('f.ty+f.hitOffset'))<=4),'lash tip arrives on the same frame as the hit');
- const full=Math.max(...marks.map(([,x])=>x));marks.length=0;run('drawOrganicLash(f,f.at+.32)');
+ const full=Math.max(...marks.map(([,x])=>x));marks.length=0;run('drawOrganicLash(f,f.at+.20)');
+ assert.ok(marks.some(([op,x,y])=>op==='point'&&Math.abs(x-run('f.tx'))<=4&&Math.abs(y-run('f.ty+f.hitOffset'))<=4),'extended contact remains on target');
+ marks.length=0;run('drawOrganicLash(f,f.at+.61)');
  assert.ok(Math.max(...marks.map(([,x])=>x))<full-15,'lash retracts toward the source');
  assert.equal(ctx.globalAlpha,1,'lash preserves canvas opacity');
+ assert.equal(run('f.until-f.at'),.68);run('game.t=f.at+.45;fireExtras(game,.025)');assert.equal(run('game.effects.length'),3,'abyss persists after old lifetime');
  run('game.t=f.until+.01;fireExtras(game,.025)');assert.equal(run('game.effects.length'),0);
+ run('prepare();game.accepted=true;game.lashAt=0;mindStep(game,.025)');
+ assert.equal(run('game.effects.length'),2);assert.equal(run('game.lashAt-game.t'),3);assert.equal(run('game.effects[0].duration'),.70);
+ run('game.t=.50;fireExtras(game,.025)');assert.equal(run('game.effects.length'),2);
+ run('game.t=.71;fireExtras(game,.025)');assert.equal(run('game.effects.length'),0);
  run('start("ship")');assert.equal(run('game.effects.length+game.arcs.length'),0,'new run clears weapon effects');
 }
 console.log('Arc chain and abyss combat unchanged; impact anchors, animated branches, retraction, expiry and restart verified in web/docs');
