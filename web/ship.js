@@ -257,11 +257,16 @@ class Ship extends Phaser.Scene {
   }
   this.refreshProps();this.props.forEach(s=>s.setVisible(!shipWorld||visibleRect(s.x-130,s.y-210,s.x+130,s.y+40)));
   if(!game){this.cameras.main.setZoom(scale*canvas.width/vw).centerOn(W/2,H/2);return}
-  const p=game.p,cam=this.cameras.main,worldw=vw/scale,worldh=vh/scale;
+  const p=game.p,cam=this.cameras.main;
+  const archon=game.secretBoss||game.secretDeath?.boss;
+  const duel=archon&&archonCamera(archon,p,vw,vh,arenaScale());
+  const oldScale=scale;
+  scale=duel?duel.zoom:arenaScale();
+  const worldw=vw/scale,worldh=vh/scale;
   const b=shipWorld?.bounds??{left:0,top:0,right:W,bottom:H},width=b.right-b.left,height=b.bottom-b.top;
-  const tx=worldw>=width?b.left+(width-worldw)/2:clamp(p.x-worldw/2,b.left,b.right-worldw);
-  const ty=worldh>=height?b.top+(height-worldh)/2:clamp(p.y-worldh/2,b.top,b.bottom-worldh);
-  const ease=this.follow===p?1-Math.exp(-delta*.013):1;
+  const tx=duel?duel.x-worldw/2:worldw>=width?b.left+(width-worldw)/2:clamp(p.x-worldw/2,b.left,b.right-worldw);
+  const ty=duel?duel.y-worldh/2:worldh>=height?b.top+(height-worldh)/2:clamp(p.y-worldh/2,b.top,b.bottom-worldh);
+  const ease=this.follow===p&&oldScale===scale?1-Math.exp(-delta*(duel ? .025 : .013)):1;
   this.follow=p;cx+=(tx-cx)*ease;cy+=(ty-cy)*ease;
   const kick=settings.shake&&mode==='playing'?game.shake*12:0;
   cam.setZoom(scale*canvas.width/vw).centerOn(cx+worldw/2+kick*(Math.random()-.5),cy+worldh/2+kick*(Math.random()-.5));

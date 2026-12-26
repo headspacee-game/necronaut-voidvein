@@ -93,7 +93,8 @@ function makeClearance(){
 let clearance=clearanceCache[0]=makeClearance();
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 let runtime;
-function fit(){const d=settings.quality==='low'?.8:Math.min(settings.quality==='high'?2:1.5,Math.max(1,window.devicePixelRatio||1));vw=canvas.clientWidth;vh=canvas.clientHeight;if(runtime)runtime.scale.resize(Math.round(vw*d),Math.round(vh*d));else{canvas.width=Math.round(vw*d);canvas.height=Math.round(vh*d)}ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=false;scale=Math.max(.64,Math.min(1.5,Math.min(vw/W,vh/H)));}
+function arenaScale(){return clamp(Math.min(vw/W,vh/H),.64,1.5)}
+function fit(){const d=settings.quality==='low'?.8:Math.min(settings.quality==='high'?2:1.5,Math.max(1,window.devicePixelRatio||1));vw=canvas.clientWidth;vh=canvas.clientHeight;if(runtime)runtime.scale.resize(Math.round(vw*d),Math.round(vh*d));else{canvas.width=Math.round(vw*d);canvas.height=Math.round(vh*d)}ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=false;scale=arenaScale();}
 window.addEventListener('resize',fit);fit();
 function blocked(x,y,r){if(shipWorld)return shipWorld.blocked(x,y,r);return x<0||x>=W||y<0||y>=H||clearance[Math.floor(y)*W+Math.floor(x)]<3*r+2}
 function move(o,dx,dy,r){if(!blocked(o.x+dx,o.y,r))o.x+=dx;if(!blocked(o.x,o.y+dy,r))o.y+=dy;}
@@ -651,7 +652,7 @@ function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){
  if(armored)e.guardUntil=g.t+.22;
  const rearBonus=e.kind==='shellback'&&e.state==='recover'&&Math.cos(incoming-(e.dir||0))>.34?1.35:1;
  const bossDmg=raw>35?Math.round(35+15*(1-Math.exp(-(raw-35)/38))):raw;
- const dmg=Math.min(e.hp,e.secretBoss?Math.max(1,Math.min(85,Math.round(raw*(secretCoreOpen(e,g.t)?1.32:.78)))):e.elder?Math.round(bossDmg*(e.recoverUntil>g.t?1.3:1)):e.mini?Math.max(1,Math.min(65,Math.round(raw*(e.recoverUntil>g.t?1.4:.66)))):armored?Math.max(1,Math.round(raw*.32)):Math.round(raw*rearBonus));
+ const dmg=Math.min(e.hp,e.secretBoss?secretBossDamage(e,raw,g.t):e.elder?Math.round(bossDmg*(e.recoverUntil>g.t?1.3:1)):e.mini?Math.max(1,Math.min(65,Math.round(raw*(e.recoverUntil>g.t?1.4:.66)))):armored?Math.max(1,Math.round(raw*.32)):Math.round(raw*rearBonus));
  e.hp-=dmg;g.dealt+=dmg;e.hit=.14;e.healthUntil=g.t+1.6;
  angle=angle??Math.atan2(e.y-g.p.y,e.x-g.p.x);
  combatReaction(e,kind,angle,blast);
@@ -1394,7 +1395,7 @@ function burst(x,y,color,n=7){let count=settings.quality==='low'?3:settings.qual
 function updateHud(){const g=game;const dash=$('dash');$('dashStatus').textContent=g.dashCd>0?(Math.ceil(g.dashCd*10)/10).toFixed(1)+' с':'Готов';dash.className=g.dashCd>0?'':'dashReady';dash.setAttribute('aria-disabled',g.dashCd>0?'true':'false');$('dynamicDashCd').textContent=$('dashStatus').textContent;$('dynamicDashStatus').setAttribute('data-ready',g.dashCd>0?'no':'yes');$('app').style.setProperty('--infection',String(Math.max(0,(100-sanityPoints(g))/100)));$('app').setAttribute('data-corruption',sanityPoints(g)<=30?'critical':'stable');$('sanityLabel').textContent=stateName(g);$('sanityValue').textContent=sanityDisplay(g);$('sanityBar').style.width=g.sanity+'%';$('sanityHud').style.setProperty('--sanity-cap',g.maxSanity+'%');const a=g.anomaly;
  const anomalyWarning=a&&a.until>g.t?(a.type==='rift'?'Разлом':'Притяжение')+(a.arm>g.t?' · Уходи!':' · '+Math.ceil(a.until-g.t)+' с'):'';
  let warning='';
- if(g.secretBoss?.hp>0)warning='Архонт · '+Math.ceil(100*g.secretBoss.hp/g.secretBoss.max)+'%';
+ if(g.secretBoss?.hp>0)warning=archonStatus(g.secretBoss,g.t);
  else if(g.boss)warning=(g.boss.hp>0?'Иш-Ваал '+Math.ceil(100*g.boss.hp/g.boss.max)+'%'+(' · Фаза '+bossPhase(g.boss)+'/3'):'Босс убит');
  else if(g.enemies.some(e=>e.mini&&e.hp>0)){const b=g.enemies.find(e=>e.mini&&e.hp>0);warning=(b.kind==='warden'?'Страж':'Хор')+' · '+Math.ceil(b.hp/b.max*100)+'%'+(b.hp<=b.max*.5?' · Фаза 2':'')+(b.recoverUntil>g.t?' · Уязвим':'')}
  else if(!g.labShip&&!g.labBoss&&!g.labAttack&&!g.labBestiary&&!g.labWeapon)warning=!g.defeatedMinis?.warden?'Страж через '+Math.max(0,Math.ceil(MINI_TIMES.warden-g.t))+' с':!g.defeatedMinis?.choir?'Хор через '+Math.max(0,Math.ceil(MINI_TIMES.choir-g.t))+' с':warning;
