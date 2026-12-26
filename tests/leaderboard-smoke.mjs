@@ -47,7 +47,8 @@ for(const path of ['/v041/','/v164/','/v165/']){
 }
 const escape={...a,build:'0.19.0-dev.1-escape',kills:50,seconds:370,won:true};
  assert.equal((await submit(escape)).score,6370);
- assert.equal((await (await req('/api/leaderboard',{...escape,seconds:249})).status),400);
+ assert.equal((await submit({...escape,seconds:183})).score,6183);
+ assert.equal((await (await req('/api/leaderboard',{...escape,seconds:179})).status),400);
  assert.equal((await req('/api/leaderboard',{...escape,seconds:21601})).status,400);
  assert.equal((await req('/api/leaderboard',{...escape,won:false,seconds:330})).status,200);
  assert.equal((await req('/api/leaderboard',escape,{referer:'https://example.test/v165/'})).status,409);

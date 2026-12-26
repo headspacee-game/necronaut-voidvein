@@ -1,6 +1,6 @@
 const ASSETS = __ASSETS__;
 const SURVIVAL_BUILD='0.19.0-dev.1',ESCAPE_BUILD='0.19.0-dev.1-escape';
-const ESCAPE_RECORD_MAX_SECONDS=21600,ESCAPE_RECORD_MIN_WIN_SECONDS=250;
+const ESCAPE_RECORD_MAX_SECONDS=21600,ESCAPE_RECORD_MIN_WIN_SECONDS=180;
 const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const playerPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
