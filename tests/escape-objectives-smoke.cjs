@@ -6,8 +6,8 @@ const el=()=>({children:[],textContent:'',value:'QA',style:{setProperty(){}},cla
  setPointerCapture(){},offsetWidth:116,querySelector(){return el()},getContext(){return {setTransform(){}}},
  clientWidth:900,clientHeight:700});
 for(const dir of ['web','docs']){
- const els=new Map(),env={performance:{now:()=>0},console,Math,Set,Map,navigator:{maxTouchPoints:0},
-  matchMedia:()=>({matches:false}),localStorage:{getItem(){return null},setItem(){}},
+ const els=new Map(),storage=new Map(),env={performance:{now:()=>0},console,Math,Set,Map,navigator:{maxTouchPoints:0},
+  matchMedia:()=>({matches:false}),localStorage:{getItem(k){return storage.get(k)??null},setItem(k,v){storage.set(k,String(v))}},
   document:{getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)},createElement(){return el()},addEventListener(){}},
   addEventListener(){},requestAnimationFrame(){}};
  env.window=env;vm.createContext(env);
@@ -20,7 +20,13 @@ for(const dir of ['web','docs']){
  assert.ok(!panel.children.some(b=>/экспедиц|ящик/i.test(b.textContent)));
  panel.children.find(b=>b.textContent==='Начать забег').listeners.click();
  assert.equal(run("game.seamless&&escapePhase(game)==='systems'"),true);
- assert.match(els.get('missionStatus').textContent,/Реактор ↑ 0\/3 · Медблок ← капсулы 0\/2 · Грузовой → ячейка/);
+ assert.match(els.get('missionStatus').textContent,/Реактор ↑ реле 0\/3 · Медблок ← капсулы 0\/2 · Грузовой → ячейка/);
+ assert.match(els.get('missionHint').textContent,/WASD.*автоатака/);
+ assert.equal(storage.get('eh-briefing-seen'),'1');
+ env.navigator.maxTouchPoints=2;assert.match(run('escapeHint(game)'),/2-й палец.*автоатака/);
+ run('settings.dashMode="fixed"');assert.match(run('escapeHint(game)'),/кнопка «Рывок»/);
+ run('settings.dashMode="dynamic"');env.navigator.maxTouchPoints=0;
+ run('game.t=12;updateHud()');assert.match(els.get('missionHint').textContent,/подходите к меткам/);run('game.t=0');
  assert.equal(run('Object.keys(escapeSites).every(key=>{const p=escapePoint(key);return !blocked(p.x,p.y,R)&&shipWorld.zone(p.x,p.y)===p.deck&&nearestCell(p,R,navField(game.p).d)>=0})'),true);
  // Scripted positions and quiet conditions isolate mission state machines from random combat.
  run(`function quiet(){Object.assign(game,{spawn:Infinity,nextAnomaly:Infinity,ghostAt:Infinity,nextPool:Infinity,
@@ -34,6 +40,7 @@ for(const dir of ['web','docs']){
  assert.equal(run("mode==='playing'&&game.t>300&&!game.boss&&!game.resultRecord"),true);
  // Relays in arbitrary order; duplicate contact and paused time cannot advance the task.
  run('interact("relay2");interact("relay2");interact("relay1")');
+ assert.match(run('escapeHint(game)'),/Реле подключено · 2\/3/);assert.doesNotMatch(run('escapeHud(game)'),/[↑←]/);
  assert.equal(run('Object.keys(game.mission.relays).length===2&&game.mission.reactorAt===null&&game.xp===0'),true);
  run('interact("relay3");globalThis.readyTime=game.mission.reactorAt;interact("relay3")');
  assert.equal(run('Math.abs(readyTime-game.t-22)<.001&&game.mission.reactorAt===readyTime&&!game.mission.reactorRewarded'),true);
@@ -43,7 +50,7 @@ for(const dir of ['web','docs']){
  run('interact("socket")');assert.equal(run('game.mission.cargo'),false);
  run('interact("cargo");interact("cargo");interact("relay1")');
  assert.equal(run('game.mission.carryingCell&&!game.mission.cargo&&game.xp===0'),true);
- assert.match(run('escapeHud(game)'),/Ячейка → шлюз/);
+ assert.match(run('escapeHud(game)'),/Ячейка → шлюз/);assert.match(run('escapeHint(game)'),/Ячейка взята/);
  run('interact("socket");interact("socket");interact("cargo")');
  assert.equal(run('game.mission.cargo&&!game.mission.carryingCell&&game.xp===25'),true);
  // Med: locked data, finite queue while shared cap is full, leaving/reapproaching.
@@ -75,6 +82,7 @@ for(const dir of ['web','docs']){
  assert.equal(run('game.resultRecord.won&&ranking.result.seconds==='+old),true);
  panel.children.findLast(b=>b.textContent==='Повторить забег').listeners.click();
  assert.equal(run('game.seamless&&game.t===0&&!game.boss&&Object.keys(game.mission.relays).length===0&&Object.keys(game.mission.pods).length===0&&game.mission.podQueue.length===0&&!game.mission.carryingCell&&!game.mission.med&&!game.mission.cargo'),true);
+ assert.doesNotMatch(run('escapeHint(game)'),/WASD/);assert.match(run('escapeHint(game)'),/подходите к меткам/);
  // Alternate order: cell, pods, then reactor; death while carrying cannot complete cargo.
  run('quiet();interact("cargo");game.p.hp=0;step(.025)');
  assert.equal(run("mode==='result'&&!game.resultRecord.won&&!game.mission.cargo"),true);

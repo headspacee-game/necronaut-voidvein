@@ -5,6 +5,7 @@ const MINI_TIMES={warden:70,choir:150};
 const W=1536,H=960, R=15, defaults={master:100,music:70,effects:80,quality:'high',shake:true,dashMode:'dynamic'};
 let settings={...defaults};try{settings={...defaults,...JSON.parse(localStorage.getItem('eh-settings')||'{}')}}catch{}
 let mode='menu', returnMode='menu', keys=new Set(), joy={x:0,y:0,id:null}, game=null, last=0, vw=1,vh=1,scale=1,cx=0,cy=0, audio=null, musicTimer=0;
+let briefingSeen=false;try{briefingSeen=localStorage.getItem('eh-briefing-seen')==='1'}catch{}
 const touch=()=>matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0;
 // Floor coordinates in the 840-wide reference, clockwise from the port airlock.
 // The floor polygon is also the collision boundary.
@@ -70,8 +71,9 @@ const l=document.createElement('label');l.className='setting';l.innerHTML='<span
 const dashSelect=document.createElement('label');dashSelect.className='setting';dashSelect.innerHTML='<span>Управление рывком (сенсорное)</span><select><option value="dynamic">Динамическое — касанием</option><option value="fixed">Фиксированная кнопка</option></select><small>Динамический режим: второй палец на арене или двойное касание.</small>';dashSelect.querySelector('select').value=settings.dashMode;dashSelect.querySelector('select').onchange=e=>{settings.dashMode=e.target.value;save()};panel.append(dashSelect);
 const check=document.createElement('label');check.innerHTML='<input type="checkbox" '+(settings.shake?'checked':'')+'> Тряска экрана';check.querySelector('input').onchange=e=>{settings.shake=e.target.checked;save()};panel.append(check);btn('Проверить звук',()=>sfx('preview'));btn('Проверить музыку',()=>sfx('musicPreview'));btn('Проверить тему босса',()=>sfx('bossMusicPreview'));btn('Сбросить настройки',()=>{settings={...defaults};save();options(from)});btn('Назад',()=>back(from));}
 function back(from){if(from==='paused')pause();else menu()}
-function start(runMode){useShipWorld(runMode==='ship');if(!shipWorld)setDeck(0);game={seamless:!!shipWorld,deck:0,mission:shipWorld?newEscapeMission():null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
-function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
+function start(runMode){useShipWorld(runMode==='ship');if(!shipWorld)setDeck(0);game={seamless:!!shipWorld,deck:0,mission:shipWorld?newEscapeMission():null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};if(game.mission&&!briefingSeen){game.briefingUntil=12;briefingSeen=true;try{localStorage.setItem('eh-briefing-seen','1')}catch{}}
+ mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
+function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+escapeHud(game)+'<br>'+escapeHint(game)+'</p>':'')+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
 function resume(){mode='playing';clearInput();visibleGame(true)}
 function fmt(t){const n=Math.floor(t);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 // Prototype timings; the provisional 3:00 combat ramp is a minimum, not a deadline.
@@ -119,15 +121,39 @@ function escapeHud(g){
  const m=g.mission;if(!m)return '';
  const phase=escapePhase(g);
  if(phase==='escaped')return 'Эвакуация завершена';
- if(phase==='boss')return 'Иш-Ваал блокирует эвакуацию';
- if(phase==='extract')return 'Шлюз открыт · '+(m.holding==='exit'?'эвакуация '+Math.ceil(ESCAPE.extractHold-m.hold)+' с':'Центральный отсек, южный шлюз');
- if(phase==='breach')return 'Системы готовы · к прорыву в Центральном отсеке';
- if(phase==='charging')return 'К прорыву в Центральном отсеке · '+Math.ceil(ESCAPE.bossEarliest-g.t)+' с';
+ if(phase==='boss')return 'Цель: победить Иш-Ваала';
+ if(phase==='extract')return 'Шлюз открыт · '+(m.holding==='exit'?'эвакуация '+Math.max(0,Math.ceil(ESCAPE.extractHold-m.hold))+' с':'Центральный отсек, южный шлюз');
+ if(phase==='breach')return 'Системы готовы · прорыв в Центральном отсеке';
+ if(phase==='charging')return 'Системы готовы · прорыв через '+Math.ceil(ESCAPE.bossEarliest-g.t)+' с';
  const s=escapeSystems(g),relays=Object.keys(m.relays).length,pods=Object.keys(m.pods).length;
- const reactor=s.reactor?'Реактор ✓':m.reactorAt!==null?'Реактор '+Math.ceil(m.reactorAt-g.t)+' с':'Реактор ↑ '+relays+'/3';
- const med=m.med?'Медблок ✓':medWaveReady(m)?'Медблок ← данные':pods<2?'Медблок ← капсулы '+pods+'/2':'Медблок ← враги '+(3-m.podDefeated)+(m.podQueue.length?' · ожидают '+m.podQueue.length:'');
- const cargo=m.cargo?'Питание ✓':m.carryingCell?'Ячейка → шлюз ↓':'Грузовой → ячейка';
+ // Cardinal bearings are only meaningful from the central compartment.
+ const central=g.deck===0;
+ const reactor=s.reactor?'Реактор ✓':m.reactorAt!==null?'Реактор '+Math.ceil(m.reactorAt-g.t)+' с':'Реактор'+(central?' ↑':'')+' реле '+relays+'/3';
+ const med=m.med?'Медблок ✓':medWaveReady(m)?'Медблок: коды':pods<2?'Медблок'+(central?' ←':'')+' капсулы '+pods+'/2':'Медблок: враги '+(3-m.podDefeated)+(m.podQueue.length?' · ожидают '+m.podQueue.length:'');
+ const cargo=m.cargo?'Питание ✓':m.carryingCell?'Ячейка → шлюз':'Грузовой'+(central?' →':'')+' ячейка';
  return reactor+' · '+med+' · '+cargo
+}
+function missionNotice(g,text){g.mission.notice={text,until:g.t+4}}
+function escapeHint(g){
+ const m=g.mission;if(!m)return '';
+ const phase=escapePhase(g);
+ if(phase==='extract')return m.holding==='exit'?'Оставайтесь в зоне шлюза':'Иш-Ваал повержен · удерживайте зону шлюза 2,4 с';
+ if(phase==='breach')return 'Идите к отмеченному месту прорыва';
+ if(phase==='boss')return 'Уклоняйтесь от атак и бейте открытое ядро';
+ if(m.notice?.until>g.t)return '✓ '+m.notice.text;
+ if(g.briefingUntil>g.t)return (touch()?(settings.dashMode==='dynamic'?'Тяните палец · рывок: 2-й палец / 2 касания':'Тяните палец · кнопка «Рывок»'):'WASD / стрелки · рывок: Пробел / Shift')+' · автоатака';
+ if(phase==='charging')return 'Можно собирать опыт, затем идите к прорыву';
+ if(phase!=='systems')return '';
+ if(m.carryingCell)return 'Доставьте ячейку к разъёму у южного шлюза (Центр)';
+ if(g.deck===2&&!escapeSystems(g).reactor)return m.reactorAt!==null?'Реактор разогревается · выполняйте другие задачи':'Подойдите к оставшимся реле';
+ if(g.deck===1&&!m.med)return medWaveReady(m)?'Подойдите к консоли и заберите коды':Object.keys(m.pods).length<2?'Подойдите к капсулам, затем уничтожьте отмеченных врагов':'Уничтожьте отмеченных заражённых'+(m.podQueue.length?' · освободите место для появления':'');
+ if(g.deck===3&&!m.cargo)return 'Подойдите к энергоячейке';
+ const available=escapeAvailable(g,phase);
+ const rooms=[...new Set(available.map(id=>escapeSites[id].deck))];
+ if(rooms.length&&g.deck===0)return 'Порядок свободный · подходите к меткам';
+ if(rooms.length)return 'Следующие задачи: '+rooms.map(id=>decks[id].name).join(' / ')+' · подходите к меткам';
+ if(!m.med&&!medWaveReady(m))return 'Уничтожьте отмеченных заражённых';
+ return 'Реактор разогревается · ждать на месте не нужно'
 }
 // The pod wave is bounded and queued under the existing shared spawn cap.
 // Marked enemies cannot be removed to make room for a miniboss or spawned twice.
@@ -152,7 +178,7 @@ function stepEscape(g,dt){
  const m=g.mission;
  if(!m||m.escaped||mode!=='playing'||g.p.hp<=0)return;
  if(!m.reactorRewarded&&m.reactorAt!==null&&g.t>=m.reactorAt){
-  m.reactorRewarded=true;g.xp+=ESCAPE.taskXP;g.evoNotice={text:'Реактор готов · +25 XP',until:g.t+4};sfx('xp')
+  m.reactorRewarded=true;g.xp+=ESCAPE.taskXP;g.evoNotice={text:'Реактор готов · +25 XP',until:g.t+4};missionNotice(g,'Реактор готов · +25 XP');sfx('xp')
  }
  spawnPodWave(g);
  const phase=escapePhase(g),id=escapeAvailable(g,phase).find(key=>escapeInRange(g,key));
@@ -168,10 +194,10 @@ function stepEscape(g,dt){
  if(escapeSites[id].type==='switch'){
   m.relays[id]=true;const n=Object.keys(m.relays).length;
   message='Реле подключено · '+n+'/3';
-  if(n===3){m.reactorAt=g.t+ESCAPE.reactorDelay;message='Реактор запущен · можно выйти из отсека'}
+  if(n===3){m.reactorAt=g.t+ESCAPE.reactorDelay;message='Реактор запущен · 22 с, можно уйти'}
  }else if(escapeSites[id].type==='pod'){
   m.pods[id]=true;m.podQueue.push(...escapeSites[id].wave.map(kind=>({kind,pod:id})));
-  message='Капсула вскрыта · ликвидируйте заражённых';
+  message='Капсула вскрыта · '+Object.keys(m.pods).length+'/2 · бейте отмеченных';
  }else if(id==='med'){
   m.med=true;g.xp+=ESCAPE.taskXP;message='Коды эвакуации получены · +25 XP'
  }else if(id==='cargo'){
@@ -179,7 +205,7 @@ function stepEscape(g,dt){
  }else if(id==='socket'){
   m.carryingCell=false;m.cargo=true;g.xp+=ESCAPE.taskXP;message='Питание шлюза восстановлено · +25 XP'
  }
- if(message){g.evoNotice={text:message,until:g.t+4};sfx('xp')}
+ if(message){g.evoNotice={text:message,until:g.t+4};missionNotice(g,message);sfx('xp')}
 }
 function finish(win){
  if(!game)return;
@@ -580,7 +606,7 @@ function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){if(e.hp<=0)ret
  const color=armored?'#a4c6d6':({shotgun:'#e5ad68',coil:'#8eeaf0',pulse:'#a3ede0',flame:'#ff9355',abyss:'#c3a3db',lash:'#dab0e7',disc:'#9ce3cf',blades:'#dbdec2'})[kind]||'#d0e9d8';
  if(g.impacts.length<128)g.impacts.push({x:e.x,y:e.y-(e.elder?5:10),angle,kind,color,at:g.t,life:.19});
  if(e.lastImpactSound==null||g.t-e.lastImpactSound>.06){sfx('impact');e.lastImpactSound=g.t}
- burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){g.kills++;mutantDashRefund(g,kind);if(e.missionPod){if(g.mission)g.mission.podDefeated++}else g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:e.xp??(e.elder?60:e.special?32:e.fast?18:24)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);sfx('kill')}}
+ burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){g.kills++;mutantDashRefund(g,kind);if(e.missionPod){if(g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:e.xp??(e.elder?60:e.special?32:e.fast?18:24)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);sfx('kill')}}
 const upgrades=[
 {id:'rifle',name:'Рельсовая винтовка',desc:g=>'Базовый урон выстрела +5',apply:g=>g.rifle++},
 {id:'speed',name:'Сапоги контрабандиста',desc:g=>'Скорость передвижения +15',apply:g=>g.speed+=15},
@@ -1332,6 +1358,8 @@ function updateHud(){const g=game;const dash=$('dash');$('dashStatus').textConte
  const missionHud=$('missionStatus');
  const objective=escapeHud(g);
  if(missionHud.textContent!==objective)missionHud.textContent=objective;
+ const missionHint=$('missionHint'),hintText=escapeHint(g);
+ if(missionHint&&missionHint.textContent!==hintText)missionHint.textContent=hintText;
  $('hp').textContent=game.p.hp+' / '+game.maxHp;$('hpbar').style.width=(game.p.hp/game.maxHp*100)+'%';$('time').textContent=fmt(game.t);$('kills').textContent=game.kills;$('level').textContent='Ур. '+game.level;$('xp').textContent=game.xp+' / '+game.xpNeed+' XP';$('xpbar').style.width=Math.min(100,game.xp/game.xpNeed*100)+'%';inkSlots(g);$('loadout').textContent=encounterStatus(g)||(g.evoNotice?.until>g.t?'✦ '+g.evoNotice.text:arsenal(g).map(k=>(evolved(g,k)?'✦':'')+gear[k][0]+' '+g[k]).join(' · '))}
 function emerge(g){
  const p=g.p, b=g.boss;
@@ -1659,7 +1687,7 @@ function drawEscapeSites(g){
    if(g.mission.holding===id&&g.mission.hold>0){ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y,r,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,g.mission.hold/ESCAPE.extractHold));ctx.stroke()}
    ctx.restore()
   }
-  const label=q.label+(state==='done'?' ✓':state==='locked'?' · закрыто':'');
+  const label=q.label+(state==='done'?' ✓':state==='locked'?' · закрыто':active&&dist(g.p,q)<155?(id==='exit'?' · удерживайте':' · подойти'):'');
   ctx.save();ctx.font='bold '+Math.max(16,Math.round(11/scale))+'px monospace';ctx.textAlign='center';ctx.textBaseline='alphabetic';
   const w=Math.ceil(ctx.measureText(label).width)+12,ty=y-(q.type==='pod'?100:78);
   rect(x-w/2,ty,w,20,'#132128');ctx.fillStyle=active?q.color:state==='done'?'#a2daa8':'#c7c5c8';ctx.fillText(label,x,ty+15);ctx.restore()

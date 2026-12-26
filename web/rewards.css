@@ -31,3 +31,9 @@
 @media (orientation:landscape) and (max-height:520px){
  #app #hud #missionStatus{grid-column:1/-1;grid-row:4;font-size:11px;margin:2px 0 0}
 }
+
+#missionHint{grid-column:1/-1;color:#b8d5cb;font:500 11px/1.2 system-ui,sans-serif;overflow-wrap:anywhere;min-width:0;margin-top:1px}
+#missionHint:empty{display:none}
+@media (orientation:landscape) and (max-height:520px){
+ #app #hud #missionHint{grid-column:1/-1;grid-row:5;font-size:11px;margin:0}
+}
