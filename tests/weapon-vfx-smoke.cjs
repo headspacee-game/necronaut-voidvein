@@ -40,9 +40,9 @@ for(const dir of ['web','docs']){
  assert.equal(run('game.sanity'),98);
  run('globalThis.f=game.effects[0];'); marks.length=0;
  run('drawOrganicLash(f,f.at)');
- assert.ok(marks.some(([op,x,y])=>op==='point'&&Math.abs(x-run('f.tx'))<=4&&Math.abs(y-run('f.ty+f.hitOffset'))<=4),'lash tip arrives on the same frame as the hit');
+ assert.ok(marks.some(([op,x,y])=>op==='rect'&&Math.abs(x-run('f.tx'))<=4&&Math.abs(y-run('f.ty+f.hitOffset'))<=4),'lash tip arrives on the same frame as the hit');
  const full=Math.max(...marks.map(([,x])=>x));marks.length=0;run('drawOrganicLash(f,f.at+.20)');
- assert.ok(marks.some(([op,x,y])=>op==='point'&&Math.abs(x-run('f.tx'))<=4&&Math.abs(y-run('f.ty+f.hitOffset'))<=4),'extended contact remains on target');
+ assert.ok(marks.some(([op,x,y])=>op==='rect'&&Math.abs(x-run('f.tx'))<=4&&Math.abs(y-run('f.ty+f.hitOffset'))<=4),'extended contact remains on target');
  marks.length=0;run('drawOrganicLash(f,f.at+.61)');
  assert.ok(Math.max(...marks.map(([,x])=>x))<full-15,'lash retracts toward the source');
  assert.equal(ctx.globalAlpha,1,'lash preserves canvas opacity');

@@ -303,34 +303,47 @@ function drawOrganicLash(f,t){
    width:Math.max(1,thickness*(1-s*.91)*(1+.12*Math.sin(i*3.1)))});
  }
  ctx.save();ctx.globalAlpha=(1-recoil*.91)*.98;
- lashRibbon(nodes,1.24,mutant?'#1f1126':'#231829');
- lashRibbon(nodes,1,mutant?'#88557f':'#75547f');
- lashRibbon(nodes,.34,mutant?'#c48caf':'#ad87ba',-2);
- for(let i=2;i<nodes.length-1;i+=2){
-  const q=nodes[i],s=i%4===0?-1:1;
-  rect(q.x+nx*q.width*s*.42-2,q.y+ny*q.width*s*.42-1,4,2,mutant?'#df9fbd':'#d0a6d9');
- }
- // Short organic forks split from the body, but stop short of the contact point.
+ // Draw connected flesh on the same rough pixel grid as the ship sprites.
+ // No smooth ribbons: dark irregular outline, fractured sections and tiny wet highlights.
  for(const [i,side] of [[3,-1],[7,1]]){
-  const q=nodes[i],next=nodes[i+2],fan=(mutant?18:12)*(1-recoil);
-  lashRibbon([q,{x:next.x+nx*fan*side,y:next.y+ny*fan*side,width:2.5},
-   {x:next.x+dx*.045+nx*fan*side*.85,y:next.y+dy*.045+ny*fan*side*.85,width:.7}],.75,mutant?'#9a618e':'#966ca0');
+  const q=nodes[i],next=nodes[i+2],fan=(mutant?15:11)*(1-recoil);
+  fleshPixels([{...q,width:Math.max(3,q.width*.47)},
+   {x:next.x+nx*fan*side,y:next.y+ny*fan*side,width:2.9},
+   {x:next.x+dx*.045+nx*fan*side*.85,y:next.y+dy*.045+ny*fan*side*.85,width:.7}],mutant);
  }
+ fleshPixels(nodes,mutant);
  ctx.restore();
 }
-function lashRibbon(nodes,scale,color,shift=0){
- const round=v=>Math.round(v/2)*2;
- ctx.fillStyle=color;ctx.beginPath();
- for(const sign of [-1,1]){
-  for(let j=0;j<nodes.length;j++){
-   const i=sign===-1?j:nodes.length-1-j,cur=nodes[i];
-   const prev=nodes[Math.max(0,i-1)],next=nodes[Math.min(nodes.length-1,i+1)];
-   const dx=next.x-prev.x,dy=next.y-prev.y,n=Math.hypot(dx,dy)||1,w=sign*cur.width*scale+shift;
-   const x=round(cur.x-dy/n*w),y=round(cur.y+dx/n*w);
-   if(sign===-1&&j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+function fleshPixels(nodes,mutant){
+ const px=3,cells=new Map(),pal=mutant?
+  ['#201820','#3b242d','#59363e','#874d58','#b77a77']:
+  ['#1a1924','#30283a','#544659','#81677f','#ae929f'];
+ let travel=0;
+ for(let i=1;i<nodes.length;i++){
+  const a=nodes[i-1],b=nodes[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||.01,r=Math.max(a.width,b.width)+px;
+  const minX=Math.floor((Math.min(a.x,b.x)-r)/px),maxX=Math.ceil((Math.max(a.x,b.x)+r)/px),
+        minY=Math.floor((Math.min(a.y,b.y)-r)/px),maxY=Math.ceil((Math.max(a.y,b.y)+r)/px);
+  for(let ix=minX;ix<=maxX;ix++)for(let iy=minY;iy<=maxY;iy++){
+   const x=ix*px+px*.5,y=iy*px+px*.5,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(len*len),0,1);
+   const ex=x-a.x-dx*t,ey=y-a.y-dy*t,d=Math.hypot(ex,ey),signed=(-dy*ex+dx*ey)/len;
+   const along=travel+len*t,noise=(Math.sin(ix*17.23+iy*9.41)*.5+.5),
+    w=Math.max(1.7,(a.width+(b.width-a.width)*t)*(1+.12*Math.sin(along*.33))+(noise-.5)*px*.8);
+   if(d>w+px*.55)continue;
+   const k=ix+':'+iy,ratio=d/w,existing=cells.get(k);
+   if(existing&&existing.ratio<=ratio)continue;
+   const rib=Math.sin(along*.35+.6*Math.sin(along*.09)),edge=ratio>.84;
+   let shade=edge?0:ratio>.63?1:signed<-.12*w?3:2;
+   if(!edge&&rib>.72&&ratio<.63)shade=Math.max(1,shade-1);
+   if(!edge&&noise>.77&&signed<-.08*w&&ratio<.65)shade=4;
+   if(!edge&&noise<.17)shade=Math.max(1,shade-1);
+   cells.set(k,{ix,iy,ratio,shade});
   }
+  travel+=len;
  }
- ctx.closePath();ctx.fill();
+ // Draw exact opaque 3x3 flesh cells. Contact tip stays a small distinct pixel.
+ for(const {ix,iy,shade} of cells.values())rect(ix*px,iy*px,px,px,pal[shade]);
+ const tip=nodes[nodes.length-1];
+ rect(Math.round(tip.x/px)*px-1,Math.round(tip.y/px)*px-1,2,2,pal[3]);
 }
 
 function mutantEmergence(g){
