@@ -6,7 +6,8 @@ let seed=836,paintedDeck=-1;
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 function px(x,y,w,h,c){floorCtx.fillStyle=c;floorCtx.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))}
 const pal=['#1e292b','#202c2e','#233031','#263233','#283435','#2a3634','#222e2d','#293333'];
-function makeRoom(){
+function makeRoom(id=layoutIndex){
+ const layoutIndex=id,deckOutline=decks[id].outline,fixtures=decks[id].fixtures;
  const p=floorCtx;seed=836+layoutIndex*7919;paintedDeck=layoutIndex;
  const tone=[null,['#354747','#3d4d4f','#34464a','#405052'],['#2b2927','#342d27','#2b2928','#3b332b'],['#33312b','#3f3b30','#322e26','#39352a']][layoutIndex];
  p.imageSmoothingEnabled=false;
@@ -115,7 +116,7 @@ function makeRoom(){
  }
  // Four airlock mouths and emergency lamps; their coordinates are also enemy spawn gates.
  for(const q of gates){
-  if(blocked(q.x,q.y,8))continue;
+  if(shipWorld ? (id!==0 && !(gates.indexOf(q) in decks[id].links)) : blocked(q.x,q.y,8))continue;
   const x=q.x/3,y=q.y/3;
   if(q.y<300||q.y>800){
    px(x-20,y-12,40,11,'#091316');px(x-22,y-13,5,14,'#3d4c49');px(x+17,y-13,5,14,'#3d4c49');px(x-17,y-13,34,2,'#89907b')
@@ -153,7 +154,53 @@ function tileLight(x,y,r,c,alpha,pen=ctx){
  const g=pen.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,c+'00');
  pen.fillStyle=g;pen.fillRect(x-r,y-r,2*r,2*r);pen.restore()
 }
+// The static ship art is cached per compartment at native pixel-art size.
+// Corridors share their collision polygon with the painted floor.
+const shipTiles=new Map(),hallTiles=new Map();
+function visibleRect(l,t,r,b){return l<cx+vw/scale+130&&r>cx-130&&t<cy+vh/scale+140&&b>cy-140}
+function shipHallTile(h){
+ if(hallTiles.has(h))return hallTiles.get(h);
+ const b=h.bounds,c=document.createElement('canvas'),s=3,pad=12;
+ c.width=Math.ceil((b.right-b.left+pad*2)/s);c.height=Math.ceil((b.bottom-b.top+pad*2)/s);
+ const p=c.getContext('2d'),left=b.left-pad,top=b.top-pad;
+ p.scale(1/s,1/s);p.translate(-left,-top);p.beginPath();for(const [x,y] of h.outline)p.lineTo(x,y);p.closePath();
+ p.save();p.clip();p.fillStyle='#283436';p.fillRect(left,top,c.width*s,c.height*s);
+ for(let y=b.top-45;y<b.bottom;y+=48)for(let x=b.left-60;x<b.right;x+=72){
+  const n=Math.abs(x*13+y*7)%7;p.fillStyle=n%2?'#313c3b':'#303936';p.fillRect(x+3,y+3,66,42);
+  p.fillStyle='#525952';p.fillRect(x+3,y+3,66,3);p.fillRect(x+9,y+9,3,3);
+  p.fillStyle='#111e22';p.fillRect(x,y+45,72,3);p.fillRect(x+69,y,3,48);
+  p.fillStyle='#687064';p.fillRect(x+60,y+36,3,3);
+ }
+ const vertical=h.to===2;
+ p.fillStyle='#777052';
+ if(vertical){for(let y=b.top;y<b.bottom;y+=72){p.fillRect(706,y,6,36);p.fillRect(826,y,6,36)}}
+ else{for(let x=b.left;x<b.right;x+=72){p.fillRect(x,433,36,6);p.fillRect(x,521,36,6)}}
+ p.restore();
+ // Only the two lateral bulkheads get rails: never draw a barrier across a mouth.
+ for(let i=0;i<h.outline.length;i++){
+  const [x,y]=h.outline[i],[X,Y]=h.outline[(i+1)%h.outline.length];
+  if(vertical?(y===Y&&(y===b.top||y===b.bottom)):(x===X&&(x===b.left||x===b.right)))continue;
+  p.beginPath();p.moveTo(x,y);p.lineTo(X,Y);p.lineWidth=9;p.strokeStyle='#121d20';p.stroke();p.lineWidth=3;p.strokeStyle='#687268';p.stroke()
+ }
+ const tile={canvas:c,left,top};hallTiles.set(h,tile);return tile
+}
+function drawConnectedFloor(t){
+ ctx.imageSmoothingEnabled=false;
+ for(const r of shipWorld.rooms){
+  if(!visibleRect(r.x,r.y,r.x+W,r.y+H))continue;
+  let c=shipTiles.get(r.id);
+  if(!c){makeRoom(r.id);c=document.createElement('canvas');c.width=roomCanvas.width;c.height=roomCanvas.height;c.getContext('2d').drawImage(roomCanvas,0,0);shipTiles.set(r.id,c)}
+  ctx.drawImage(c,r.x,r.y,W,H);
+  if(r.id===0&&settings.quality!=='low')ctx.drawImage(detailCanvas,r.x,r.y);
+ }
+ for(const h of shipWorld.halls){const b=h.bounds;if(!visibleRect(b.left,b.top,b.right,b.bottom))continue;const q=shipHallTile(h);ctx.drawImage(q.canvas,q.left,q.top,q.canvas.width*3,q.canvas.height*3)}
+ for(const q of fixtures){if(!visibleRect(q.x-120,q.y-140,q.x+120,q.y+120))continue;
+  const hue=({0:'#28846c',4:'#3d9c9f',6:'#aa7137',7:'#337baf',8:'#8ac1b8',9:'#e19a36',10:'#a87b41',11:'#669d73'})[q.k];
+  if(hue)tileLight(q.x,q.y-38,110,hue,.5+.1*Math.sin(t*3+q.x))
+ }
+}
 function room(t){
+ if(shipWorld){drawConnectedFloor(t);return}
  if(paintedDeck!==layoutIndex)makeRoom();
  ctx.imageSmoothingEnabled=false;ctx.drawImage(roomCanvas,0,0,W,H);if(settings.quality!=='low'){ctx.save();ctx.beginPath();for(const [x,y] of deckOutline)ctx.lineTo(x,y);ctx.closePath();ctx.clip();ctx.drawImage(detailCanvas,0,0);ctx.restore()}
  for(const q of gates){
@@ -207,8 +254,8 @@ function drawShipFeatures(g){
  const deck=decks[layoutIndex],state=deckState(g,layoutIndex);
  ctx.save();ctx.font='bold 15px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
  for(const [key,target] of Object.entries(deck.links)){
-  const idx=+key,q=gates[idx],inward=gateInward[idx],x=q.x+inward.x*68,y=q.y+inward.y*68;
-  const locked=g.boss?.hp>0||!deckUnlocked(g,target);
+  const idx=+key,q=worldPoint(layoutIndex,gates[idx]),inward=gateInward[idx],x=q.x+inward.x*68,y=q.y+inward.y*68;
+  const locked=!shipWorld&&(g.boss?.hp>0||!deckUnlocked(g,target));
   const label=decks[target].name.toUpperCase(),c=locked?'#c37e6d':decks[target].color;
   ctx.fillStyle='#10191add';ctx.fillRect(x-ctx.measureText(label).width/2-9,y-13,ctx.measureText(label).width+18,26);
   ctx.fillStyle=c;ctx.fillText(label,x,y);
@@ -224,7 +271,7 @@ function drawShipFeatures(g){
   tileLight(q.x,q.y,75,c,.37);
  }
  if(deck.station){
-  const q=deck.station,c=state.used?'#68736a':deck.color;
+  const q=worldPoint(layoutIndex,deck.station),c=state.used?'#68736a':deck.color;
   ctx.fillStyle='#172025';ctx.fillRect(q.x-32,q.y-26,64,52);
   ctx.strokeStyle=c;ctx.lineWidth=3;ctx.strokeRect(q.x-32,q.y-26,64,52);
   if(q.kind==='med'){rect(q.x-5,q.y-15,10,30,c);rect(q.x-15,q.y-5,30,10,c)}
@@ -234,7 +281,7 @@ function drawShipFeatures(g){
    tileLight(q.x,q.y,75,c,.48);
    if(g.stationHold>0){rect(q.x-30,q.y+31,60,5,'#102122');rect(q.x-30,q.y+31,60*Math.min(1,g.stationHold/.75),5,c)}
   }
-  const label=state.used?'ИСПОЛЬЗОВАНО':dist(q,g.p)<155?q.label:q.kind==='med'?'МЕДСТАНЦИЯ':q.kind==='power'?'ТЕРМИНАЛ':'ТАЙНИК';
+  const label=state.used?'ИСПОЛЬЗОВАНО':(shipWorld&&!deckUnlocked(g,layoutIndex))?deckRequirement(layoutIndex):dist(q,g.p)<155?q.label:q.kind==='med'?'МЕДСТАНЦИЯ':q.kind==='power'?'ТЕРМИНАЛ':'ТАЙНИК';
   ctx.fillStyle='#0d1518ee';ctx.fillRect(q.x-ctx.measureText(label).width/2-8,q.y-50,ctx.measureText(label).width+16,22);
   ctx.fillStyle=c;ctx.fillText(label,q.x,q.y-39);
  }

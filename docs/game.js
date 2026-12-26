@@ -21,6 +21,10 @@ const decks=[
  {name:'Грузовой отсек',color:'#d0a88a',outline:[[120,240],[1392,240],[1392,816],[120,816],[120,576],[48,576],[48,384],[120,384]],fixtures:[{x:400,y:350,k:1,r:55,h:90},{x:555,y:350,k:1,r:48,h:80},{x:430,y:646,k:1,r:60,h:95},{x:615,y:625,k:1,r:50,h:88},{x:1080,y:405,k:10,r:62,h:156,w:108},{x:1130,y:700,k:1,r:65,h:95},{x:1280,y:610,k:1,r:42,h:78}],links:{3:0},station:{x:760,y:700,kind:'cargo',label:'Тайник · 85 XP / +15% урона'},event:'steam'}
 ];
 let layoutIndex=0,fixtures=centralFixtures,deckOutline=centralOutline;
+let shipWorld=null,cachedShipWorld=null;
+const worldPoint=(id,q)=>shipWorld?shipWorld.point(id,q):q;
+const stationAt=id=>decks[id].station?worldPoint(id,decks[id].station):null;
+const localGates=()=>shipWorld?gates.map(q=>worldPoint(layoutIndex,q)):gates;
 const clearanceCache=[];
 function makeClearance(){
  const a=new Uint8Array(W*H);
@@ -49,7 +53,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), dist=(a,b)=>Math.hypot(a.x-b.x,a
 let runtime;
 function fit(){const d=settings.quality==='low'?.8:Math.min(settings.quality==='high'?2:1.5,Math.max(1,window.devicePixelRatio||1));vw=canvas.clientWidth;vh=canvas.clientHeight;if(runtime)runtime.scale.resize(Math.round(vw*d),Math.round(vh*d));else{canvas.width=Math.round(vw*d);canvas.height=Math.round(vh*d)}ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=false;scale=Math.max(.64,Math.min(1.5,Math.min(vw/W,vh/H)));}
 window.addEventListener('resize',fit);fit();
-function blocked(x,y,r){return x<0||x>=W||y<0||y>=H||clearance[Math.floor(y)*W+Math.floor(x)]<3*r+2}
+function blocked(x,y,r){if(shipWorld)return shipWorld.blocked(x,y,r);return x<0||x>=W||y<0||y>=H||clearance[Math.floor(y)*W+Math.floor(x)]<3*r+2}
 function move(o,dx,dy,r){if(!blocked(o.x+dx,o.y,r))o.x+=dx;if(!blocked(o.x,o.y+dy,r))o.y+=dy;}
 function unlock(){gameAudio.init(settings);gameAudio.setScene(mode==='artifact'?'upgrade':mode)}
 function sfx(name){gameAudio.play(name)}
@@ -57,7 +61,7 @@ let lastTap=null;function clearInput(){lastTap=null;$('dashMarker').hidden=true;
 function visibleGame(on){gameAudio.setScene(mode==='artifact'?'upgrade':mode);$('app').setAttribute('data-mode',mode);hud.hidden=!on;stick.hidden=true;$('xpHud').hidden=!on;$('sanityHud').hidden=!on;const dynamic=touch()&&settings.dashMode==='dynamic';$('dash').hidden=dynamic;$('dynamicDashStatus').hidden=!dynamic;overlay.hidden=mode==='playing';fit();}
 function btn(label,action,primary=false){const b=document.createElement('button');b.textContent=label;if(primary)b.className='primary';b.addEventListener('click',()=>{unlock();sfx('click');action()});panel.append(b);return b}
 function html(s){panel.innerHTML=s}
-function menu(){setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Продержись пять минут на борту и убей Иш-Ваала.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Рекорды сохраняются только в этом браузере.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}start()},true);btn('Экспедиция · Чёрный ящик',()=>expeditionBrief(nick));btn('Локальный рейтинг',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.14　·　PAGES</div>')}
+function menu(){useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Продержись пять минут на борту и убей Иш-Ваала.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Рекорды сохраняются только в этом браузере.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}start('ship')},true);btn('Экспедиция · Чёрный ящик',()=>expeditionBrief(nick));btn('Локальный рейтинг',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.15　·　PAGES</div>')}
 function controls(from){returnMode=from;mode='controls';visibleGame(false);html('<h2>Управление</h2>'+ (touch()?'<p>Коснитесь свободной области арены и тяните палец для перемещения. В динамическом режиме коснитесь арены ещё одним пальцем при удержании джойстика или дважды быстро коснитесь одной области. В фиксированном режиме нажмите кнопку «Рывок». Выбор режима находится в настройках.</p>':'<div class="keys">W A S D / ↑ ← ↓ →</div><p>Перемещение персонажа. Пробел или Shift — рывок. Esc — пауза.</p>')+'<p>Оружие автоматически атакует ближайшего противника в радиусе действия. Ручного прицеливания нет.</p><p>Уходите из круга до вспышки. Разлом выжигает рассудок, гравитация притягивает. Белые кристаллы особых врагов дают +4 очка рассудка. Светлые зоны с крестом и «Якорь сознания» восстанавливают рассудок. Рассудок измеряется в очках (начальный максимум 100). При 70 очках слышен шёпот, при 50 появляются фантомы. Развейте их рывком. При 30 очках и ниже урон Ока Бездны, щупалец и мутационных эволюций +25%, появляются метки. Мутант с биооружием сохраняет скорость. Первое биоубийство во время перезарядки рывка сокращает её на 1 с. Без биооружия скорость −20%. При 31–70 очках смешанный арсенал (технологическое и биологическое оружие) получает +8% урона. Выбор стабилизации даёт обычному оружию +8% урона при рассудке выше 70. При 10 очках теряете 2 HP каждые 4 с. При нуле входящий урон +50%, преследователь исчезает при восстановлении рассудка. Иш-Ваал приходит в 4:10. Убейте его и доживите до 5:00. Каждый пятый уровень предлагает три мутации или стабилизацию: +25 рассудка, фоновая потеря −15% за выбор (макс. −30%). Страж и Хор оставляют контейнеры: подберите контейнер, чтобы выбрать один из трёх артефактов. Артефакты действуют до конца забега; проклятые имеют цену. События появляются прямо на палубе. Встаньте в светящийся круг и неподвижно удерживайтесь 1,5 с для активации. Бой не останавливается. Цена и награда указаны у объекта. До 4 видов оружия, до 5 уровней каждого. Эволюции активируются автоматически. Рецепты есть в паузе. За забег можно трижды перебросить обычные улучшения.</p><p>Дробовик и импульс отталкивают врагов, дуговой разряд оглушает. Босс невосприимчив к контролю. Рывок защищает от урона, базовая перезарядка — 3 секунды. Страж появляется с '+fmt(MINI_TIMES.warden)+', Хор с '+fmt(MINI_TIMES.choir)+' после победы над Стражем. У Иш-Ваала три фазы; после атаки открывается ядро, урон по нему выше. На реакторе выберите один из четырёх режимов питания. Переходы между отсеками — через подписанные шлюзы. Постойте на светящейся площадке 0,75 с для активации станции; каждая используется один раз. Враги преследуют вас при переходе, а во время боя с боссом шлюзы блокируются. Паразит выжигает рассудок в бирюзовом круге. Панцирник фиксирует направление тарана, затем стоит две секунды: рывком обходите его и бейте в спину с бонусом к урону. У Шепчущего сплошная фиолетовая метка настоящая, тусклые призрачные — обман. Носитель выпускает мелких паразитов при смерти. Глушитель появляется раньше, с 0:55, в том числе рядом с мини-боссами. Он заряжает фиолетовое кольцо: выйдите из него, укройтесь за стеной или прервите заряд оглушением. Попадание замедляет на 35% и наносит урон. Перед рывком таранщик пригибается и оставляет след когтей на пути атаки. Плюющийся враг заряжает сгусток кислоты, его траекторию отмечают брызги. Светящиеся трещины на полу предупреждают об ударе Бездны.</p>');btn('Назад',()=>back(from))}
 function save(){gameAudio.update(settings);try{localStorage.setItem('eh-settings',JSON.stringify(settings))}catch{}}
 function options(from){returnMode=from;mode='settings';visibleGame(false);html('<h2>Настройки</h2>');for(const [k,label] of [['master','Общая громкость'],['music','Музыка'],['effects','Звуковые эффекты']]){const l=document.createElement('label');l.className='setting';l.innerHTML='<span>'+label+'<b>'+settings[k]+'%</b></span><input type="range" min="0" max="100" step="1" value="'+settings[k]+'">';l.querySelector('input').oninput=e=>{settings[k]=+e.target.value;l.querySelector('b').textContent=settings[k]+'%';save()};panel.append(l)}
@@ -65,7 +69,7 @@ const l=document.createElement('label');l.className='setting';l.innerHTML='<span
 const dashSelect=document.createElement('label');dashSelect.className='setting';dashSelect.innerHTML='<span>Управление рывком (сенсорное)</span><select><option value="dynamic">Динамическое — касанием</option><option value="fixed">Фиксированная кнопка</option></select><small>Динамический режим: второй палец на арене или двойное касание.</small>';dashSelect.querySelector('select').value=settings.dashMode;dashSelect.querySelector('select').onchange=e=>{settings.dashMode=e.target.value;save()};panel.append(dashSelect);
 const check=document.createElement('label');check.innerHTML='<input type="checkbox" '+(settings.shake?'checked':'')+'> Тряска экрана';check.querySelector('input').onchange=e=>{settings.shake=e.target.checked;save()};panel.append(check);btn('Проверить звук',()=>sfx('preview'));btn('Проверить музыку',()=>sfx('musicPreview'));btn('Проверить тему босса',()=>sfx('bossMusicPreview'));btn('Сбросить настройки',()=>{settings={...defaults};save();options(from)});btn('Назад',()=>back(from));}
 function back(from){if(from==='paused')pause();else menu()}
-function start(runMode){setDeck(0);game={expedition:runMode==='expedition'?{log:false,samples:false,hold:0}:null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
+function start(runMode){useShipWorld(runMode==='ship');if(!shipWorld)setDeck(0);game={seamless:!!shipWorld,deck:0,expedition:runMode==='expedition'?{log:false,samples:false,hold:0}:null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
 function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
 function resume(){mode='playing';clearInput();visibleGame(true)}
 function fmt(t){const n=Math.floor(t);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
@@ -176,7 +180,7 @@ function showResult(){
  if(ownedArtifacts(game).length){const d=document.createElement('p');d.className='statNote';d.textContent='Артефакты: '+ownedArtifacts(game).map(a=>a.name).join(', ');panel.append(d)}
  if(game.encounters?.history.length){const d=document.createElement('p');d.className='statNote';d.textContent='События: '+game.encounters.history.filter(e=>e.status==='complete').length+' завершено · '+game.encounters.history.filter(e=>e.status==='failed').length+' не выполнено';panel.append(d)}
  if(!mission)renderScoreSave(record);
- btn('Повторить забег',mission?startExpedition:start,true);
+ btn('Повторить забег',mission?startExpedition:()=>start(game?.seamless?'ship':undefined),true);
  if(!mission)btn('Локальный рейтинг',()=>leaderboard('result'));
  btn('Главное меню',menu)
 }
@@ -224,9 +228,19 @@ canvas.onpointerdown=e=>{if(mode!=='playing'||e.pointerType==='mouse')return;e.p
  const appRect=$('app').getBoundingClientRect();stick.style.left=(e.clientX-appRect.left-stick.offsetWidth/2)+'px';stick.style.top=(e.clientY-appRect.top-stick.offsetHeight/2)+'px';canvas.setPointerCapture(e.pointerId);stickMove(e)};
 canvas.onpointermove=e=>{if(e.pointerId===joy.id){if(Math.hypot(e.clientX-joy.ox,e.clientY-joy.oy)>15)joy.moved=true;stickMove(e)}};
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(e.pointerId===joy.id){if(ev==='pointerup'&&settings.dashMode==='dynamic'&&!joy.moved&&!joy.dashed&&performance.now()-joy.started<250)lastTap={t:performance.now(),x:e.clientX,y:e.clientY};else lastTap=null;joy={x:0,y:0,id:null};stick.hidden=true;thumb.style.transform='translate(-50%,-50%)'}});
-const CELL=25,COLS=Math.ceil(W/CELL),ROWS=Math.ceil(H/CELL),N=COLS*ROWS;
-const center=i=>({x:(i%COLS+.5)*CELL,y:(Math.floor(i/COLS)+.5)*CELL});
+const CELL=25;let navX=0,navY=0,COLS=Math.ceil(W/CELL),ROWS=Math.ceil(H/CELL),N=COLS*ROWS,shipEdges=null;
+const center=i=>({x:navX+(i%COLS+.5)*CELL,y:navY+(Math.floor(i/COLS)+.5)*CELL});
 let passable=Array.from({length:N},(_,i)=>{const p=center(i);return !blocked(p.x,p.y,17)});
+function useShipWorld(active){
+ if(active===!!shipWorld){if(!active)return;layoutIndex=0;return}
+ shipWorld=active?(cachedShipWorld??=createShipWorld(decks)):null;
+ const b=shipWorld?.bounds??{left:0,top:0,right:W,bottom:H};
+ navX=b.left;navY=b.top;COLS=Math.ceil((b.right-navX)/CELL);ROWS=Math.ceil((b.bottom-navY)/CELL);N=COLS*ROWS;
+ layoutIndex=0;deckOutline=centralOutline;fixtures=shipWorld?.fixtures??centralFixtures;clearance=clearanceCache[0];
+ passable=Array.from({length:N},(_,i)=>{const p=center(i);return !blocked(p.x,p.y,17)});
+ shipEdges=null;
+ if(active){shipEdges=Array.from({length:N},(_,i)=>passable[i]?neighbors(i).filter(j=>passable[j]&&clearPath(center(i),center(j),17)):[])}
+}
 function setDeck(id){
  if(id===layoutIndex)return;
  layoutIndex=id;fixtures=decks[id].fixtures;deckOutline=decks[id].outline;
@@ -245,13 +259,13 @@ function unlockDecks(g,e){
  if(!e.mini||g.defeatedMinis?.[e.kind])return;
  (g.defeatedMinis??={})[e.kind]=true;
  if(['warden','choir'].includes(e.kind)&&!g.labAttack&&!g.labBestiary&&!g.labBoss&&!g.labWeapon&&!g.labShip){
-  (g.artifactContainers??=[]).push({x:e.x,y:e.y,deck:layoutIndex,id:e.kind});
+  (g.artifactContainers??=[]).push({x:e.x,y:e.y,deck:shipWorld?shipWorld.zone(e.x,e.y):layoutIndex,id:e.kind});
  }
  g.evoNotice={text:e.kind==='warden'?'Открыты Медблок и Грузовой отсек':'Реактор разблокирован',until:g.t+6};
  sfx('pulse')
 }
 function changeDeck(g,id,gate){
- if(id===layoutIndex||g.boss?.hp>0||!deckUnlocked(g,id))return false;
+ if(shipWorld||id===layoutIndex||g.boss?.hp>0||!deckUnlocked(g,id))return false;
  const old=layoutIndex;
  deckState(g,old).pickups=g.pickups;
  // Physical hatch passage: player, health, upgrades and enemies all persist.
@@ -348,8 +362,8 @@ function expireEncounter(g,notify=true){
  if(notify)encounterNotice(g,'Событие недоступно')
 }
 function encounterPosition(g){
- const p=g.p,station=decks[layoutIndex].station;
- const valid=q=>!blocked(q.x,q.y,55)&&gates.every(gate=>dist(gate,q)>115)&&(!station||dist(q,station)>110)&&
+ const p=g.p,station=stationAt(layoutIndex);
+ const valid=q=>!blocked(q.x,q.y,55)&&localGates().every(gate=>dist(gate,q)>115)&&(!station||dist(q,station)>110)&&
   (!g.anomaly||dist(q,g.anomaly)>g.anomaly.r+64)&&(!g.pool||dist(q,g.pool)>110);
  // Deterministic geometry search; no combat RNG is consumed by a skipped event.
  const start=(Math.floor(g.t)+layoutIndex*7)%32;
@@ -383,7 +397,7 @@ function offerEncounter(g,random=()=>encounterRandom(g)){
 function acceptEncounter(g,q,random=()=>encounterRandom(g)){
  const state=g.encounters,d=encounterDefs[q.id],entry=q.entry;
  if(!d||!state||state.pending!==q||entry.status!=='available'||state.active||!d.cost(g)||mode!=='playing'||
-    g.p.hp<=0||q.deck!==layoutIndex||g.t>=q.until||q.hold<encounterHold||g.dashActive||g.moving||dist(g.p,q)>encounterRadius||!clearPath(g.p,q,R))return false;
+    g.p.hp<=0||(!shipWorld&&q.deck!==layoutIndex)||g.t>=q.until||q.hold<encounterHold||g.dashActive||g.moving||dist(g.p,q)>encounterRadius||!clearPath(g.p,q,R))return false;
  const id=q.id;
  state.pending=null;state.fx={x:q.x,y:q.y,id,deck:q.deck,until:g.t+.8};entry.status='complete';
  if(id==='distress'){
@@ -413,7 +427,7 @@ function tickEncounter(g,dt){
  }
  const q=state.pending;if(!q)return;
  if(g.t>=q.until||g.boss){expireEncounter(g);return}
- const ok=q.deck===layoutIndex&&!g.dashActive&&!g.moving&&dist(g.p,q)<=encounterRadius&&clearPath(g.p,q,R)&&encounterDefs[q.id].cost(g);
+ const ok=(shipWorld||q.deck===layoutIndex)&&!g.dashActive&&!g.moving&&dist(g.p,q)<=encounterRadius&&clearPath(g.p,q,R)&&encounterDefs[q.id].cost(g);
  q.hold=ok?Math.min(encounterHold,q.hold+dt):0;
  if(q.hold>=encounterHold)acceptEncounter(g,q)
 }
@@ -428,7 +442,7 @@ function encounterStatus(g){
  }
  if(!q)return '';
  const left=Math.max(0,Math.ceil(q.until-g.t)),d=encounterDefs[q.id];
- if(q.deck!==layoutIndex)return d.name+' · '+decks[q.deck].name+' · '+left+' с';
+ if((!shipWorld&&q.deck!==layoutIndex))return d.name+' · '+decks[q.deck].name+' · '+left+' с';
  if(dist(g.p,q)<=encounterRadius){
   if(!d.cost(g))return d.name+' · '+(q.id==='cache'?'мало HP':'мало рассудка');
   return d.name+' · стойте '+Math.max(0,encounterHold-q.hold).toFixed(1)+' с'
@@ -437,14 +451,18 @@ function encounterStatus(g){
 }
 function shipStep(g,dt){
  if(g.labAttack||g.labBestiary||g.labBoss||g.labWeapon&&!g.labShip)return;
- const id=layoutIndex,deck=decks[id],st=deckState(g,id),p=g.p;
- if(!g.boss?.hp&&g.t>=(g.deckReady||0)&&g.moving){
+ if(shipWorld){
+  const at=shipWorld.zone(g.p.x,g.p.y);
+  if(at!==layoutIndex){layoutIndex=g.deck=at;g.stationHold=0;g.evoNotice={text:decks[at].name,until:g.t+2};const state=deckState(g,at);if(!state.visited){state.visited=true;state.nextEvent=g.t+5}}
+ }
+ const id=layoutIndex,deck=decks[id],st=deckState(g,id),p=g.p,station=stationAt(id);
+ if(!shipWorld&&!g.boss?.hp&&g.t>=(g.deckReady||0)&&g.moving){
   for(const [key,target] of Object.entries(deck.links)){
    const i=+key;
    if(dist(p,gates[i])<37){if(!deckUnlocked(g,target)){if(g.t>=(g.lockHintAt||0)){g.evoNotice={text:deckRequirement(target),until:g.t+2};g.lockHintAt=g.t+2}break}const entry=+Object.keys(decks[target].links).find(k=>decks[target].links[k]===id);changeDeck(g,target,entry);return}
   }
  }
- if(deck.station&&!st.used&&g.t>=(g.stationReady||0)&&dist(p,deck.station)<50&&!g.dashActive){
+ if(station&&(!shipWorld||deckUnlocked(g,id))&&!st.used&&g.t>=(g.stationReady||0)&&dist(p,station)<50&&!g.dashActive){
   g.stationHold=(g.stationHold||0)+dt;
   if(g.stationHold>=.75){
    g.stationHold=0;
@@ -455,9 +473,8 @@ function shipStep(g,dt){
    g.evoNotice={text:deck.station.kind==='med'?'Медстанция активирована':deck.station.kind==='cargo'?'Тайник вскрыт':'Перегрузки отключены',until:g.t+3};sfx('xp')
   }
  }else g.stationHold=0;
- if(!deck.event)return;
- if(!g.shipEvent&&g.t>=st.nextEvent&&g.t>=st.disabledUntil){
-  const spots=[{x:768,y:270},{x:280,y:520},{x:1250,y:520},{x:768,y:720}].filter(q=>!blocked(q.x,q.y,20));
+ if(deck.event&&!g.shipEvent&&g.t>=st.nextEvent&&g.t>=st.disabledUntil){
+  const spots=[{x:768,y:270},{x:280,y:520},{x:1250,y:520},{x:768,y:720}].map(q=>worldPoint(id,q)).filter(q=>!blocked(q.x,q.y,20));
   if(!spots.length)return;
   const q=spots[Math.floor(Math.random()*spots.length)];g.shipEvent={...q,type:deck.event,r:deck.event==='steam'?88:100,arm:g.t+1.45,until:g.t+4.6,tick:0};
   st.nextEvent=g.t+12+Math.random()*9;sfx('warning');
@@ -471,9 +488,9 @@ function shipStep(g,dt){
 }
 const neighbors=i=>{const x=i%COLS,y=Math.floor(i/COLS),a=[];if(x>0)a.push(i-1);if(x<COLS-1)a.push(i+1);if(y>0)a.push(i-COLS);if(y<ROWS-1)a.push(i+COLS);return a};
 function clearPath(a,b,r){let d=dist(a,b),n=Math.max(1,Math.ceil(d/8));for(let i=1;i<=n;i++)if(blocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,r))return false;return true}
-function cellAt(p){return clamp(Math.floor(p.x/CELL),0,COLS-1)+clamp(Math.floor(p.y/CELL),0,ROWS-1)*COLS}
+function cellAt(p){return clamp(Math.floor((p.x-navX)/CELL),0,COLS-1)+clamp(Math.floor((p.y-navY)/CELL),0,ROWS-1)*COLS}
 function nearestCell(p,r,field=null){const i=cellAt(p),x=i%COLS,y=Math.floor(i/COLS);let best=-1,score=Infinity;for(let yy=Math.max(0,y-3);yy<=Math.min(ROWS-1,y+3);yy++)for(let xx=Math.max(0,x-3);xx<=Math.min(COLS-1,x+3);xx++){const j=yy*COLS+xx;if(!passable[j]||(field&&field[j]<0))continue;const c=center(j),d=dist(p,c);if(d<score&&clearPath(p,c,r)){score=d;best=j}}return best}
-function navField(p){let target=nearestCell(p,15);if(target<0)return null;let d=new Int16Array(N);d.fill(-1);let q=new Int32Array(N),a=0,b=1;q[0]=target;d[target]=0;while(a<b){let i=q[a++];for(const j of neighbors(i))if(passable[j]&&d[j]<0&&clearPath(center(i),center(j),17)){d[j]=d[i]+1;q[b++]=j}}return {d,target,until:game.t+.3}}
+function navField(p){let target=nearestCell(p,15);if(target<0)return null;let d=new Int16Array(N);d.fill(-1);let q=new Int32Array(N),a=0,b=1;q[0]=target;d[target]=0;while(a<b){let i=q[a++];for(const j of (shipEdges?shipEdges[i]:neighbors(i)))if(passable[j]&&d[j]<0&&(shipEdges||clearPath(center(i),center(j),17))){d[j]=d[i]+1;q[b++]=j}}return {d,target,until:game.t+.3}}
 function chase(e,p,dt){let target=p;if(!clearPath(e,p,e.r)){const f=game.nav?.d;if(f){let i=nearestCell(e,e.r,f);if(i>=0){let c=center(i),next=i;for(let j of neighbors(i))if(f[j]>=0&&f[j]<f[next]&&clearPath(e,center(j),e.r))next=j;target=next===i?c:center(next)}}}const a=Math.atan2(target.y-e.y,target.x-e.x);e.dir=a;const speed=Math.min(e.speed*dt,dist(e,target));move(e,Math.cos(a)*speed,Math.sin(a)*speed,e.r)}
 // Collision-aware impulses, with resistance and a brief stun immunity window.
 function combatReaction(e,kind,angle,blast){
@@ -875,7 +892,7 @@ function levelUp(){
 // Physical mini-boss drops are deck-local and persist until collected.
 function collectArtifactContainer(g){
  if(mode!=='playing'||game!==g||g.p.hp<=0||g.t>=300||g.artifactReward||ownedArtifacts(g).length>=2)return false;
- const index=g.artifactContainers.findIndex(q=>q.deck===layoutIndex&&dist(g.p,q)<=30&&clearPath(g.p,q,R));
+ const index=g.artifactContainers.findIndex(q=>(shipWorld||q.deck===layoutIndex)&&dist(g.p,q)<=30&&clearPath(g.p,q,R));
  if(index<0)return false;
  const [q]=g.artifactContainers.splice(index,1);
  g.artifactReward=q;mode='artifact';clearInput();visibleGame(false);panel.classList.add('levelMenu');
@@ -1035,21 +1052,21 @@ function enemy(kind){
   const rest=(r-offset)/(1-offset);
   if(!kind)kind=g.t>22&&rest<.15?'charger':g.t>22&&rest<.29?'spitter':Math.random()<.35?'fast':'grunt'
  }
- const stats=enemyStats(kind,g.t);
+ const stats=enemyStats(kind,g.t),bounds=shipWorld?.bounds??{left:0,top:0,right:W,bottom:H};
  let pos=null;
  if(kind==='jammer'){
   for(let i=0;i<32;i++){
    const a=Math.random()*Math.PI*2,d=260+Math.random()*65;
-   const q={x:clamp(g.p.x+Math.cos(a)*d,40,W-40),y:clamp(g.p.y+Math.sin(a)*d,40,H-40)};
+   const q={x:clamp(g.p.x+Math.cos(a)*d,bounds.left+40,bounds.right-40),y:clamp(g.p.y+Math.sin(a)*d,bounds.top+40,bounds.bottom-40)};
    if(dist(q,g.p)>=245&&!blocked(q.x,q.y,stats.r)&&clearPath(q,g.p,stats.r)&&!g.enemies.some(e=>e.hp>0&&dist(q,e)<stats.r+e.r+12)){pos=q;break}
   }
  }
  for(let i=0;!pos&&i<50;i++){
   const a=Math.random()*Math.PI*2,d=390+Math.random()*130;
-  const x=clamp(g.p.x+Math.cos(a)*d,40,W-40),y=clamp(g.p.y+Math.sin(a)*d,40,H-40);
+  const x=clamp(g.p.x+Math.cos(a)*d,bounds.left+40,bounds.right-40),y=clamp(g.p.y+Math.sin(a)*d,bounds.top+40,bounds.bottom-40);
   if(!blocked(x,y,stats.r)&&dist({x,y},g.p)>260){pos={x,y};break}
  }
- if(!pos){const gate=gates.filter(q=>!blocked(q.x,q.y,stats.r)).sort((a,b)=>dist(b,g.p)-dist(a,g.p))[0];if(!gate)return;pos={x:gate.x,y:gate.y}}
+ if(!pos){const gate=localGates().filter(q=>!blocked(q.x,q.y,stats.r)).sort((a,b)=>dist(b,g.p)-dist(a,g.p))[0];if(!gate)return;pos={x:gate.x,y:gate.y}}
  const e={...pos,...stats,kind,max:stats.hp,fast:kind==='fast',hit:0,dir:kind==='shellback'?Math.atan2(g.p.y-pos.y,g.p.x-pos.x):0};
  if(kind==='warden'||kind==='choir')Object.assign(e,{mini:true,special:kind,state:'chase',cd:1.3,marks:[],lanes:[],turn:0});
  if(['charger','spitter','leech','whisperer'].includes(kind))Object.assign(e,{special:kind,state:'chase',cd:.6,wind:0,attackDir:0,chargeLeft:0,struck:false});
@@ -1306,7 +1323,7 @@ function awaken(g){
  g.enemies=g.enemies.filter(e=>!e.jammer&&dist(e,g.p)<200).slice(0,2);g.jammedUntil=0;
  g.spawn=4;
  g.boss={x:1030,y:490,r:45,hp:2300,max:2300,damage:26,hit:0,elder:true,cd:.45,turn:0,marks:[],lanes:[],phase:1,lost:0};
- if(dist(g.p,g.boss)<155||blocked(g.boss.x,g.boss.y,g.boss.r))emerge(g);
+ if(shipWorld||dist(g.p,g.boss)<155||blocked(g.boss.x,g.boss.y,g.boss.r))emerge(g);
  burst(g.boss.x,g.boss.y,'#adffcf',36);g.enemies.push(g.boss);sfx('pulse');g.shake=.25;
 }
 function bossPhase(b){return b.hp<=b.max*.35?3:b.hp<=b.max*.70?2:1}
@@ -1452,7 +1469,7 @@ function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y
 function drawEncounterGround(g){
  const state=g.encounters,q=state?.pending,fx=state?.fx;
  ctx.save();
- if(q&&q.deck===layoutIndex){
+ if(q&&(shipWorld||q.deck===layoutIndex)){
   const d=encounterDefs[q.id],pulse=.5+.5*Math.sin(g.t*5),ready=d.cost(g);
   ctx.globalAlpha=.12+.06*pulse;ctx.fillStyle=d.color;ctx.beginPath();ctx.arc(q.x,q.y,encounterRadius,0,7);ctx.fill();ctx.globalAlpha=1;
   ctx.lineWidth=2;ctx.strokeStyle=ready?d.color:'#8b8b82';ctx.setLineDash([9,5]);ctx.beginPath();ctx.arc(q.x,q.y,encounterRadius,0,7);ctx.stroke();ctx.setLineDash([]);
@@ -1470,7 +1487,7 @@ function drawEncounterGround(g){
 }
 function drawArtifactContainers(g){
  for(const q of g.artifactContainers){
-  if(q.deck!==layoutIndex)continue;
+  if((!shipWorld&&q.deck!==layoutIndex))continue;
   const pulse=.5+.5*Math.sin(g.t*5);
   ctx.save();ctx.translate(q.x,q.y);
   ctx.fillStyle='#0a1514c9';ctx.beginPath();ctx.ellipse(0,5,25,10,0,0,7);ctx.fill();
@@ -1516,7 +1533,7 @@ function drawEncounterProp(ctx,id,pulse){
  ctx.restore();
 }
 function drawEncounterObject(g){
- const q=g.encounters?.pending;if(!q||q.deck!==layoutIndex)return;
+ const q=g.encounters?.pending;if(!q||(!shipWorld&&q.deck!==layoutIndex))return;
  const d=encounterDefs[q.id];
  ctx.save();
  ctx.translate(q.x,q.y-28);

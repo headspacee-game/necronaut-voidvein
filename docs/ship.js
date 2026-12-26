@@ -176,15 +176,15 @@ class Ship extends Phaser.Scene {
   inkArt.hero=this.textures.get('walk30').getSourceImage();
   inkArt.boss=this.textures.get('run32').getSourceImage();
   refreshGuideSprites();
-  this.layer(-10,()=>{this.floor()});
-  this.layer(-5,()=>{if(game)drawGround()});
+  this.layer(-10010,()=>{this.floor()});
+  this.layer(-10005,()=>{if(game)drawGround()});
   this.layer(H+20,()=>{if(game)this.air()});
   this.layer(H+30,()=>{if(game)screenEffects();else {ctx.fillStyle='#03090786';ctx.fillRect(0,0,vw,vh)}},true);
   fit()
  }
  refreshProps(){
-  if(this.propLayout===layoutIndex)return;
-  this.propLayout=layoutIndex;
+  const key=shipWorld?'world':layoutIndex;if(this.propLayout===key)return;
+  this.propLayout=key;
   this.props.forEach(s=>s.destroy());
   this.props=fixtures.map(o=>this.add.image(o.x,o.y+o.r*.48,'part'+o.k).setOrigin(.5,1)
     .setDisplaySize(o.w??o.r*2.22,o.h).setDepth(o.y+1));
@@ -202,11 +202,12 @@ class Ship extends Phaser.Scene {
    for(const s of this.units.values())s.destroy();
    this.units.clear();this.heroTrack=null
   }
-  this.refreshProps();this.props.forEach(s=>s.setVisible(true));
+  this.refreshProps();this.props.forEach(s=>s.setVisible(!shipWorld||visibleRect(s.x-130,s.y-210,s.x+130,s.y+40)));
   if(!game){this.cameras.main.setZoom(scale*canvas.width/vw).centerOn(W/2,H/2);return}
   const p=game.p,cam=this.cameras.main,worldw=vw/scale,worldh=vh/scale;
-  const tx=worldw>=W?(W-worldw)/2:clamp(p.x-worldw/2,0,W-worldw);
-  const ty=worldh>=H?(H-worldh)/2:clamp(p.y-worldh/2,0,H-worldh);
+  const b=shipWorld?.bounds??{left:0,top:0,right:W,bottom:H},width=b.right-b.left,height=b.bottom-b.top;
+  const tx=worldw>=width?b.left+(width-worldw)/2:clamp(p.x-worldw/2,b.left,b.right-worldw);
+  const ty=worldh>=height?b.top+(height-worldh)/2:clamp(p.y-worldh/2,b.top,b.bottom-worldh);
   const ease=this.follow===p?1-Math.exp(-delta*.013):1;
   this.follow=p;cx+=(tx-cx)*ease;cy+=(ty-cy)*ease;
   const kick=settings.shake&&mode==='playing'?game.shake*12:0;
