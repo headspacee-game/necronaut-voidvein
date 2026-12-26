@@ -60,23 +60,61 @@ function electric(x,y,tx,ty,phase,alpha){
   for(let i=0;i<=m;i++){const xx=Math.round((a+(c-a)*i/m)/2)*2,yy=Math.round((b+(d-b)*i/m)/2)*2;rect(xx-3,yy-3,7,7,'#21575c');rect(xx-1,yy-1,3,3,'#a7ede6')}
  }ctx.restore()
 }
+
+function drawElectricalArc(a,t){
+ const x=a.x,y=a.y+(a.sourceOffset??-24),tx=a.tx,ty=a.ty+(a.hitOffset??-10);
+ const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy),nx=len>0?-dy/len:0,ny=len>0?dx/len:1;
+ const life=clamp(a.life/.22,0,1),phase=Math.floor(t*41),seed=x*.081+y*.037+tx*.057+ty*.023;
+ if(life<=0)return;
+ const n=clamp(Math.ceil(len/24),2,18),points=[];
+ for(let i=0;i<=n;i++){
+  const p=i/n,offset=i===0||i===n?0:Math.sin(seed+i*13.7+phase*2.07)*Math.min(14,len*.15);
+  points.push([x+dx*p+nx*offset,y+dy*p+ny*offset]);
+ }
+ ctx.save();
+ // Outer discharge and thin core share an integer-grid centerline.
+ for(let i=1;i<=n;i++)arcPixels(points[i-1],points[i],7,life*.55,'#397476');
+ for(let i=1;i<=n;i++)arcPixels(points[i-1],points[i],life>.67?4:2,life,'#b8fcf0');
+ if(len>36&&life>.24){
+  for(const [index,side] of [[Math.max(1,Math.floor(n*.32)),-1],[Math.max(1,Math.floor(n*.66)),1]]){
+   const [px,py]=points[index];
+   const fork=11+10*Math.abs(Math.sin(seed+phase+index));
+   const b=[px+dx/len*12+nx*fork*side,py+dy/len*12+ny*fork*side];
+   const end=[b[0]+dx/len*10-nx*4*side,b[1]+dy/len*10-ny*4*side];
+   arcPixels([px,py],b,2,life*.65,'#71d9ce');arcPixels(b,end,2,life*.38,'#71d9ce');
+  }
+ }
+ if(life>.18){
+  const u=1-life;
+  for(let i=0;i<5;i++){
+   const angle=seed+i*2.4,r=4+u*(16+i*3);
+   ctx.globalAlpha=life*.8;rect(tx+Math.cos(angle)*r,ty+Math.sin(angle)*r,2,2,i%2?'#83ddd5':'#e3fff7');
+  }
+ }
+ ctx.restore();
+}
+function arcPixels(a,b,width,alpha,color){
+ const dx=b[0]-a[0],dy=b[1]-a[1],steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/3));
+ ctx.globalAlpha=alpha;
+ for(let i=0;i<=steps;i++){
+  const x=Math.round((a[0]+dx*i/steps)/2)*2,y=Math.round((a[1]+dy*i/steps)/2)*2;
+  rect(x-width/2,y-width/2,width,width,color);
+ }
+}
+
 function drawExtras(g){
  for(const q of orbit(g)){fxSprite('blade',q.x,q.y-11,3,q.a+Math.PI/2,evolved(g,'blades')?'voidrail':'blade');
   fxSprite('blade',g.p.x+84*Math.cos(q.a-.23),g.p.y+84*Math.sin(q.a-.23)-11,2,q.a+1.3,'disc',.28)}
  for(const d of g.discs){fxSprite('disc',d.x,d.y-17,3,g.t*14);fxSprite('disc',d.x,d.y-17,1.3,-g.t*12,'voidrail')}
- for(const a of g.arcs){const alpha=a.life/.22;electric(a.x,a.y-20,a.tx,a.ty-15,Math.floor(g.t*28),alpha);fxSprite('spark',a.tx,a.ty-15,2.6,g.t*7,'arc',alpha)}
+ for(const a of g.arcs)drawElectricalArc(a,g.t);
  for(const f of g.effects){
-  if(f.k==='lash'){drawMutantLash(f,g.t);continue}
+  if(f.k==='lash'||f.k==='abyss'){drawOrganicLash(f,g.t);continue}
   if(f.k==='flame'){
    const life=(f.until-g.t)/.23,age=1-life;
    for(let i=0;i<30;i++){
     const j=(i*.618+age*.9)%1,angle=f.a+Math.sin(i*53)*.36*j,r=20+(f.range-20)*j,x=f.x+Math.cos(angle)*r,y=f.y-20+Math.sin(angle)*r;
     if(clearPath(f,{x,y:y+20},2))fxSprite('flame',x,y,1.3+j*2.1,angle+Math.sin(i)*.6,f.evo?'voidrail':'flame',Math.min(1,life*3)*(.9-j*.3))
    }
-  }else{
-   const life=(f.until-g.t)/.36,u=Math.min(1,(1-life)*4),dx=f.tx-f.x,dy=f.ty-f.y,len=Math.hypot(dx,dy),a=Math.atan2(dy,dx),n=Math.ceil(len/8);
-   for(let i=0;i<=n*u;i++){const j=i/n,off=Math.sin(j*8-g.t*18)*14*Math.sin(j*Math.PI),x=f.x+dx*j-Math.sin(a)*off,y=f.y+dy*j+Math.cos(a)*off-15;
-    fxSprite('shard',x,y,Math.max(.8,2.5-j*1.35),a+1.4,'shard',Math.min(1,life*3))}
   }
  }
 }
@@ -95,7 +133,7 @@ function projectiles(){
   fxSprite('smoke',f.x+Math.cos(f.a)*22*u,f.y+Math.sin(f.a)*22*u,1+u*4,f.a,'smoke',u*(1-u)*1.2);
  }
  for(const f of g.impacts){
-  const u=(g.t-f.at)/f.life,pal=f.kind==='coil'?'arc':f.kind==='abyss'?'shard':f.kind==='flame'?'flame':'spark';
+  const u=(g.t-f.at)/f.life,pal=f.kind==='coil'?'arc':(f.kind==='abyss'||f.kind==='lash')?'shard':f.kind==='flame'?'flame':'spark';
   if(u<.8)fxSprite('spark',f.x,f.y,(f.kind==='shotgun'?3:2)*(1+u*.5),f.angle,pal,1-u);
   for(let i=0;i<4;i++){const a=f.angle+(i-1.5)*.55,rad=u*(12+i*4);rect(f.x+Math.cos(a)*rad,f.y+Math.sin(a)*rad,2,2,f.color)}
  }
@@ -248,20 +286,53 @@ function drawVoidMark(q,t,elder,pen=ctx){
  if(f>.67)tileLight(0,0,r, color, .32*(f-.67)/.33,pen);
  pen.restore()
 }
-// Separate organic tentacle from the normal weapon: thick roots, visible segments,
-// hook-shaped tip, a rapid extension and retraction.
-function drawMutantLash(f,t){
- const u=clamp((t-f.at)/.38,0,1);
- const reach=u<.30?u/.30:u>.63?(1-u)/.37:1;
- const dx=f.tx-f.x,dy=f.ty-f.y,len=Math.hypot(dx,dy),a=Math.atan2(dy,dx),n=Math.max(6,Math.ceil(len*reach/5));
- for(let j=0;j<=n;j++){
-  const p=j/n*reach,off=Math.sin(p*Math.PI)*Math.sin(p*5.4-u*7)*20,x=f.x+dx*p-Math.sin(a)*off,y=f.y-24+dy*p+Math.cos(a)*off;
-  const width=3.8-p*2.4;
-  fxSprite('shard',x,y,width,a+Math.PI/2,'shard',.98);
-  if(j%3===0)fxSprite('shard',x,y-2,width*.49,a+Math.PI/2,'voidrail',.8)
+// The damage is instantaneous. Show full contact immediately, then recoil into the root;
+// no cosmetic projectile delay or changes to the hit event.
+function drawOrganicLash(f,t){
+ const u=clamp((t-(f.at??f.until-.36))/(f.k==='lash'?.38:.36),0,1);
+ if(u>=1)return;
+ const mutant=f.k==='lash',y=f.y-(mutant?22:30),ty=f.ty+(f.hitOffset??-10);
+ const dx=f.tx-f.x,dy=ty-y,len=Math.hypot(dx,dy),nx=len>0?-dy/len:0,ny=len>0?dx/len:1;
+ const recoil=clamp((u-.23)/.77,0,1),reach=1-recoil*recoil;
+ const bend=(dx>=0?1:-1)*Math.min(mutant?26:19,len*.21),nodes=[];
+ const thickness=(mutant?11:8)*(1-.55*recoil);
+ for(let i=0;i<=12;i++){
+  const s=i/12,p=s*reach;
+  const flex=Math.sin(Math.PI*s)*(Math.sin(s*5.4-u*6)*bend+recoil*bend*.65);
+  nodes.push({x:f.x+dx*p+nx*flex,y:y+dy*p+ny*flex,
+   width:Math.max(1,thickness*(1-s*.91)*(1+.12*Math.sin(i*3.1)))});
  }
- if(reach>.05)fxSprite('blade',f.x+dx*reach,f.y+dy*reach-24,2.7,a+Math.PI*.8,'shard');
+ ctx.save();ctx.globalAlpha=(1-recoil*.91)*.98;
+ lashRibbon(nodes,1.24,mutant?'#1f1126':'#231829');
+ lashRibbon(nodes,1,mutant?'#88557f':'#75547f');
+ lashRibbon(nodes,.34,mutant?'#c48caf':'#ad87ba',-2);
+ for(let i=2;i<nodes.length-1;i+=2){
+  const q=nodes[i],s=i%4===0?-1:1;
+  rect(q.x+nx*q.width*s*.42-2,q.y+ny*q.width*s*.42-1,4,2,mutant?'#df9fbd':'#d0a6d9');
+ }
+ // Short organic forks split from the body, but stop short of the contact point.
+ for(const [i,side] of [[3,-1],[7,1]]){
+  const q=nodes[i],next=nodes[i+2],fan=(mutant?18:12)*(1-recoil);
+  lashRibbon([q,{x:next.x+nx*fan*side,y:next.y+ny*fan*side,width:2.5},
+   {x:next.x+dx*.045+nx*fan*side*.85,y:next.y+dy*.045+ny*fan*side*.85,width:.7}],.75,mutant?'#9a618e':'#966ca0');
+ }
+ ctx.restore();
 }
+function lashRibbon(nodes,scale,color,shift=0){
+ const round=v=>Math.round(v/2)*2;
+ ctx.fillStyle=color;ctx.beginPath();
+ for(const sign of [-1,1]){
+  for(let j=0;j<nodes.length;j++){
+   const i=sign===-1?j:nodes.length-1-j,cur=nodes[i];
+   const prev=nodes[Math.max(0,i-1)],next=nodes[Math.min(nodes.length-1,i+1)];
+   const dx=next.x-prev.x,dy=next.y-prev.y,n=Math.hypot(dx,dy)||1,w=sign*cur.width*scale+shift;
+   const x=round(cur.x-dy/n*w),y=round(cur.y+dx/n*w);
+   if(sign===-1&&j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+ }
+ ctx.closePath();ctx.fill();
+}
+
 function mutantEmergence(g){
  const f=(g.t-(g.changedAt??-10))/1.05;if(f<0||f>1)return;
  const p=g.p;pixelRing(p.x,p.y,25+65*f,'#d090d5',(1-f)*.8,3);
