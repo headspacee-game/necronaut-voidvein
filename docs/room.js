@@ -173,13 +173,18 @@ function shipHallTile(h){
  }
  const vertical=h.to===2;
  p.fillStyle='#777052';
- if(vertical){for(let y=b.top;y<b.bottom;y+=72){p.fillRect(706,y,6,36);p.fillRect(826,y,6,36)}}
+ if(h.elbow){
+  const [ex,ey]=h.elbow;
+  for(let y=ey+24;y<b.bottom;y+=72){p.fillRect(ex-60,y,6,36);p.fillRect(ex+60,y,6,36)}
+  const end=h.mouth==='right'?b.right:b.left;
+  for(let x=Math.min(ex,end);x<Math.max(ex,end);x+=72){p.fillRect(x,ey-48,36,6);p.fillRect(x,ey+48,36,6)}
+ }else if(vertical){for(let y=b.top;y<b.bottom;y+=72){p.fillRect(706,y,6,36);p.fillRect(826,y,6,36)}}
  else{for(let x=b.left;x<b.right;x+=72){p.fillRect(x,433,36,6);p.fillRect(x,521,36,6)}}
  p.restore();
  // Only the two lateral bulkheads get rails: never draw a barrier across a mouth.
  for(let i=0;i<h.outline.length;i++){
   const [x,y]=h.outline[i],[X,Y]=h.outline[(i+1)%h.outline.length];
-  if(vertical?(y===Y&&(y===b.top||y===b.bottom)):(x===X&&(x===b.left||x===b.right)))continue;
+  if(h.elbow?(y===Y&&y===b.bottom||x===X&&x===(h.mouth==='right'?b.right:b.left)):(vertical?(y===Y&&(y===b.top||y===b.bottom)):(x===X&&(x===b.left||x===b.right))))continue;
   p.beginPath();p.moveTo(x,y);p.lineTo(X,Y);p.lineWidth=9;p.strokeStyle='#121d20';p.stroke();p.lineWidth=3;p.strokeStyle='#687268';p.stroke()
  }
  const tile={canvas:c,left,top};hallTiles.set(h,tile);return tile

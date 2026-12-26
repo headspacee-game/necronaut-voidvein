@@ -8,14 +8,17 @@ function createShipWorld(decks) {
  const halls=[
   {name:'Галерея медблока',to:1,outline:[[-798,402],[-666,402],[-666,282],[-144,282],[-144,402],[90,402],[90,558],[-144,558],[-144,678],[-666,678],[-666,558],[-798,558]]},
   {name:'Грузовая магистраль',to:3,outline:[[1434,402],[1620,402],[1620,282],[2190,282],[2190,402],[2352,402],[2352,558],[2190,558],[2190,678],[1620,678],[1620,558],[1434,558]]},
-  {name:'Реакторная галерея',to:2,outline:[[636,-798],[900,-798],[900,-624],[984,-624],[984,-108],[900,-108],[900,174],[636,174],[636,-108],[552,-108],[552,-624],[636,-624]]}
+  {name:'Реакторная галерея',to:2,outline:[[636,-798],[900,-798],[900,-624],[984,-624],[984,-108],[900,-108],[900,174],[636,174],[636,-108],[552,-108],[552,-624],[636,-624]]},
+  // Two independent outer routes: each overlaps only its endpoint rooms.
+  {name:'Медицинский переход',from:1,to:2,elbow:[-1008,-1092],mouth:'right',split:-948,outline:[[-1098,288],[-1098,-1182],[336,-1182],[336,-1002],[-918,-1002],[-918,288]]},
+  {name:'Технический обход',from:3,to:2,elbow:[2496,-1092],mouth:'left',split:2436,outline:[[2586,336],[2586,-1182],[1200,-1182],[1200,-1002],[2406,-1002],[2406,336]]}
  ];
  const boundaries={left:-2256,top:-1656,right:3792,bottom:960};
  const fixtures=decks.flatMap((d,id)=>d.fixtures.map(q=>point(id,q)));
  const bounds=poly=>({left:Math.min(...poly.map(q=>q[0])),right:Math.max(...poly.map(q=>q[0])),top:Math.min(...poly.map(q=>q[1])),bottom:Math.max(...poly.map(q=>q[1]))});
  for(const h of halls)h.bounds=bounds(h.outline);
  const contains=(poly,x,y)=>{let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[c,d]=poly[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)inside=!inside}return inside};
- const zone=(x,y)=>{for(const r of rooms)if(contains(r.outline,x,y))return r.id;const h=halls.find(h=>contains(h.outline,x,y));return h?(h.to===1?x< -375:h.to===3?x>1896:y< -310)?h.to:0:0};
+ const zone=(x,y)=>{for(const r of rooms)if(contains(r.outline,x,y))return r.id;const h=halls.find(h=>contains(h.outline,x,y));if(!h)return 0;if(h.from)return (h.from===1?x>h.split:x<h.split)?h.to:h.from;return (h.to===1?x< -375:h.to===3?x>1896:y< -310)?h.to:0};
  // Three world units per sample. Union the polygons first so an overlap is
  // really an opening, not two radii that independently collide at the seam.
  const unit=3,cols=Math.ceil((boundaries.right-boundaries.left)/unit),rows=Math.ceil((boundaries.bottom-boundaries.top)/unit),mask=new Uint8Array(cols*rows);

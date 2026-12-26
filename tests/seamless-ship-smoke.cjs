@@ -16,10 +16,13 @@ for(const dir of ['web','docs']){
  assert.equal(run('blocked(-400,480,15)||blocked(1900,480,15)||blocked(768,-400,15)'),false);
  assert.equal(run('blocked(-400,710,15)&&blocked(1900,250,15)&&blocked(1000,-400,15)'),true);
  assert.equal(run('shipWorld.rooms.length'),4);
+ assert.equal(run('shipWorld.halls.length'),5);
+ assert.equal(run('blocked(-1008,-800,15)||blocked(-600,-1092,15)||blocked(2496,-800,15)||blocked(2000,-1092,15)'),false);
+ assert.equal(run('blocked(-1128,-800,15)&&blocked(-600,-960,15)&&blocked(2620,-800,15)&&blocked(2000,-1212,15)'),true);
  // The navigation flow reaches each station from the start, even across seams.
  assert.equal(run('(()=>{const n=navField(game.p);return [1,2,3].every(id=>nearestCell(stationAt(id),R,n.d)>=0)})()'),true);
  const area=run('(()=>{const A=p=>Math.abs(p.reduce((s,[x,y],i)=>{const [X,Y]=p[(i+1)%p.length];return s+x*Y-y*X},0)/2);const base=decks.reduce((s,d)=>s+A(d.outline),0);let floor=0;for(let y=navY;y<shipWorld.bounds.bottom;y+=12)for(let x=navX;x<shipWorld.bounds.right;x+=12)if(!blocked(x,y,0))floor+=144;const old=base-shipWorld.fixtures.reduce((s,o)=>s+Math.PI*o.r*o.r,0);return floor/old})()');
- assert.ok(area>1.18&&area<1.50,'moderate navigable expansion: '+area);
+ assert.ok(area>1.40&&area<1.70,'moderate navigable expansion: '+area);
  run('globalThis.pool={x:780,y:500,until:20};globalThis.gem={x:810,y:500,value:10};globalThis.mob={x:740,y:570,hp:99,r:12,speed:120};game.acidPools.push(pool);game.pickups.push(gem);game.enemies.push(mob);game.moving=true;');
  const walk=(x,y,dx,dy,n,id)=>{
    run('Object.assign(game.p,{x:'+x+',y:'+y+'});');
@@ -30,6 +33,18 @@ for(const dir of ['web','docs']){
  walk(768,520,4,0,408,3);walk(2400,520,-4,0,408,0);
  // A vertical route offset from the solid central shrine.
  walk(706,318,0,-4,285,2);walk(706,-822,0,4,285,0);
+ // Outer bypasses go directly to the reactor, never passing through zone zero.
+ const bypass=(x,y,dx,n,side)=>{
+   run('Object.assign(game.p,{x:'+x+',y:'+y+'});shipStep(game,.01);globalThis.visits=new Set([layoutIndex]);');
+   const step=(a,b,k)=>assert.ok(run('(()=>{for(let i=0;i<'+k+';i++){const x=game.p.x,y=game.p.y;move(game.p,'+a+','+b+',R);shipStep(game,.01);visits.add(layoutIndex);if(game.p.x!==x+'+a+'||game.p.y!==y+'+b+')return false}return true})()'));
+   step(0,-4,(y+1092)/4);step(dx,0,n);
+   assert.equal(run('layoutIndex'),2);assert.equal(run('visits.size===2&&visits.has('+side+')&&visits.has(2)'),true);
+   step(-dx,0,n);step(0,4,(y+1092)/4);
+   assert.equal(run('layoutIndex'),side);assert.equal(run('visits.size'),2);
+ };
+ bypass(-1008,288,4,330,1);bypass(2496,336,-4,306,3);
+ // The enemy flow grid also connects the bypasses without relying on the hub.
+ assert.equal(run('(()=>{const n=navField({x:320,y:-1092});return [[-1008,288],[-1008,-1092],[2496,336],[2496,-1092],[1230,-1092]].every(([x,y])=>nearestCell({x,y},R,n.d)>=0)})()'),true);
  assert.equal(run('game.enemies[0]===mob&&mob.x===740&&game.pickups[0]===gem&&game.acidPools[0]===pool'),true);
  // Rewards do not become free just because the rooms can now be entered early.
  run('Object.assign(game.p,stationAt(1));shipStep(game,1);');assert.equal(run('deckState(game,1).used'),false);
@@ -38,5 +53,5 @@ for(const dir of ['web','docs']){
  run('awaken(game);');assert.equal(run('dist(game.p,game.boss)<400&&!blocked(game.boss.x,game.boss.y,game.boss.r)'),true);
  run('menu();startExpedition();');assert.equal(run('shipWorld===null&&layoutIndex===0'),true);
  run("start('ship');");assert.equal(run('layoutIndex===0&&game.acidPools.length===0&&game.pickups.length===0'),true);
- console.log(dir+': all 3 corridors traversed in both directions; walkable area ~'+Math.round((area-1)*100)+'%; shared combat, station gating, navigation and restart OK');
+ console.log(dir+': all 5 corridors traversed in both directions; walkable area ~'+Math.round((area-1)*100)+'%; shared combat, station gating, navigation and restart OK');
 }
