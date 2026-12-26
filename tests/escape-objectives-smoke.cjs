@@ -19,18 +19,18 @@ for(const dir of ['web','docs']){
  assert.ok(panel.children.some(b=>b.textContent==='Начать забег'));
  assert.ok(!panel.children.some(b=>/экспедиц|ящик/i.test(b.textContent)));
  const click=label=>panel.children.findLast(b=>b.textContent===label).listeners.click();
- click('Начать забег');assert.equal(run("mode==='scenario'&&game===null"),true);assert.ok(panel.children.some(b=>b.textContent==='Карантин')&&panel.children.some(b=>b.textContent==='Критическое питание'));click('Протокол эвакуации');assert.equal(run("mode==='briefing'&&game===null"),true);
+ click('Начать забег');assert.equal(run("mode==='briefing'&&game===null"),true);
  assert.match(panel.innerHTML,/WASD.*Стрельба автоматическая/);assert.equal(storage.get('eh-briefing-confirmed-v1'),undefined);
  run('step(60)');assert.equal(run("mode==='briefing'&&game===null"),true);
- click('Назад');assert.equal(run("mode==='scenario'&&game===null"),true);click('Назад');assert.equal(run("mode==='menu'&&game===null"),true);assert.equal(storage.get('eh-briefing-confirmed-v1'),undefined);
- env.navigator.maxTouchPoints=2;click('Начать забег');click('Протокол эвакуации');assert.match(panel.innerHTML,/Второй палец.*Стрельба автоматическая/);
- click('Назад');run('settings.dashMode="fixed"');click('Протокол эвакуации');assert.match(panel.innerHTML,/Кнопка «Рывок»/);
- click('Назад');run('settings.dashMode="dynamic"');env.navigator.maxTouchPoints=0;click('Протокол эвакуации');
+ click('Назад');assert.equal(run("mode==='menu'&&game===null"),true);assert.equal(storage.get('eh-briefing-confirmed-v1'),undefined);
+ env.navigator.maxTouchPoints=2;click('Начать забег');assert.match(panel.innerHTML,/Второй палец.*Стрельба автоматическая/);
+ click('Назад');run('settings.dashMode="fixed"');click('Начать забег');assert.match(panel.innerHTML,/Кнопка «Рывок»/);
+ click('Назад');run('settings.dashMode="dynamic"');env.navigator.maxTouchPoints=0;click('Начать забег');
  click('Понятно, начать');assert.equal(storage.get('eh-briefing-confirmed-v1'),'1');
  assert.equal(run("game.seamless&&escapePhase(game)==='systems'&&game.t===0&&game.enemies.length===0"),true);
  assert.match(els.get('missionStatus').textContent,/Реактор ↑ реле 0\/3 · Медблок ← капсулы 0\/2 · Грузовой → ячейка/);
  assert.match(els.get('missionHint').textContent,/подходите к меткам/);
- run('menu()');click('Начать забег');click('Протокол эвакуации');assert.equal(run("mode==='playing'&&game.t===0"),true);
+ run('menu()');click('Начать забег');assert.equal(run("mode==='playing'&&game.t===0"),true);
  assert.equal(run('Object.keys(escapeSites).every(key=>{const p=escapePoint(key);return !blocked(p.x,p.y,R)&&shipWorld.zone(p.x,p.y)===p.deck&&nearestCell(p,R,navField(game.p).d)>=0})'),true);
  // Scripted positions and quiet conditions isolate mission state machines from random combat.
  run(`function quiet(){Object.assign(game,{spawn:Infinity,nextAnomaly:Infinity,ghostAt:Infinity,nextPool:Infinity,
@@ -98,34 +98,5 @@ for(const dir of ['web','docs']){
  if(run('mode')==='upgrade')run('resume()');
  run('game.boss.hp=0;go("exit");hold(2.375);game.p.hp=0;step(.025)');
  assert.equal(run("mode==='result'&&!game.resultRecord.won&&!game.mission.escaped"),true);
- // Each alternative preserves all six permutations of three objective groups.
- for(const id of ['standard','quarantine','power'])for(const order of ['RMC','RCM','MRC','MCR','CRM','CMR']){
-  run('start("ship",'+JSON.stringify(id)+');quiet()');
-  for(const task of order){
-   if(task==='R')run('interact("relay1");interact("relay2");interact("relay3")');
-   if(task==='M')run('interact("pod1");interact("pod2");stepEscape(game,.025);stepEscape(game,.025);stepEscape(game,.025);killWave();interact("med")');
-   if(task==='C')run('interact("cargo");interact("socket")');
-  }
-  assert.equal(run('game.mission.cargo&&game.mission.med&&game.mission.reactorAt!==null&&!game.boss'),true);
-  run('game.t=180;go("boss");stepEscape(game,.025)');assert.equal(run('!!game.boss'),true)
- }
- run('start("ship","unknown");quiet();globalThis.rng=0;globalThis.oldRandom=Math.random;Math.random=()=>{rng++;return .5};stepCatastrophe(game);Math.random=oldRandom');
- assert.equal(run('game.scenarioId==="standard"&&!game.catastrophe&&rng===0'),true);
- run('start("ship","quarantine");quiet();go("pod1");game.t=8;stepCatastrophe(game)');
- assert.equal(run('!!game.catastrophe.zone&&game.catastrophe.zone.r===62&&game.catastrophe.zone.arm===9.2'),true);
- assert.equal(run('["pod1","pod2","med"].every(id=>{const q=game.catastrophe.zone,p=escapePoint(id);return dist(q,p)>q.r+p.r+R+45})'),true);
- run('globalThis.q=game.catastrophe.zone;Object.assign(game.p,{x:q.x,y:q.y});game.t=9;stepCatastrophe(game)');assert.equal(run('game.sanity===100&&game.p.hp===100'),true);
- run('game.t=9.2;stepCatastrophe(game);stepCatastrophe(game)');assert.equal(run('game.sanity===99&&game.p.hp===100'),true);
- run('game.t=10.1;game.p.x+=150;stepCatastrophe(game)');assert.equal(run('game.sanity===99'),true);
- run('pause();game.t=11;Object.assign(game.p,q);stepCatastrophe(game)');assert.equal(run('game.sanity===99'),true);run('resume();game.mission.med=true;stepCatastrophe(game)');assert.equal(run('game.catastrophe.zone===null'),true);
- run('start("ship","power");quiet();Object.assign(game.p,{x:powerFault.x+50,y:powerFault.y+50});game.t=11.9;stepCatastrophe(game)');assert.equal(run('powerPhase(game)==="calm"&&game.zoneSlow===1'),true);
- run('game.t=12;stepCatastrophe(game)');assert.equal(run('powerPhase(game)==="warning"&&game.zoneSlow===1'),true);
- run('game.t=14;stepCatastrophe(game)');assert.equal(run('powerPhase(game)==="active"&&game.zoneSlow===.8&&game.p.hp===100&&game.sanity===100'),true);
- run('game.zoneSlow=1;game.p.x+=500;stepCatastrophe(game)');assert.equal(run('game.zoneSlow===1'),true);
- run('game.t=18.9;game.mission.reactorAt=19;stepCatastrophe(game)');assert.equal(run('powerPhase(game)==="active"'),true);
- run('game.t=19;stepCatastrophe(game)');assert.equal(run('powerPhase(game)==="stable"&&game.zoneSlow===1'),true);
- assert.equal(run('[-650,-565,-480].every(x=>[-1200,-1092,-984].every(y=>!blocked(x,y,R)))'),true);
- run('game.p.hp=0;step(.025)');assert.equal(run('game.resultRecord.scenarioId==="power"&&!game.resultRecord.won'),true);
- panel.children.findLast(b=>b.textContent==='Повторить забег').listeners.click();assert.equal(run('game.scenarioId==="power"&&game.t===0&&!game.mission.med&&!game.catastrophe.zone'),true);
  console.log(dir+': relay order/timer, bounded pod queue/combat, data gate, carried cell, death/pause/reset, 3:00 boss and exit verified');
 }
