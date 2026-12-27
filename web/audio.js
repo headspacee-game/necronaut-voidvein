@@ -95,12 +95,12 @@ class AudioMixer {
         const t=i/sr,left=(n-1-i)/sr,p=tau*f*t;
         let v;
         if(kind==='skin'){
-          // One mallet, coupled modes. The upper shell follows the same pitch bend
-          // as the skin and rings for hundreds of ms instead of a separate click.
-          const q=p+tau*4*(1-Math.exp(-9*t));
-          const body=.62*Math.sin(q)+.36*Math.sin(1.59*q)+.22*Math.sin(2.14*q);
-          const rim=.30*Math.sin(3.62*q)+.27*Math.sin(5.14*q)+.17*Math.sin(7.21*q);
-          v=smooth(t/.032)*smooth(left/.24)*(body*Math.exp(-2.95*t)+rim*Math.exp(-5*t))
+          // A short damped low tom tuned to the bass/chord pitch. Mostly integer
+          // harmonics, no metallic rim or large pitch leap against the melody.
+          const q=p+tau*.46*(1-Math.exp(-9*t));
+          const body=.78*Math.sin(q)+.19*Math.sin(2*q)+.05*Math.sin(3*q);
+          const felt=.045*Math.sin(4*q)*Math.exp(-14*t);
+          v=smooth(t/.023)*smooth(left/.13)*(body*Math.exp(-4.3*t)+felt)
         }else if(kind==='foot'){
           // Short bass answers, no sustained sub oscillator.
           v=smooth(t/.095)*smooth(left/.36)*Math.exp(-1.32*t)*
@@ -146,19 +146,19 @@ class AudioMixer {
       [40,69,.037],[52,72,.052],[58,76,.064],[64,74,.067],[70,69,.044],[76,67,.031]]){
       yield* voice(b,4.3,m,a,'bell')
     }
-    // Pre-dip only the pitched voices. Widely spaced downbeats, a full two-bar rest,
-    // then a weighted 3+3+2 turnaround. No mix-wide gain compensation.
-    const hits=[[0,35,.232],[5,38,.171],[8,35,.224],[12,37,.194],
-      [16,35,.242],[20,38,.186],[24,36,.238],[29,35,.208],
-      [40,38,.179],[45,37,.19],[48,36,.238],[52,38,.216],
-      [56,35,.268],[59,38,.23],[62,36,.224],[64,35,.258],[68,38,.208],[72,35,.19]];
-    for(const [b,m,a] of hits){
+    // Three complete bars (10.59 s) without percussion, including the loop boundary.
+    // Enter softly at bar four, accent only downbeats, leave the central two-bar breath.
+    // Pitches follow the existing bass phrase (or its chord if the bass rests).
+    const hits=[[12,.155],[16,.183],[20,.168],[24,.193],[28,.173],
+      [40,.156],[48,.187],[52,.180],[56,.218],[60,.200],[64,.210],[68,.186],[72,.157]];
+    for(const [b,a] of hits){
+      const phrase=phrases[Math.floor(b/8)],m=phrase[3][0]?.[1]??phrase[0][0]-12;
       const start=Math.round(b*beat*sr);
-      for(let i=-Math.floor(sr*.11);i<sr*.55;i++){
+      for(let i=-Math.floor(sr*.07);i<sr*.34;i++){
         const t=i/sr;
-        out[(start+i+N)%N]*=.64+.36*smooth(Math.abs(t)/(t<0?.11:.55))
+        out[(start+i+N)%N]*=.76+.24*smooth(Math.abs(t)/(t<0?.07:.34))
       }
-      yield* voice(b,1.94,m,a,'skin')
+      yield* voice(b,1.08,m,a,'skin')
     }
     return buffer
   }

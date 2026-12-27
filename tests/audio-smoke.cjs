@@ -69,7 +69,7 @@ let peak=0,energy=0;
 for(const x of archon){assert.ok(Number.isFinite(x));peak=Math.max(peak,Math.abs(x));energy+=x*x}
 const boss=run('gameAudio.tracks.boss.getChannelData(0)');
 const rms=Math.sqrt(energy/archon.length);
-assert.ok(peak>.3&&peak<.46&&rms>.04&&rms<.065);
+assert.ok(peak>.18&&peak<.4&&rms>.04&&rms<.065);
 assert.ok(rms<Math.sqrt(boss.reduce((sum,x)=>sum+x*x,0)/boss.length),'room for combat cues');
 // A held chord crosses the splice. Its slope should continue through the seam.
 const splice=archon[0]-archon.at(-1);
@@ -81,21 +81,30 @@ const rmsRange=(a,b,data=archon)=>{
 };
 const rest=rmsRange(32*beat,40*beat),crest=rmsRange(56*beat,72*beat);
 assert.ok(crest>rest*2&&crest>rmsRange(0,16*beat)*1.25&&crest>rmsRange(72*beat,80*beat)*1.4);
-// Measure broad accents in the rendered waveform, including the long gap before the build.
-const hits=[];
-for(let b=0;b<80;b++){
- const t=b*beat,onset=rmsRange(t+.03,t+.22);
- if(onset>.071&&(!b||onset>1.4*rmsRange(t-.15,t)))hits.push(b)
+// Compare against the same tonal score with only the percussion removed. This
+// isolates the actual rendered layer instead of guessing at drum timing from
+// loud notes in the melody. The intro and resting bars must remain untouched.
+const dryEnv={window:{AudioContext:Context},Math,Set,Float32Array};vm.createContext(dryEnv);
+const scoreSource=fs.readFileSync('web/audio.js','utf8');
+const hitStart=scoreSource.indexOf('const hits=['),hitEnd=scoreSource.indexOf('];',hitStart)+2;assert.ok(hitStart>=0&&hitEnd>hitStart);
+const drySource=scoreSource.slice(0,hitStart)+'const hits=[];'+scoreSource.slice(hitEnd);
+assert.notEqual(scoreSource,drySource);
+vm.runInContext(drySource,dryEnv);
+const dry=vm.runInContext('gameAudio.ctx=new window.AudioContext();gameAudio.composeArchon().getChannelData(0)',dryEnv);
+const delta=archon.map((x,i)=>x-dry[i]);
+const beats=[12,16,20,24,28,40,48,52,56,60,64,68,72];
+assert.ok(beats.every(b=>b%4===0));
+assert.deepEqual(archon.subarray(0,Math.floor((12*beat-.08)*rate)),dry.subarray(0,Math.floor((12*beat-.08)*rate)));
+assert.ok(12*beat>=10&&12*beat<=14);
+for(const b of beats){
+ const t=b*beat;
+ assert.ok(rmsRange(t+.035,t+.23,delta)>.018,'soft tuned tom on downbeat '+b);
+ assert.ok(rmsRange(t+.002,t+.009,delta)<rmsRange(t+.035,t+.12,delta)*.55,'soft onset '+b)
 }
-assert.deepEqual(hits,[0,5,8,12,16,20,24,29,40,45,48,52,56,59,62,64,68,72]);
-let low=0,high=0;
-const kl=1-Math.exp(-2*Math.PI*400/rate),kh=1-Math.exp(-2*Math.PI*1600/rate);
-const phone=archon.map(x=>{low+=kl*(x-low);high+=kh*(x-high);return high-low});
-for(const b of hits){
- const t=b*beat,body=rmsRange(t+.035,t+.23,phone);
- assert.ok(body>.015&&body>rmsRange(t+.60,t+.80,phone),'sustained midrange on beat '+b)
+for(let i=0;i<delta.length;i++){
+ const t=i/rate;
+ if(!beats.some(b=>t>=b*beat-.071&&t<=b*beat+1.08*beat+.002))assert.equal(delta[i],0,'no stray percussion '+i);
 }
-assert.ok(rmsRange(0,.008,phone)<rmsRange(.035,.12,phone)*.4,'soft onset');
 assert.deepEqual(archon,run('gameAudio.composeArchon().getChannelData(0)'));
 run('globalThis.archonSource=gameAudio.activeTrack.source;gameAudio.tick("playing",false,true,true)');assert.equal(run('gameAudio.theme'),'archon');
 run('gameAudio.tick("paused",false,false,true)');assert.ok(run('gameAudio.activeTrack.source===archonSource'));assert.equal(run('gameAudio.sceneMusic.gain.value'),.55);
