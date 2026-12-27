@@ -84,7 +84,7 @@ class AudioMixer {
   }
   *archonScore(){
     // "V-07 / Null Signal": original 32-bar, 104 BPM score. Five sections:
-    // invocation (4), march (8), hollow response (8), escalation (8), return (4).
+    // invocation (4), march (8), hollow response / break / build (8), climax (8), return (4).
     // Dry pitched layers; no noise, sawtooth wash, sampled music or random synthesis.
     const c=this.ctx,sr=Math.min(24000,c.sampleRate),beat=60/104,bars=32,N=Math.round(bars*4*beat*sr);
     const buffer=c.createBuffer(1,N,sr),out=buffer.getChannelData(0),tau=Math.PI*2;
@@ -95,15 +95,21 @@ class AudioMixer {
       for(let i=0;i<n;i++){
         const t=i/sr,p=tau*f*t,remain=life-t;let e=0,v=0;
         if(kind==='sub'){
-          e=Math.min(1,t/.018,remain/.085)*Math.exp(-t*.64);
-          v=.79*Math.sin(p)+.16*Math.sin(2*p)+.05*Math.sin(3*p)
+          e=Math.min(1,t/.009,remain/.055)*(.72+.28*Math.exp(-t*7));
+          // Gated bass at an audible octave, with body on small phone speakers.
+          v=.37*Math.sin(p)+.34*Math.sin(2*p)+.20*Math.sin(3*p)+.09*Math.sin(4*p)
         }else if(kind==='drum'){
-          e=Math.min(1,t/.008,remain/.045)*Math.exp(-t*8);
-          v=.88*Math.sin(tau*(44*t+62*(1-Math.exp(-t*24))/24))+.12*Math.sin(p)
+          e=Math.min(1,t/.004,remain/.035)*Math.exp(-t*9.5);
+          const sweep=tau*(56*t+96*(1-Math.exp(-t*30))/30);
+          v=.70*Math.sin(sweep)+.21*Math.sin(2*sweep)+.09*Math.sin(tau*325*t)*Math.exp(-t*42)
+        }else if(kind==='snare'){
+          e=Math.min(1,t/.003,remain/.035)*Math.exp(-t*15);
+          // Dry inharmonic membrane/metal strike, no broadband noise.
+          v=.32*Math.sin(tau*(158*t+20*(1-Math.exp(-t*22))/22))+.22*Math.sin(tau*242*t)+.18*Math.sin(tau*367*t)+.12*Math.sin(tau*451*t)+.09*Math.sin(tau*623*t)+.07*Math.sin(tau*831*t)
         }else if(kind==='metal'){
           // Short low passed-sounding resonances, not a hiss.
-          e=Math.min(1,t/.012,remain/.06)*Math.exp(-t*8.6);
-          v=.64*Math.sin(p)+.24*Math.sin(p*1.49)+.12*Math.sin(p*2.15)
+          e=Math.min(1,t/.004,remain/.04)*Math.exp(-t*17);
+          v=.48*Math.sin(p)+.29*Math.sin(p*1.49)+.16*Math.sin(p*2.15)+.07*Math.sin(p*3.23)
         }else if(kind==='pulse'){
           e=Math.min(1,t/.032,remain/.12)*Math.exp(-t*1.8);
           v=.72*Math.sin(p+.32*Math.sin(p*2)*Math.exp(-t*3))+.19*Math.sin(2*p)+.09*Math.sin(3*p)
@@ -126,40 +132,75 @@ class AudioMixer {
     const order=[0,0,1,1,0,1,2,3,0,1,4,0,5,5,6,6,4,4,3,3,0,1,2,5,0,1,6,0,4,3,1,0];
     const motif=[[0,1.35,54],[1.5,.65,55],[2.25,.78,61],[3.25,.62,57]];
     const answer=[[0,.78,57],[1.25,1.0,56],[2.75,.95,54]];
+    const motifs=[
+      motif,answer,
+      [[0,.5,54],[.75,.42,55],[1.5,.9,61],[2.75,.8,64],[3.6,.32,61]],
+      [[.25,1.1,57],[1.75,.82,56],[3,.87,54]],
+      [[0,.85,61],[1.25,1.08,64],[2.75,.9,67]],
+      [[0,.55,66],[.75,.48,64],[1.5,.86,61],[2.75,.52,57],[3.5,.4,55]],
+      [[.5,.8,55],[1.75,1,61],[3,.75,54]],
+      [[0,1.38,57],[1.75,1.15,55],[3.25,.65,54]]
+    ];
+    const phraseOrder=[0,1,0,3,0,1,2,3,0,6,4,3,4,7,5,7,6,0,2,4,0,5,2,4,5,2,6,7,4,3,6,7];
     for(let bar=0;bar<bars;bar++){
-      const b=bar*4,ch=harmony[order[bar]],root=ch[0],intro=bar<4,hollow=bar>=12&&bar<20,climax=bar>=20&&bar<28,ret=bar>=28;
-      const air=climax?.027:hollow?.031:.024;
-      // Uneasy suspended harmony breathes; wide spacing leaves central game cues intelligible.
+      const b=bar*4,ch=harmony[order[bar]],root=ch[0],intro=bar<4,march=bar>=4&&bar<12,hollow=bar>=12&&bar<16,brk=bar>=16&&bar<18,build=bar>=18&&bar<20,climax=bar>=20&&bar<28,ret=bar>=28;
+      const air=brk?.036:hollow?.030:climax?.022:.025;
       for(const m of ch.slice(1))tone(b,3.8,m,air,'pad');
-      if(hollow)tone(b+.5,3.0,ch[3]+12,.015,'pad');
-      const bass=climax?[[0,.75,0],[1,.35,12],[1.5,.62,0],[2.5,.32,6],[3,.83,0]]:
-        intro?[[0,1.42,0],[2.5,1.25,0]]:hollow?[[0,1.42,0],[2.5,.75,0]]:[[0,1.1,0],[1.5,1.05,0],[3,.76,12]];
-      for(const [at,len,n] of bass)tone(b+at,len,root+n,climax?.097:.082,'sub');
-      const drums=intro?[0,2.5]:hollow?[0,3]:climax?[0,1.5,2.5,3.5]:[0,1.5,3];
-      for(const at of drums)tone(b+at,.62,31,climax?.112:.098,'drum');
-      if(!intro&&!ret)for(const at of (hollow?[2]:[.75,2.25,3.5]))tone(b+at,.28,47,climax?.038:.026,'metal');
-      if(bar%4===3)tone(b+3.45,.48,36,.043,'metal');
-      const trans=ch[0]-30;
-      let phrase=bar%2===0?motif:answer;
-      if(intro)phrase=bar===0?[[.65,1.2,54],[2.35,.8,55]]:bar===1?answer:bar===2?motif:answer;
-      if(hollow)phrase=bar%2===0?[[.25,1.5,61],[2.5,.98,55]]:answer;
-      if(ret&&bar===31)phrase=[[0,.95,57],[1.35,.88,55],[2.75,1,54]];
-      const melodicKind=hollow||intro?'glass':'pulse';
-      for(const [at,len,n] of phrase){
-        tone(b+at,Math.min(len,4-at),n+trans,climax?.062:hollow?.042:.052,melodicKind);
-        if(climax&&bar%2===0)tone(b+at+.08,Math.min(len*.66,3.92-at),n+trans+12,.021,'glass');
+      if(hollow||brk)tone(b+.5,3.1,ch[3]+12,.021,'pad');
+
+      // Structural dynamics, not just transposed copies. Bass and kick leave small spaces for one another.
+      let bass,drums,backbeat,percs=[];
+      if(intro){
+        bass=bar<2?[[0,1.08,0],[2.5,.72,0]]:[[.25,.65,0],[1.5,.58,0],[2.75,.62,5],[3.5,.38,0]];
+        drums=bar<2?[0,2.5]:[0,1.5,2.5];backbeat=bar<2?[3]:[1,3]
+      }else if(march){
+        bass=bar%2?[[.25,.64,0],[1.25,.51,0],[2.25,.54,7],[3.25,.55,0]]:[[0,.62,0],[.75,.52,0],[1.5,.62,0],[2.5,.52,6],[3.25,.52,0]];
+        drums=bar%2?[0,1.5,2.75]:[0,1.5,2.5,3.5];backbeat=[1,3];percs=[.5,2,3.5]
+      }else if(hollow){
+        bass=[[0,1.55,0],[2.75,.65,5]];
+        drums=bar%2?[0,2.5]:[0];backbeat=[2];percs=[1.5,3.5]
+      }else if(brk){
+        bass=bar===16?[[0,1.60,0]]:[[.5,.78,0],[2.25,.63,0],[3.5,.35,7]];
+        drums=bar===16?[0]:[0,2.5];backbeat=bar===16?[]:[2];percs=bar===16?[3]:[1.5,3,3.5]
+      }else if(build){
+        bass=[[0,.61,0],[.75,.39,0],[1.5,.57,0],[2.25,.39,6],[3,.42,7],[3.5,.38,0]];
+        drums=[0,1.5,2.5,3.5];backbeat=bar===19?[1,2.75,3.25,3.6]:[1,3];percs=[.5,2,3,3.75]
+      }else if(climax){
+        bass=bar%2?[[0,.61,0],[.75,.55,0],[1.5,.61,0],[2.25,.56,7],[3,.58,0],[3.65,.3,5]]:[[.25,.52,0],[1,.38,12],[1.5,.62,0],[2.25,.48,6],[3,.64,0],[3.7,.25,7]];
+        drums=bar%2?[0,1.5,2.5,3.5]:[0,.75,2,2.75,3.5];backbeat=[1,3];percs=[.5,1.75,2.5,3.75]
+      }else{
+        bass=bar<30?[[0,.9,0],[1.5,.78,0],[2.75,.75,5]]:[[0,1.15,0],[2.5,.82,0]];
+        drums=bar<30?[0,1.5,3]:[0,2.5];backbeat=bar<30?[1,3]:[2];percs=[3.5]
       }
-      if(bar>=8&&bar<28&&bar%2===1)tone(b+2.75,.94,root+31,.022,'glass');
+      const bassAmp=climax?.163:build?.154:march?.151:brk?.113:hollow?.105:.128;
+      for(const [at,len,n] of bass)tone(b+at,len,root+12+n,bassAmp,'sub');
+      const kickAmp=climax?.218:build?.204:march?.198:brk?.133:hollow?.154:.173;
+      for(const at of drums)tone(b+at,.45,31,kickAmp,'drum');
+      for(const at of backbeat)tone(b+at,.34,50,climax?.144:build?.135:hollow?.095:.123,'snare');
+      for(const at of percs)tone(b+at,.16,59,climax?.038:.027,'metal');
+      if(bar%4===3)tone(b+3.45,.42,37,.064,'metal');
+
+      const trans=root-30,phrase=motifs[phraseOrder[bar]],melodicKind=hollow||brk||intro?'glass':'pulse';
+      for(const [at,len,n] of phrase){
+        const amp=climax?.059:build?.050:hollow?.046:brk?.042:.050;
+        tone(b+at,Math.min(len,4-at),n+trans,amp,melodicKind);
+        if(climax&&bar%2===0)tone(b+at+.08,Math.min(len*.70,3.92-at),n+trans+12,.024,'glass');
+      }
+      // A contrasting slower upper-register answer enters at the bridge, then resolves in the return.
+      if(hollow||brk)tone(b+1.75,1.9,root+33+(bar%2?0:3),.028,'glass');
+      if(build||climax)tone(b+2.7,.83,root+31+(bar%4===3?2:0),.029,'glass');
       yield; // only one bar per idle slice, shared with the synchronous fallback
     }
     // Wrapped short musical echo, bounded peaks and exactly zero endpoints.
     const dry=new Float32Array(out),echo=Math.round(sr*beat*.75),echo2=Math.round(sr*beat*1.5);
     let peak=0;for(let i=0;i<N;i++){
       const fade=Math.min(1,i/(sr*.035),(N-1-i)/(sr*.035));
-      out[i]=(dry[i]+.13*dry[(i-echo+N)%N]+.045*dry[(i-echo2+N)%N])*fade;
+      const mix=dry[i]+.13*dry[(i-echo+N)%N]+.045*dry[(i-echo2+N)%N];
+      // Gentle soft peak control gives punchy drum attacks headroom without raising the bus.
+      out[i]=mix/(1+Math.abs(mix)*1.8)*fade;
       peak=Math.max(peak,Math.abs(out[i]));if(i%131072===131071)yield
     }
-    const gain=.43/Math.max(peak,.01);for(let i=0;i<N;i++){out[i]*=gain;if(i%131072===131071)yield}
+    const gain=.46/Math.max(peak,.01);for(let i=0;i<N;i++){out[i]*=gain;if(i%131072===131071)yield}
     return buffer
   }
   setTheme(theme){

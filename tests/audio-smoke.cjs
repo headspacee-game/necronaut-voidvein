@@ -65,8 +65,15 @@ assert.equal(run('gameAudio.theme'),'archon');
 const archon=run('gameAudio.tracks.archon.getChannelData(0)'),duration=archon.length/run('gameAudio.tracks.archon.sampleRate');
 assert.ok(duration>=60&&duration<=80);
 let peak=0,energy=0;for(const x of archon){assert.ok(Number.isFinite(x));peak=Math.max(peak,Math.abs(x));energy+=x*x}
-assert.ok(peak>.25&&peak<.45);assert.ok(Math.sqrt(energy/archon.length)>.045);
+assert.ok(peak>.25&&peak<.48);assert.ok(Math.sqrt(energy/archon.length)>.045);
 assert.equal(Math.abs(archon[0]-archon.at(-1)),0);
+// Distinct breakdown and climax; percussion accents should not be buried by the pad.
+const barSamples=archon.length/32,rmsRange=(a,b)=>{let energy=0,n=0;for(let i=Math.round(a);i<Math.round(b);i++){energy+=archon[i]**2;n++}return Math.sqrt(energy/n)};
+assert.ok(rmsRange(20*barSamples,28*barSamples)>rmsRange(16*barSamples,18*barSamples)*1.24);
+assert.ok(Math.sqrt(energy/archon.length)<.125,'music remains beneath game-effect headroom');
+const beatSamples=barSamples/4,activeBeat=20*barSamples+2*beatSamples;
+assert.ok(rmsRange(activeBeat,activeBeat+beatSamples*.19)>rmsRange(activeBeat+beatSamples*.63,activeBeat+beatSamples*.79)*1.12);
+
 assert.deepEqual(archon,run('gameAudio.composeArchon().getChannelData(0)'));
 run('globalThis.archonSource=gameAudio.activeTrack.source;gameAudio.tick("playing",false,true,true)');assert.equal(run('gameAudio.theme'),'archon');
 run('gameAudio.tick("paused",false,false,true)');assert.ok(run('gameAudio.activeTrack.source===archonSource'));assert.equal(run('gameAudio.sceneMusic.gain.value'),.55);
