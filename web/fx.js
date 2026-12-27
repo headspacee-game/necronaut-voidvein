@@ -276,10 +276,10 @@ function drawEnemyWarning(e,g){
  const f=clamp(1-e.wind/(e.windTotal|| (e.special==='charger'?.75:.68)),0,1),charge=e.special==='charger'||e.kind==='shellback';
 
  for(const {a,dx,dy,start,length,r} of enemyAttackPaths(e,g)){
-  if(length<=start)continue;
+  if(length<start||(length===start&&typeof drawOrganicEnemyLane!=='function'))continue;
   const reach=length-start,radius=r+R;
   ctx.save();ctx.translate(e.x+dx*start,e.y+dy*start);ctx.rotate(a);
-  if(!(typeof drawOrganicEnemyLane==='function'&&drawOrganicEnemyLane(reach,radius,f,e.kind==='shellback'?'shellback':charge?'charger':'spitter')))drawWarningLane(reach,radius,f,charge);
+  if(!(typeof drawOrganicEnemyLane==='function'&&drawOrganicEnemyLane(reach,radius,f,e.kind==='shellback'?'shellback':charge?'charger':'spitter',true))) {if(reach>0)drawWarningLane(reach,radius,f,charge);}
   ctx.restore()
  }
 }

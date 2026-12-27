@@ -1369,15 +1369,28 @@ function spawnWave(g,dt){
   g.spawn=spawnInterval(g)
  }
 }
+// Visual projection only. Real movement tests discrete substeps (<= 5 or 6).
+// A very short tangential obstruction may be skipped; a continuous obstruction
+// longer than 6 units cannot be skipped by any allowed substep.
+const enemyWarningPathCache=new WeakMap();
 function enemyAttackPaths(e,g){
- const shell=e.kind==='shellback',charge=e.special==='charger'||shell,offsets=charge?[0]:g.t>=75?[-.24,0,.24]:[0],r=charge?e.r:5;
+ const shell=e.kind==='shellback',charge=e.special==='charger'||shell,fan=!charge&&g.t>=75,offsets=fan?[-.24,0,.24]:[0],r=charge?e.r:5;
+ const old=enemyWarningPathCache.get(e);
+ if(old&&old.x===e.x&&old.y===e.y&&old.a===e.attackDir&&old.r===r&&old.fan===fan&&old.charge===charge&&old.shell===shell&&old.world===shipWorld&&old.deck===g.deck)return old.paths;
  const paths=[];
  for(const offset of offsets){
   const a=e.attackDir+offset,dx=Math.cos(a),dy=Math.sin(a),start=charge?0:18,limit=shell?310*.38:charge?490*.6:18+285*1.8;
-  let length=start;
-  for(let d=start;d<=limit;d+=5){if(blocked(e.x+dx*d,e.y+dy*d,r))break;length=d}
-  paths.push({a,dx,dy,start,length:Math.min(limit,length),r})
+  let length=limit,blockedFrom=null;
+  for(let d=start;;d=Math.min(limit,d+1)){
+   if(blocked(e.x+dx*d,e.y+dy*d,r)){
+    blockedFrom??=d;
+    if(d-blockedFrom>6){length=Math.min(limit,blockedFrom+6);break}
+   }else blockedFrom=null;
+   if(d===limit)break
+  }
+  paths.push({a,dx,dy,start,length,r})
  }
+ enemyWarningPathCache.set(e,{x:e.x,y:e.y,a:e.attackDir,r,fan,charge,shell,world:shipWorld,deck:g.deck,paths});
  return paths
 }
 // Shellback locks its facing during a committed ram, then exposes the rear for two seconds.

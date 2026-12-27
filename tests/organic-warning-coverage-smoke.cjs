@@ -22,3 +22,30 @@ run(`start('ship');globalThis.coverage=[];let seed=23;function random(){seed=(Ma
  for(let i=0;i<5000;i++){const a=random()*Math.PI*2,d=Math.sqrt(random())*q.range,p={x:m.x+Math.cos(a)*d,y:m.y+Math.sin(a)*d};if(meleeHitArea(m,p,q)){hit++;if(!inMask(spans,p))hidden++}}
  coverage.push({kind:'grunt-sector',room:0,hit,hidden});`);
 const coverage=run('coverage');assert.ok(coverage.every(q=>q.hidden===0));assert.ok(coverage.reduce((n,q)=>n+q.hit,0)>10000);console.log('Real warning coverage, exact circle/sector and actual engine LOS',JSON.stringify(coverage));
+run(`{globalThis.sweepCoverage=[];
+ function inCapsule(path,e,p){const x=(p.x-e.x)*path.dx+(p.y-e.y)*path.dy,y=-(p.x-e.x)*path.dy+(p.y-e.y)*path.dx,d=x-clamp(x,path.start,path.length);return Math.hypot(d,y)<=path.r+R+1e-8}
+ const q0=shipWorld.point(0,{x:660,y:450}),sh={...q0,kind:'shellback',r:20,attackDir:0,state:'charge',chargeLeft:.38,cd:0,struck:false};
+ const target=shipWorld.point(0,{x:800,y:450});Object.assign(game.p,target,{hp:100,hit:0});game.dashActive=false;game.t=10;const warn=enemyAttackPaths(sh,game)[0],origin={...sh};
+ if(Math.abs(warn.length-117.8)>1e-7||!inCapsule(warn,origin,target))throw Error('real shellback endpoint is not warned');
+ for(let i=0;i<20&&sh.state==='charge';i++){game.t+=.025;shellbackStep(sh,game.p,.025)}
+ if(game.p.hp!==78)throw Error('real shellback damage repro failed: '+game.p.hp);
+ sweepCoverage.push({kind:'shellback exact retreat',end:sh.x-origin.x,pHP:game.p.hp,warn:warn.length});
+ for(const kind of ['shellback','charger','spitter'])for(const room of [0,1,2])for(const a of [0,.37,1.31,2.4,3.8,5.15]){
+  const o=shipWorld.point(room,{x:660,y:450}),e={...o,kind,special:kind,r:kind==='shellback'?20:17,attackDir:a};
+  if(blocked(e.x,e.y,e.r))continue;
+  const paths=enemyAttackPaths(e,{...game,t:80}),speed=kind==='shellback'?310:kind==='charger'?490:285,lifetime=kind==='shellback'?.38:kind==='charger'?.6:1.8;
+  let hit=0,hidden=0,wallStops=0;
+  for(const path of paths)for(const dt of [.008,.0167,.025]){
+   let d=path.start,left=lifetime,done=false;
+   for(let j=0;j<300&&!done&&left>1e-7;j++){
+    const step=kind==='spitter'?speed*dt:Math.min(dt,left)*speed,n=Math.max(1,Math.ceil(step/(kind==='shellback'?5:6)));left-=dt;
+    if(kind==='spitter'&&left<=0)break;
+    for(let i=0;i<n;i++){d+=step/n;const x=e.x+path.dx*d,y=e.y+path.dy*d;if(blocked(x,y,path.r)){wallStops++;done=true;break}
+     for(const angle of [0,.6,1.57,2.4,3.14,4.7,5.5]){const r=(path.r+R)*.995,p={x:x+Math.cos(angle)*r,y:y+Math.sin(angle)*r};if(blocked(p.x,p.y,R))continue;hit++;if(!inCapsule(path,e,p))hidden++}
+    }
+   }
+  }
+  sweepCoverage.push({kind,room,a,hit,hidden,wallStops});
+ }}
+`);
+const sweep=run('sweepCoverage');assert.ok(sweep.slice(1).every(q=>q.hidden===0),JSON.stringify(sweep.filter(q=>q.hidden)));assert.ok(sweep.slice(1).reduce((n,q)=>n+q.hit,0)>10000);assert.ok(sweep.slice(1).some(q=>q.wallStops>0));console.log('Real swept capsule coverage',JSON.stringify({repro:sweep[0],hits:sweep.slice(1).reduce((n,q)=>n+q.hit,0),wallStops:sweep.slice(1).reduce((n,q)=>n+q.wallStops,0),hidden:0}));

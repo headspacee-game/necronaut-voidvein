@@ -86,9 +86,19 @@ function organicWarningLanePattern(reach,r,f,kind){
  }
  organicCue(kind,Math.min(reach-5,17),0,0,39,.52+.40*progress)
 }
-function drawOrganicEnemyLane(reach,r,f,kind){
- if(!organicWarningReady()||reach<=0)return false;
- ctx.beginPath();ctx.rect(0,-r,reach,r*2);ctx.clip();organicWarningLanePattern(reach,r,f,kind);return true
+function drawOrganicEnemyLane(reach,r,f,kind,swept=false){
+ if(!organicWarningReady()||reach<0||(!swept&&reach===0))return false;
+ ctx.beginPath();
+ if(swept){
+  // Minkowski sum of the actual center path and player/enemy contact radius.
+  ctx.moveTo(0,-r);ctx.lineTo(reach,-r);ctx.arc(reach,0,r,-Math.PI/2,Math.PI/2);ctx.lineTo(0,r);ctx.arc(0,0,r,Math.PI/2,Math.PI*1.5);ctx.closePath();
+ }else ctx.rect(0,-r,reach,r*2);
+ ctx.clip();organicWarningLanePattern(reach,r,f,kind);
+ if(swept){
+  const progress=clamp(f,0,1);organicWarningTerrain(kind,-r,-r,r,r*2,progress,true);organicWarningTerrain(kind,reach,-r,r,r*2,progress,true);
+  for(const [x,base] of [[0,Math.PI],[reach,0]])for(let i=-1;i<=1;i++){const a=base+i*Math.PI/3,rad=Math.max(0,r-7);organicCue(kind,x+Math.cos(a)*rad,Math.sin(a)*rad,a,32,.54+.40*progress)}
+ }
+ return true
 }
 function drawOrganicMeleeWarning(e,m,q,f){
  if(!organicWarningReady())return false;
