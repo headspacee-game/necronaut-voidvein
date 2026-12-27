@@ -107,11 +107,11 @@ assert.doesNotMatch(hud(),/Шёпот/);
 run('setSanity(game,70);updateHud()');assert.match(hud(),/Шёпот/);
 run('setSanity(game,50);updateHud()');assert.match(hud(),/Призраки/);
 run('setSanity(game,30.01);updateHud()');assert.doesNotMatch(hud(),/Скорость −20%/);
-run('setSanity(game,30);updateHud()');assert.match(hud(),/Скорость −20%.*Опасные метки/);
+run('setSanity(game,30);updateHud()');assert.match(hud(),/Скорость −20%.*Опасные метки и призраки/);
 run('setSanity(game,10);updateHud()');assert.match(hud(),/Третий глаз: \+20%.*−2 HP/);
 run('setSanity(game,9.99);updateHud()');assert.match(hud(),/Третий глаз: \+40%/);
 assert.doesNotMatch(hud(),/Принятие|Зов Бездны/);
-run('setSanity(game,0);updateHud()');assert.match(hud(),/Входящий урон \+50%/);
+run('setSanity(game,0);updateHud()');assert.match(hud(),/Входящий урон \+50% · Охотник/);
 run('game.accepted=true;updateHud()');assert.doesNotMatch(hud(),/−2 HP/);
 run('start();setSanity(game,10);updateHud();setSanity(game,100);updateHud()');
 assert.equal(hud(),'Рассудок стабилен');
@@ -124,3 +124,12 @@ assert.match(run('buildSummary(game)'),/Фоновая потеря рассуд
 run('start()');assert.equal(hud(),'');
 assert.match(fs.readFileSync('web/index.html','utf8'),/id="activeBuild" role="status" aria-live="polite"/);
 console.log('Live sanity display: exact transitions, Eye stacks, penalties, no early spoiler, pause/game-time recovery, reset and accessible status passed');
+
+run('start();game.abyss=1;setSanity(game,30);updateHud()');
+assert.match(hud(),/КД рывка −1 с \(1 раз за рывок\)/);
+assert.match(run('buildSummary(game)'),/во время КД рывка: −1 с \(1 раз за рывок\)/);
+assert.match(run('buildSummary(game)'),/Призраки: рывок сквозь них/);
+run('triggerDash()');killWith('abyss');killWith('abyss');
+assert.equal(run('game.dashCd'),2);
+run('setSanity(game,0); updateHud()');assert.match(run('buildSummary(game)'),/Охотник/);
+run('setSanity(game,.01);updateHud()');assert.doesNotMatch(hud(),/Охотник/);

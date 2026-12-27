@@ -749,7 +749,7 @@ function sanityDamageFactor(g,kind){
 }
 function activeBuild(g){
  const n=sanityPoints(g),{bio,tech}=combatAffinity(g);
- if(n<=30&&bio)return 'Мутант · биооружие +25% · биоубийство ускоряет рывок';
+ if(n<=30&&bio)return 'Мутант · биооружие +25% · биоубийство во время КД рывка: −1 с (1 раз за рывок)';
  if(n>30&&n<=70&&bio&&tech)return 'Гибрид · техно и био +8%';
  if(n>70&&g.stabilizations>0&&tech)return 'Некронавт · технооружие +8%';
  return ''
@@ -757,12 +757,12 @@ function activeBuild(g){
 // Presentation only: read the same live rules used for combat, never change them.
 function sanityEffects(g,compact=false){
  const n=sanityPoints(g),build=activeBuild(g),eye=thirdEyeBonus(g),effects=[];
- if(build)effects.push(compact&&n<=30?'Мутант · био +25%, КД рывка −1 с за биоубийство':build);
+ if(build)effects.push(compact&&n<=30?'Мутант · био +25%, биоубийство: КД рывка −1 с (1 раз за рывок)':build);
  if(eye)effects.push('Третий глаз: +'+eye+'% '+(compact?'баз. урона':'к базовому урону'));
  if(sanityMoveFactor(g)<1)effects.push('Скорость −20%');
- if(n===0)effects.push('Входящий урон +50%');
+ if(n===0)effects.push('Входящий урон +50% · Охотник');
  if(!g.accepted&&n<=10)effects.push('−2 HP / 4 с');
- if(n<=30)effects.push(compact?'Опасные метки':'Опасные метки: уходите из круга');
+ if(n<=30)effects.push(compact?'Опасные метки и призраки':'Опасные метки: уходите из круга · Призраки: рывок сквозь них');
  else if(n<=50)effects.push(compact?'Призраки':'Призраки: рывок сквозь них');
  else if(n<=70)effects.push('Шёпот');
  if(g.stabilizations)effects.push((compact?'Фон. потеря −':'Фоновая потеря рассудка −')+g.stabilizations*15+'%');
