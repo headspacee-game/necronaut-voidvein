@@ -164,11 +164,12 @@ function arcPixels(a,b,width,alpha,color){
 
 function drawExtras(g){
  drawRangedBlades(g);
- for(const d of g.discs){fxSprite('disc',d.x,d.y-17,3,g.t*14);fxSprite('disc',d.x,d.y-17,1.3,-g.t*12,'voidrail')}
+ for(const d of g.discs){if(typeof drawNewDisc==='function'&&drawNewDisc(d,g))continue;fxSprite('disc',d.x,d.y-17,3,g.t*14);fxSprite('disc',d.x,d.y-17,1.3,-g.t*12,'voidrail')}
  for(const a of g.arcs)drawElectricalArc(a,g.t);
  for(const f of g.effects){
   if(f.k==='lash'||f.k==='abyss'){drawOrganicLash(f,g.t);continue}
   if(f.k==='flame'){
+   if(typeof drawNewFlame==='function'&&drawNewFlame(f,g))continue;
    const life=(f.until-g.t)/.23,age=1-life;
    for(let i=0;i<30;i++){
     const j=(i*.618+age*.9)%1,angle=f.a+Math.sin(i*53)*.36*j,r=20+(f.range-20)*j,x=f.x+Math.cos(angle)*r,y=f.y-20+Math.sin(angle)*r;
@@ -183,18 +184,25 @@ function projectiles(){
  if(typeof drawIshVaalShotImpacts==='function')drawIshVaalShotImpacts(g,g.t);
  drawExtras(g);
  for(const b of g.shots){
+  if(typeof drawNewBullet==='function'&&drawNewBullet(b,g))continue;
   const a=Math.atan2(b.vy,b.vx),key=b.pellet?(b.pierce?'bone':'pellet'):(b.pierce?'voidrail':'rail');
   fxSprite(key,b.x,b.y-30,b.pellet?1.65:2.3,a);
   if(!b.pellet){fxSprite(key,b.x-Math.cos(a)*15,b.y-30-Math.sin(a)*15,1.55,a,key,.3)}
  }
  for(const f of g.flashes){
+  if(typeof drawNewMuzzle==='function'&&drawNewMuzzle(f,g))continue;
   const u=(g.t-f.at)/f.life,shot=f.kind==='shotgun',pal=f.evo?'voidrail':'flash';
   if(u<.65)fxSprite('flash',f.x,f.y,(shot?4.5:3)*(1-u*.65),f.a,pal,1-u);
   fxSprite('smoke',f.x+Math.cos(f.a)*22*u,f.y+Math.sin(f.a)*22*u,1+u*4,f.a,'smoke',u*(1-u)*1.2);
  }
  const contactAccents=new Set();
  for(const f of g.impacts){
-  const u=(g.t-f.at)/f.life,pal=f.kind==='coil'?'arc':(f.kind==='abyss'||f.kind==='lash')?'shard':f.kind==='flame'?'flame':'spark';
+  const u=(g.t-f.at)/f.life;
+  if(typeof projectileFrames==='function'&&projectileFrames()&&['rifle','shotgun','disc','flame'].includes(f.kind)){
+   const key=f.kind+':'+Math.round(f.x/8)+':'+Math.round(f.y/8)+':'+Math.floor(f.at/.055);
+   if(!contactAccents.has(key)){contactAccents.add(key);drawNewContact(f,u,g)}continue;
+  }
+  const pal=f.kind==='coil'?'arc':(f.kind==='abyss'||f.kind==='lash')?'shard':f.kind==='flame'?'flame':'spark';
   if(u<.8)fxSprite('spark',f.x,f.y,(f.kind==='shotgun'?3:2)*(1+u*.5),f.angle,pal,1-u);
   for(let i=0;i<4;i++){const a=f.angle+(i-1.5)*.55,rad=u*(12+i*4);rect(f.x+Math.cos(a)*rad,f.y+Math.sin(a)*rad,2,2,f.color)}
   if(['rifle','shotgun','disc','blades','pulse','flame'].includes(f.kind)){
@@ -202,6 +210,7 @@ function projectiles(){
    if(!contactAccents.has(key)){contactAccents.add(key);if(typeof drawCombatHitAccent==='function')drawCombatHitAccent(f,u);else drawHitAccent(f,u)}
   }
  }
+ if(typeof drawNewBurn==='function')for(const e of g.enemies)drawNewBurn(e,g);
  for(const e of g.enemies)if(e.stunUntil>g.t){const t=g.t;for(let i=0;i<3;i++){let a=t*11+i*2.1;fxSprite('spark',e.x+Math.cos(a)*14,e.y-25+Math.sin(a)*7,1.4,a,'arc',.85)}}
  for(const a of g.particles){ctx.globalAlpha=Math.min(1,a.life*3);rect(a.x,a.y,3,3,a.color)}ctx.globalAlpha=1;
 }
