@@ -278,6 +278,46 @@ function shipHallTile(h){
 // Static lab branch at native 3-unit pixel resolution. No decorative collider:
 // the open containment floor is intentionally a dodge arena.
 const labTiles=new Map();
+// Four generated material swatches (2x2), each a 3x3 group of 24px plates.
+// Draw a full native 24px plate per 72 world units; a permutation avoids
+// obvious repeating stains without rotating the seam direction.
+const LAB_FLOOR_CELL=24,LAB_FLOOR_COLS=6;
+let labFloorAtlas=typeof Image==='function'?new Image():null;
+if(labFloorAtlas){
+ labFloorAtlas.onload=()=>labTiles.delete(true);
+ labFloorAtlas.src='v07-floor.png?v=190d135labfloor'
+}
+function labFloorReady(){return !!(labFloorAtlas?.complete&&labFloorAtlas.naturalWidth===144&&labFloorAtlas.naturalHeight===144)}
+function paintLabDeck(p){
+ p.save();p.imageSmoothingEnabled=false;p.filter='brightness(1.48) saturate(.88)';
+ const size=LAB_FLOOR_CELL*3;
+ for(let row=0,y=1080;y<1740;y+=size,row++)for(let col=0,x=66;x<834;x+=size,col++){
+  const i=((col+row*11)*17)%(LAB_FLOOR_COLS*LAB_FLOOR_COLS),sx=i%LAB_FLOOR_COLS*LAB_FLOOR_CELL,sy=Math.floor(i/LAB_FLOOR_COLS)*LAB_FLOOR_CELL;
+  p.drawImage(labFloorAtlas,sx,sy,LAB_FLOOR_CELL,LAB_FLOOR_CELL,x,y,size,size)
+ }
+ p.restore()
+}
+const LAB_LAMPS=[
+ // Coordinates align with the capsule, monitoring rack and wall panels.
+ [222,1119,174,'176,140,92',.30],[684,1119,190,'100,156,177',.32],
+ [99,1644,145,'176,133,81',.27],[816,1494,172,'103,155,175',.29],
+ [735,1710,160,'165,129,91',.23],[450,1401,286,'131,145,143',.16]
+];
+function paintLabAmbient(p){
+ // Soft overlap with an entirely transparent outer edge, no outline or
+ // hard-edged circles. These lamps are baked into the background only.
+ p.save();p.globalCompositeOperation='screen';
+ for(const [x,y,rgbRadius,color,a] of LAB_LAMPS){
+  const light=p.createRadialGradient(x,y,0,x,y,rgbRadius);
+  light.addColorStop(0,'rgba('+color+','+a+')');
+  light.addColorStop(.24,'rgba('+color+','+a*.75+')');
+  light.addColorStop(.60,'rgba('+color+','+a*.23+')');
+  light.addColorStop(1,'rgba('+color+',0)');
+  p.fillStyle=light;p.fillRect(x-rgbRadius,y-rgbRadius,rgbRadius*2,rgbRadius*2)
+ }
+ p.restore()
+}
+
 // The generated prop sheet is 3x2 transparent 128px cells. Bounds are the
 // measured alpha trims, in cell coordinates; keep the original proportions.
 const LAB_PROP_CELL=128,LAB_PROP_SRC=[[13,15,116,115],[21,24,110,109],[25,24,104,108],[13,42,113,96],[8,37,117,96],[13,26,115,100]];
@@ -311,7 +351,7 @@ function paintLabProp(p,[id,x,y,w,rotation,alpha]){
 function paintLabProps(p,box){
  // Tone the floor down under the containment plate, keeping attack telegraphs
  // and the live node sprites brighter than every environmental texture.
- box('rgba(42,27,32,.16)',66,1080,768,660);
+ box(labFloorReady()?'rgba(42,27,32,.06)':'rgba(42,27,32,.16)',66,1080,768,660);
  for(const q of LAB_PROP_LAYOUT)paintLabProp(p,q);
  box('#263032',408,1116,84,24);box('#384342',411,1119,78,3);
  hallStencil(p,'V-07',414,1122,'#8b8171');
@@ -340,6 +380,7 @@ function labTile(open){
   box('#809075',351,y,6,6);box('#809075',543,y,6,6)
  }
  if(open){
+  if(labFloorReady())paintLabDeck(p);
   if(labPropsReady())paintLabProps(p,box);
   else{
    const center=shipWorld.lab.center;
@@ -371,6 +412,7 @@ function labTile(open){
     box('#26302e',x,y,18+i%4*6,3);box('#283d38',x+3,y+3,9,6)
    }
   }
+  if(labFloorReady())paintLabAmbient(p);
  }
  p.restore();
  const rail=(x,y,w,h)=>{box('#0c171c',x,y,w,h);box('#405355',x+3,y+3,Math.max(3,w-6),Math.max(3,h-6))};
@@ -385,7 +427,7 @@ function drawLabFloor(t){
  const lab=shipWorld.lab;if(!lab||!visibleRect(54,795,846,1752))return;
  const open=shipWorld.labUnlocked,q=labTile(open),d=lab.door;
  ctx.drawImage(q.canvas,q.left,q.top,q.canvas.width*3,q.canvas.height*3);
- if(open&&labPropsReady()&&settings.quality!=='low'){tileLight(222,1104,96,'#756853',.14);tileLight(684,1104,108,'#6a7865',.12);tileLight(225,1725,84,'#76604b',.09)}
+ if(open&&!labFloorReady()&&labPropsReady()&&settings.quality!=='low'){tileLight(222,1104,96,'#756853',.14);tileLight(684,1104,108,'#6a7865',.12);tileLight(225,1725,84,'#76604b',.09)}
  const box=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
  // Bright, segmented bulkhead and service-panel latch. The lamp changes state.
  box('#142329',d.left-9,d.top-9,18,42);box('#142329',d.right-9,d.top-9,18,42);
