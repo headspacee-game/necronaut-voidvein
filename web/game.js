@@ -978,7 +978,7 @@ const gear={
  coil:['Разряд','Дуговой разряд','Цепная атака · оглушает врагов'],
  shotgun:['Дробовик','Дробовик','Веер из 5 дробин · отталкивает врагов'],
  disc:['Диск','Диск сингулярности','Отскакивает между врагами, не повторяя цели'],
- blades:['Клинки','Орбитальные клинки','Вылетают к видимой группе врагов и вращаются вокруг неё'],
+ blades:['Клинки','Орбитальные клинки','Проявляются вокруг видимой группы врагов и рассекают область'],
  flame:['Огнемёт','Огнемёт','Поджигает врагов в конусе на 2 секунды'],
  abyss:['Око','Око Бездны','Биооружие · до 3 целей · цена атаки: 2 рассудка']
 };
@@ -986,7 +986,7 @@ const recipes={
  rifle:['eye','Взгляд Бездны','Пробивает врагов · базовый интервал 0,4 с'],
  shotgun:['flesh','Костемёт','7 пробивающих костяных осколков'],
  flame:['parasite','Адское пламя','Горение наносит двойной урон · дальность +55'],
- blades:['pulse','Сингулярность','Четыре клинка притягивают обычных врагов к удалённой орбите']
+ blades:['pulse','Сингулярность','Четыре клинка притягивают обычных врагов к области рассечения']
 };
 function arsenal(g){return Object.keys(gear).filter(k=>g[k]>0)}
 function evolved(g,k){return !!(recipes[k]&&g[k]===5&&(g.mutations[recipes[k][0]]||g[recipes[k][0]]))}
@@ -1003,7 +1003,7 @@ function equipment(g){
 const weaponUpgradeText={
  shotgun:g=>g.shotgun?'Урон каждой дробины +2':'5 дробин по 8 базового урона · отталкивает',
  disc:g=>g.disc?'Урон +5 · ещё 1 возможное попадание':'19 базового урона · до 3 разных целей',
- blades:g=>g.blades?'Урон +5'+(g.blades===2?' · третий клинок':''):'2 клинка · вылет до 285 ед. · 15 базового урона',
+ blades:g=>g.blades?'Урон +5'+(g.blades===2?' · третий клинок':''):'2 клинка · область до 285 ед. · 15 базового урона',
  flame:g=>g.flame?'Урон пламени и горения +1':'4 базового урона · поджигает на 2 с',
  abyss:g=>g.abyss?'Урон каждой цели +12':'46 базового урона · до 3 целей · цена: 2 рассудка'
 };
@@ -1089,7 +1089,7 @@ function offer(g,previous=[]){
 function targets(g,origin,range){
  return g.enemies.filter(e=>canTargetEnemy(g,e)&&dist(origin,e)<=range&&clearPath(origin,e,2)).sort((a,b)=>dist(origin,a)-dist(origin,b))
 }
-const RANGED_WEAPONS={bladeRange:285,bladeOrbit:24,bladeDuration:2.3,bladeCooldown:3.2,bladeSpeed:480,bladeReach:13,bladeHitCooldown:.45,waveRange:230,waveDuration:.56,waveCooldown:3.8,waveTail:.22};
+const RANGED_WEAPONS={bladeRange:285,bladeDuration:2.3,bladeCooldown:3.2,bladeHalf:32,bladeLane:56,bladeReach:13,bladeBeat:.46,bladeWindup:.18,bladeStrike:.20,bladeHitCooldown:.45,waveRange:230,waveDuration:.56,waveCooldown:3.8,waveTail:.22};
 function orbit(g){return g.bladeFlight?.blades||[]}
 function bladeTarget(g){
  const list=targets(g,g.p,RANGED_WEAPONS.bladeRange);let best=null,score=Infinity;
@@ -1097,50 +1097,50 @@ function bladeTarget(g){
   const rank=dist(g.p,e)-Math.min(3,neighbors)*25;if(rank<score){score=rank;best=e}}
  return best
 }
-function bladeAdvance(q,to,speed,dt){
- const d=dist(q,to),f=d?Math.min(1,speed*dt/d):0,next={x:q.x+(to.x-q.x)*f,y:q.y+(to.y-q.y)*f};
- if(!clearPath(q,next,3))return false;q.x=next.x;q.y=next.y;return true
-}
 function resetRangedWeapons(g){g.bladeFlight=null;g.rings=g.rings.filter(q=>!q.tidal)}
 function rangedWeaponBoundary(g){
  const lab=!!(shipWorld?.labUnlocked&&typeof secretLabRoom==='function'&&secretLabRoom(shipWorld,g.p));
  if(g.rangedLab!==undefined&&g.rangedLab!==lab)resetRangedWeapons(g);g.rangedLab=lab
 }
+function bladeSpace(f,a,offset){return {x:f.x+Math.cos(a)*offset,y:f.y+Math.sin(a)*offset}}
+function bladeLane(f,a){
+ const c=RANGED_WEAPONS;
+ function reach(sign){let d=0;while(d+4<=c.bladeLane&&clearPath(f,bladeSpace(f,a,(d+4)*sign),3))d+=4;return d}
+ const left=reach(-1),right=reach(1);return {start:-left+c.bladeHalf,end:right-c.bladeHalf,valid:left+right>=c.bladeHalf*2+8}
+}
+function bladeHitPoint(e,f,a,left,right){const u=(e.x-f.x)*Math.cos(a)+(e.y-f.y)*Math.sin(a);return bladeSpace(f,a,clamp(u,left,right))}
 function stepRangedBlades(g,dt){
  const c=RANGED_WEAPONS,p=g.p;let f=g.bladeFlight;
  if(!g.blades){g.bladeFlight=null;return}
  if(!f&&!(g.ready.blades>g.t)){
-  const target=bladeTarget(g);if(!target)return;const evo=evolved(g,'blades'),n=evo?4:g.blades>=3?3:2;
-  f=g.bladeFlight={x:p.x,y:p.y,target,at:g.t,phase:'out',evo,power:10+5*g.blades,blades:Array.from({length:n},(_,i)=>({x:p.x,y:p.y,a:0,offset:i*2*Math.PI/n})),seen:new Map()};
+  const target=bladeTarget(g);if(!target)return;const evo=evolved(g,'blades'),n=evo?4:g.blades>=3?3:2,angle=Math.atan2(target.y-p.y,target.x-p.x);
+  f=g.bladeFlight={x:target.x,y:target.y,at:g.t,evo,power:10+5*g.blades,blades:Array.from({length:n},(_,i)=>({a:angle+i*Math.PI/n})),seen:new Map(),beat:-1};for(const sword of f.blades)sword.lane=bladeLane(f,sword.a);
   g.ready.blades=g.t+c.bladeCooldown*attackCooldown(g);sfx('coil')
  }
  if(!f)return;
- const target=f.target,live=target&&g.enemies.includes(target)&&canTargetEnemy(g,target)&&dist(p,target)<=c.bladeRange+70&&clearPath(f,target,3);
- if(f.phase==='out'){
-  if(!live||g.t-f.at>1.1||!bladeAdvance(f,target,c.bladeSpeed,dt))f.phase='return';
-  else if(dist(f,target)<=9){f.phase='orbit';f.activeAt=g.t;f.target=null;f.anchor=target}
+ const age=g.t-f.at,beats=f.blades.length===2?4:5;
+ // A cast whose target vanished before any contact may end early; do not
+ // refund a successful cast, so the existing per-target DPS ceiling stays.
+ if(age>.22&&!f.seen.size&&!g.enemies.some(e=>canTargetEnemy(g,e)&&dist(f,e)<c.bladeLane+e.r+c.bladeReach&&clearPath(f,e,2))){g.bladeFlight=null;g.ready.blades=Math.min(g.ready.blades,g.t+1);return}
+ if(age>=c.bladeDuration||dist(f,p)>c.bladeRange+100){g.bladeFlight=null;return}
+ // The marked center is intentionally stationary: moving enemies can escape it.
+ if(f.evo)for(const e of g.enemies){const d=dist(f,e);if(canTargetEnemy(g,e)&&d>30&&d<84&&!e.elder&&!e.mini&&!e.secretBoss&&!e.archonNode&&e.state!=='charge'&&clearPath(f,e,e.r))move(e,(f.x-e.x)/d*48*dt,(f.y-e.y)/d*48*dt,e.r)}
+ const beat=Math.min(beats,Math.floor((age+1e-8)/c.bladeBeat));if(beat>=beats){f.active=null;return}
+ if(beat!==f.beat){const a=f.blades[beat%f.blades.length].a+(beat>=f.blades.length?Math.PI:0),lane=bladeLane(f,a);
+  f.beat=beat;f.active={a,...lane,offset:lane.start,previous:lane.start,hit:new Set(),phase:'windup'};
  }
- if(f.phase==='orbit'){
-  if(g.t-f.activeAt>=c.bladeDuration||dist(f,p)>c.bladeRange+100)f.phase='return';
-  else if(f.anchor&&g.enemies.includes(f.anchor)&&canTargetEnemy(g,f.anchor)&&dist(f,f.anchor)<65&&clearPath(f,f.anchor,3))bladeAdvance(f,f.anchor,115,dt);
-  else f.anchor=null;
- }
- if(f.phase==='return'){
-  f.returnAt??=g.t;f.blades=f.blades.filter(q=>bladeAdvance(q,p,c.bladeSpeed,dt)&&dist(q,p)>12);
-  if(!f.blades.length||g.t-f.returnAt>1.2)g.bladeFlight=null;return
- }
- const age=f.phase==='orbit'?g.t-f.activeAt:0,r=f.phase==='orbit'?c.bladeOrbit*Math.min(1,age/.14):4;
- let blockedBlade=false;
- for(const q of f.blades){q.a=g.t*6.4+q.offset;const to={x:f.x+r*Math.cos(q.a),y:f.y+r*Math.sin(q.a)};
-  if(!bladeAdvance(q,to,c.bladeSpeed,dt)){blockedBlade=true;break}}
- if(blockedBlade){f.phase='return';return}
- if(f.phase!=='orbit')return;
- for(const e of g.enemies){
-  if(!canTargetEnemy(g,e))continue;const d=dist(f,e);
-  if(f.evo&&d>30&&d<95&&!e.elder&&!e.mini&&!e.secretBoss&&!e.archonNode&&e.state!=='charge'&&clearPath(f,e,e.r))move(e,(f.x-e.x)/d*48*dt,(f.y-e.y)/d*48*dt,e.r);
-  if((f.seen.get(e)||0)>g.t)continue;
-  const q=f.blades.find(q=>dist(q,e)<e.r+c.bladeReach&&clearPath(q,e,2));
-  if(q){damageEnemy(e,f.power,'blades',Math.atan2(e.y-q.y,e.x-q.x));f.seen.set(e,g.t+c.bladeHitCooldown)}
+ const q=f.active,u=age-beat*c.bladeBeat;if(!q?.valid)return;
+ if(u<c.bladeWindup){q.phase='windup';return}
+ if(u>c.bladeWindup+c.bladeStrike+dt){q.phase='fade';return}
+ const progress=clamp((u-c.bladeWindup)/c.bladeStrike,0,1);q.phase=progress<1?'strike':'fade';q.previous=q.offset;q.offset=q.start+(q.end-q.start)*progress;
+ const low=q.previous-c.bladeHalf,high=q.offset+c.bladeHalf;
+ // A sword traverses only its local fixed lane, never flies from or to the player.
+ // Sweep the actual blade length for each physics tick, clipping both contact and
+ // the enemy position to visible space. No extra hit because two swords overlap.
+ for(const e of g.enemies){if(!canTargetEnemy(g,e)||q.hit.has(e)||(f.seen.get(e)||0)>g.t||dist(f,e)>c.bladeLane+e.r+c.bladeReach)continue;
+  const contact=bladeHitPoint(e,f,q.a,low,high);
+  if(dist(contact,e)>e.r+c.bladeReach||!clearPath(f,contact,3)||!clearPath(contact,e,2)||!clearPath(f,e,2))continue;
+  damageEnemy(e,f.power,'blades',q.a);q.hit.add(e);f.seen.set(e,g.t+c.bladeHitCooldown)
  }
 }
 function stepTidalWave(g,dt){

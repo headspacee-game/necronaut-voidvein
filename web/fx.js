@@ -66,13 +66,40 @@ function drawTidalWave(q,g){
  if(rad>=c.waveRange)for(let j=0;j<n;j+=3){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-7),y=q.y+Math.sin(a)*(rad-7);if(clearPath(q,{x,y},2))rangedStamp(5,x,y,a+Math.PI/2,25,8,fade*.45)}
  ctx.restore();
 }
+// Straight native sword silhouettes (separate generated atlas; the tidal atlas
+// and its rendering remain untouched). A brief local manifestation precedes
+// each actual sweep; no projected disc, crescent, or orbital return trail.
+const bladeDistinctionArt=typeof Image==='function'?new Image():null;
+if(bladeDistinctionArt)bladeDistinctionArt.src='blade-distinction.png?v=190d146blades';
+const bladeCrops=[[8,65,139,34],[3,58,153,45],[9,67,143,28]];
+function bladeStamp(i,x,y,a,w,alpha){
+ if(!bladeDistinctionArt?.complete||!bladeDistinctionArt.naturalWidth)return false;
+ const [sx,sy,sw,sh]=bladeCrops[i];ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a);
+ const h=w*sh/sw;ctx.drawImage(bladeDistinctionArt,sx+i*160,sy,sw,sh,-w/2,-h/2,w,h);ctx.restore();return true
+}
 function drawRangedBlades(g){
  const f=g.bladeFlight;if(!f)return;
- for(const q of f.blades){const a=f.phase==='return'?Math.atan2(g.p.y-q.y,g.p.x-q.x):f.phase==='out'?Math.atan2(f.y-q.y,f.x-q.x):q.a+Math.PI/2;
-  const tail={x:q.x-Math.cos(a)*15,y:q.y-Math.sin(a)*15};
-  if(clearPath(q,tail,3))rangedStamp(2,tail.x,tail.y-3,a,32,15,f.phase==='orbit'?.58:.35);
-  if(!rangedStamp(f.evo?1:0,q.x,q.y-3,a,36,36,1))fxSprite('blade',q.x,q.y-3,3,a,f.evo?'voidrail':'blade');
+ const c=RANGED_WEAPONS,q=f.active,age=g.t-f.at,beatAge=age-f.beat*c.bladeBeat;
+ if(!q||!q.valid)return;
+ ctx.save();if(typeof ishClipSight==='function')ishClipSight(f,c.bladeLane+c.bladeReach+4);
+ const width=c.bladeHalf*2;
+ // Other blades remain briefly manifested at their local starting positions,
+ // with much lower intensity; only the one crossing the lane actually strikes.
+ for(let i=0;i<f.blades.length;i++){
+  if(i===f.beat%f.blades.length)continue;
+  const a=f.blades[i].a,lane=f.blades[i].lane;if(!lane?.valid)continue;
+  const p=bladeSpace(f,a,lane.start),alpha=.47+.12*Math.sin(age*5+i*2);
+  bladeStamp(f.evo?1:0,p.x,p.y,a,width,alpha);
  }
+ const p=bladeSpace(f,q.a,q.offset);
+ let alpha=q.phase==='windup'?Math.min(1,.25+beatAge/c.bladeWindup*.75):q.phase==='fade'?Math.max(0,1-(beatAge-c.bladeWindup-c.bladeStrike)/(c.bladeBeat-c.bladeWindup-c.bladeStrike)):1;
+ if(q.phase==='strike'||q.phase==='fade'){
+  const tail=bladeSpace(f,q.a,Math.max(q.start,q.offset-14));
+  bladeStamp(2,tail.x,tail.y,q.a,width+12,alpha*.95);
+ }
+ if(!bladeStamp(f.evo?1:0,p.x,p.y,q.a,width,alpha))fxSprite('bone',p.x,p.y,3,q.a,'bone',alpha);
+ else if(q.phase==='strike'){ctx.save();ctx.globalCompositeOperation='screen';bladeStamp(f.evo?1:0,p.x,p.y,q.a,width,.45);ctx.restore()}
+ ctx.restore();
 }
 function drawPulseRings(g){
  for(const r of g.rings){

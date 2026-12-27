@@ -132,7 +132,7 @@ function checkCoreExposure(){
 // node proximity rules. Crossing the lab boundary discards committed effects.
 run(`start('ship');goRoom();labMissionStep(game,0);globalThis.gateBoss=game.secretBoss;
  gateBoss.phase=2;activateArchonNodes(game,gateBoss);game.blades=3;game.pulse=2;game.ready.blades=game.t+99;game.pulseCd=99;
- game.bladeFlight={x:gateBoss.x,y:gateBoss.y,phase:'orbit',activeAt:game.t,evo:false,power:25,blades:[{x:gateBoss.x,y:gateBoss.y,offset:0}],seen:new Map()};
+ game.bladeFlight={x:gateBoss.x,y:gateBoss.y,at:game.t-.2,evo:false,power:25,blades:[{a:0},{a:1.57}],seen:new Map(),beat:-1};
  game.rings=[{x:gateBoss.x,y:gateBoss.y,tidal:true,life:1,rad:0,seen:new Set(),power:32}];
  globalThis.gateHP=gateBoss.hp;stepRangedBlades(game,.025);stepTidalWave(game,.025);rangedWeaponBoundary(game)`);
 yes('gateBoss.hp===gateHP&&!secretCoreOpen(gateBoss,game.t)&&archonNodesLeft(gateBoss)===3');
