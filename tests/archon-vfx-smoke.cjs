@@ -68,5 +68,5 @@ run('g.t+=.2');marks.length=0;run('drawSecretLabEffects(g)');assert.equal(marks.
 const png=fs.readFileSync('web/archon-vfx.png');
 assert.equal(png.readUInt32BE(16),480);assert.equal(png.readUInt32BE(20),640);assert.ok(png.includes(Buffer.from('tRNS'))||[4,6].includes(png[25]));
 assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/archon-vfx.png?v=190d125bitmap'));
-assert.ok(fs.readFileSync('web/index.html','utf8').includes('secret-lab.js?v=190d133archonpressure'));
+assert.ok(fs.readFileSync('web/index.html','utf8').includes('secret-lab.js?v=190d158dev130final'));
 console.log('Archon generated bitmap native scales, growth, actual collision clips, textured warnings, fixed ring density, fade and precache verified');
