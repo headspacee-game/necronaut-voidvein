@@ -121,6 +121,7 @@ function electric(x,y,tx,ty,phase,alpha){
 }
 
 function drawElectricalArc(a,t){
+ if(typeof drawGeneratedElectricalArc==='function'&&drawGeneratedElectricalArc(a,t))return;
  const x=a.x,y=a.y+(a.sourceOffset??-24),tx=a.tx,ty=a.ty+(a.hitOffset??-10);
  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy),nx=len>0?-dy/len:0,ny=len>0?dx/len:1;
  const remaining=clamp(a.life/(a.duration??.42),0,1),life=Math.min(1,remaining/.68),phase=Math.floor(t*23),seed=x*.081+y*.037+tx*.057+ty*.023;
@@ -401,6 +402,7 @@ function drawVoidMark(q,t,elder,pen=ctx){
 // The damage is instantaneous. Show full contact immediately, then recoil into the root;
 // no cosmetic projectile delay or changes to the hit event.
 function drawOrganicLash(f,t){
+ if(typeof drawGeneratedOrganicLash==='function'&&drawGeneratedOrganicLash(f,t))return;
  const duration=f.duration??(f.k==='lash'?.70:.68),u=clamp((t-(f.at??f.until-duration))/duration,0,1);
  if(u>=1)return;
  const mutant=f.k==='lash',y=f.y-(mutant?22:30),ty=f.ty+(f.hitOffset??-10);

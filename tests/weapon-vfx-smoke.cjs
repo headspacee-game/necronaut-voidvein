@@ -48,6 +48,14 @@ for(const dir of ['web','docs']){
  assert.equal(ctx.globalAlpha,1,'lash preserves canvas opacity');
  assert.equal(run('f.until-f.at'),.68);run('game.t=f.at+.45;fireExtras(game,.025)');assert.equal(run('game.effects.length'),3,'abyss persists after old lifetime');
  run('game.t=f.until+.01;fireExtras(game,.025)');assert.equal(run('game.effects.length'),0);
+ for(let lv=1;lv<=5;lv++){
+  run(`prepare();game.coil=${lv};step(.025)`);
+  assert.ok(run(`game.arcs.length===3&&game.enemies.slice(0,3).every(e=>e.hp===${300-(18+(lv-1)*6)})&&game.coilCd===2`),'arc level damage, target count and cooldown unchanged');
+  run(`prepare();game.abyss=${lv};fireExtras(game,.025)`);
+  assert.ok(run(`game.effects.length===3&&game.enemies.slice(0,3).every(e=>e.hp===${300-(34+lv*12)})&&game.sanity===98&&game.ready.abyss===2.6`),'Abyss level damage, cost and cooldown unchanged');
+ }
+ run('prepare();game.coil=1;game.artifacts.arcRelic=true;Object.assign(game.enemies[3],{x:game.enemies[0].x,y:game.enemies[0].y+8});step(.025)');assert.equal(run('game.arcs.length'),4,'four existing artifact chain links');
+ run('globalThis.oldTime=game.t;globalThis.oldLife=game.arcs[0].life;pause();step(.2)');assert.ok(run('game.t===oldTime&&game.arcs[0].life===oldLife'));run('resume()');
  run('prepare();game.accepted=true;game.lashAt=0;mindStep(game,.025)');
  assert.equal(run('game.effects.length'),2);assert.equal(run('game.lashAt-game.t'),3);assert.equal(run('game.effects[0].duration'),.70);
  run('game.t=.50;fireExtras(game,.025)');assert.equal(run('game.effects.length'),2);
