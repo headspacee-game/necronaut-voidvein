@@ -619,7 +619,7 @@ function reactionStep(e,g,dt){
 }
 function muzzle(g,kind,a,evo=false){
  const p=g.p;p.fired=g.t;p.aim=a;p.weaponKick=kind==='shotgun'?1:.58;
- g.flashes.push({x:p.x+Math.cos(a)*28,y:p.y-30+Math.sin(a)*28,a,kind,evo,at:g.t,life:kind==='shotgun'?.17:.12});
+ g.flashes.push({x:p.x+Math.cos(a)*28,y:p.y-30+Math.sin(a)*28,a,kind,evo,at:g.t,life:kind==='shotgun'?.26:.20});
  if(kind==='shotgun')g.shake=Math.max(g.shake,.095);
 }
 const ACID_POOL={radius:52,grace:.45,duration:4.5,interval:.85,damage:6};
@@ -660,7 +660,7 @@ function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){
  angle=angle??Math.atan2(e.y-g.p.y,e.x-g.p.x);
  combatReaction(e,kind,angle,blast);
  const color=armored?'#a4c6d6':({shotgun:'#e5ad68',coil:'#8eeaf0',pulse:'#a3ede0',flame:'#ff9355',abyss:'#c3a3db',lash:'#dab0e7',disc:'#9ce3cf',blades:'#dbdec2'})[kind]||'#d0e9d8';
- if(g.impacts.length<128)g.impacts.push({x:e.x,y:e.y-(e.elder?5:10),angle,kind,color,at:g.t,life:.19,damage:dmg,killed:e.hp===0,armored});
+ if(g.impacts.length<128)g.impacts.push({x:e.x,y:e.y-(e.elder?5:10),angle,kind,color,at:g.t,life:kind==='flame'?.24:['rifle','shotgun','disc'].includes(kind)?.30:.19,damage:dmg,killed:e.hp===0,armored});
  if(e.lastImpactSound==null||g.t-e.lastImpactSound>.06){sfx('impact');e.lastImpactSound=g.t}
  burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(e.secretBoss){defeatSecretBoss(g,e);return}if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}g.kills++;mutantDashRefund(g,kind);if(e.missionPod){if(g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:e.xp??(e.elder?60:e.special?32:e.fast?18:24)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
 const upgrades=[

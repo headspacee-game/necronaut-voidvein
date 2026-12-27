@@ -53,8 +53,11 @@ function drawNewBullet(b,g){
 function drawNewMuzzle(f,g){
  if(!['rifle','shotgun'].includes(f.kind)||!projectileFrames())return false;
  const u=(g.t-f.at)/f.life;if(u<0||u>=1)return true;
- const shot=f.kind==='shotgun',idx=shot?(f.evo?7:4):f.evo?12:0,alpha=(1-u)*.92;
- projectileStamp(idx,f.x,f.y,f.a,(shot?64:44)*(1-.32*u),alpha,shot&&f.evo?'hue-rotate(18deg) saturate(.7)':null);
+ const shot=f.kind==='shotgun',idx=shot?(f.evo?7:4):f.evo?12:0,age=g.t-f.at;
+ // Brief bright firing instant, then a smaller fading residual flash; the
+ // projectile has already left the barrel and this is not another shot.
+ const alpha=age<.065?.94:Math.max(0,1-(age-.065)/(f.life-.065))*.62;
+ projectileStamp(idx,f.x,f.y,f.a,(shot?64:44)*(1-.46*u),alpha,shot&&f.evo?'hue-rotate(18deg) saturate(.7)':null);
  if(!projectileReduced()&&u>.18&&settings.quality!=='low')projectileStamp(shot?6:2,f.x+Math.cos(f.a)*18*u,f.y+Math.sin(f.a)*18*u,f.a,22+10*u,alpha*.4);
  return true;
 }
@@ -100,7 +103,8 @@ function drawNewContact(f,u,g){
  if(u<0||u>=1)return true;
  const idx=f.kind==='rifle'?2:f.kind==='shotgun'?6:f.kind==='disc'?9:evolved(g,'flame')?14:10;
  const tint=f.armored?'saturate(.4) hue-rotate(150deg)':f.kind==='rifle'&&evolved(g,'rifle')?'hue-rotate(308deg)':null;
- projectileStamp(idx,f.x,f.y,f.angle,(f.kind==='shotgun'?49:37)*(1+u*.36),(1-u)*.88,tint);
+ const age=u*f.life,alpha=age<.08?.88:Math.max(0,1-(age-.08)/(f.life-.08))*.68;
+ projectileStamp(idx,f.x,f.y,f.angle,(f.kind==='shotgun'?49:37)*(1+u*.30),alpha,tint);
  if(!projectileReduced()&&settings.quality!=='low'&&u<.6&&f.kind!=='flame'){
   const d=11+u*18;for(const sign of [-1,1])projectileStamp(idx,f.x+Math.cos(f.angle+sign*.8)*d,f.y+Math.sin(f.angle+sign*.8)*d,f.angle+sign*.8,14,(1-u)*.5,tint);
  }
