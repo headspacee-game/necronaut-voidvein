@@ -317,15 +317,12 @@ function secretLabClip(){
 const ARCHON_FX_CELL=160;
 let archonFxAtlas=typeof Image==='function'?new Image():null;
 if(archonFxAtlas)archonFxAtlas.src='archon-vfx.png?v=190d125bitmap';
-let archonFxFrames=null,archonRingCache=null;
+let archonFxFrames=null;
+const archonPieceCache=new Map(),archonGroundCache=new Map();
 function archonAnnulus(x,y,inner,outer){
  ctx.beginPath();ctx.arc(x,y,outer,0,Math.PI*2);
  if(inner>0){ctx.moveTo(x+inner,y);ctx.arc(x,y,inner,0,Math.PI*2,true)}
  ctx.clip('evenodd');
-}
-function archonRim(x,y,r,color,thickness){
- ctx.beginPath();ctx.arc(x,y,Math.max(1,r),0,Math.PI*2);
- ctx.strokeStyle=color;ctx.lineWidth=thickness;ctx.stroke();
 }
 function archonFxFrame(row,phase){
  if(!archonFxFrames){
@@ -348,18 +345,6 @@ function archonFxFrame(row,phase){
    q.drawImage(src,l,t,crop.width,crop.height,0,0,crop.width,crop.height);
    const pixels=q.getImageData(0,0,crop.width,crop.height).data;
    const frame={image:crop,w:crop.width,h:crop.height,pixels,inner:.5};
-   if(r===1){
-    // Center on the alpha bounds. Estimate the hole independently per phase.
-    const holes=[];
-    for(let i=0;i<32;i++){
-     const a=i/32*Math.PI*2;
-     for(let v=.15;v<=.98;v+=.025){
-      const x=Math.floor(frame.w*.5*(1+Math.cos(a)*v)),y=Math.floor(frame.h*.5*(1+Math.sin(a)*v));
-      if(x>=0&&y>=0&&x<frame.w&&y<frame.h&&pixels[(y*frame.w+x)*4+3]>100){holes.push(v);break}
-     }
-    }
-    holes.sort((a,b)=>a-b);frame.inner=clamp(holes[Math.floor(holes.length/2)]??.5,.20,.82);
-   }
    frames.push(frame);
   }
   archonFxFrames=frames;
@@ -367,132 +352,214 @@ function archonFxFrame(row,phase){
  return archonFxFrames[row*3+phase];
 }
 function archonVisualPhase(live,fade){return !live?0:fade>.5?1:2}
-function archonRemapRing(frame,r,width){
- const outer=r+width,inner=Math.max(0,r-width),size=Math.max(1,Math.ceil(outer*2/3)),canvas=document.createElement('canvas');
- canvas.width=canvas.height=size;
- const p=canvas.getContext('2d'),out=p.createImageData(size,size),data=out.data,step=outer*2/size;
- for(let iy=0;iy<size;iy++)for(let ix=0;ix<size;ix++){
-  const x=(ix+.5-size/2)*step,y=(iy+.5-size/2)*step,d=Math.hypot(x,y);
-  if(d<inner||d>outer||d<.01)continue;
-  const radial=frame.inner+clamp((d-inner)/(outer-inner),0,1)*(1-frame.inner);
-  const sx=clamp(Math.floor(frame.w*.5*(1+x/d*radial)),0,frame.w-1),sy=clamp(Math.floor(frame.h*.5*(1+y/d*radial)),0,frame.h-1);
-  const i=(iy*size+ix)*4,j=(sy*frame.w+sx)*4;
-  data[i]=frame.pixels[j];data[i+1]=frame.pixels[j+1];data[i+2]=frame.pixels[j+2];data[i+3]=frame.pixels[j+3];
- }
- p.putImageData(out,0,0);return canvas;
-}
-function archonRingImage(r,width,phase){
- const key=r+':'+width;
- if(archonRingCache?.key!==key)archonRingCache={key,frames:[]};
- const cache=archonRingCache.frames;
- if(!cache[phase]){
-  const frame=archonFxFrame(1,phase);if(frame)cache[phase]=archonRemapRing(frame,r,width);
- }else if(phase===0){
-  // Prewarm at most one later phase per render during the existing windup.
-  const next=cache[1]?2:1,frame=archonFxFrame(1,next);
-  if(!cache[next]&&frame)cache[next]=archonRemapRing(frame,r,width);
- }
- return cache[phase]??null;
-}
-// Charge, contact and residual are separate visual envelopes. No effect alters
-// q.left, q.flash, damage or any target geometry.
+// Native-scale texture pieces. Their source windows and world-pixel scales
+// never depend on the cast radius or reach. The spine alone changes shape.
 const archonEase=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
-function archonRing(x,y,r,width,charge,live,fade=1,tail=false){
- const inner=Math.max(0,r-width),outer=r+width,phase=archonVisualPhase(live,fade),art=archonRingImage(r,width,phase);
- ctx.save();archonAnnulus(x,y,inner,outer);ctx.imageSmoothingEnabled=false;
- if(art){
-  ctx.save();
-  if(!live){
-   // Energy blooms from the inner seam until the entire band is armed.
-   const edge=inner+(outer-inner)*(.12+.88*archonEase(charge));
-   archonAnnulus(x,y,inner,edge);
-   ctx.globalAlpha*=.25+.46*charge;
-  }else if(fade<.72){
-   // Strike occupied the full annulus; the residual travels outward and thins.
-   const u=1-fade,edge=inner+(outer-inner)*u*.82;
-   archonAnnulus(x,y,edge,outer);
-   ctx.globalAlpha*=tail?.22*fade:.30+.70*fade;
-  }
-  ctx.drawImage(art,x-outer,y-outer,outer*2,outer*2);ctx.restore();
+const ARCHON_TEX=1.32,ARCHON_BEAM_TEX=.68;
+function archonGroundPattern(cyan,live){
+ const key=Number(cyan)+':'+Number(live);
+ if(archonGroundCache.has(key))return archonGroundCache.get(key);
+ if(typeof document==='undefined'||!ctx.createPattern)return null;
+ const tile=document.createElement('canvas');tile.width=tile.height=64;
+ const p=tile.getContext('2d');if(!p?.createImageData)return null;
+ const img=p.createImageData(64,64),d=img.data;
+ const source=archonFxFrame(cyan?2:1,live?1:0);
+ // A low-contrast, broken floor stain; accent veins follow the bitmap palette.
+ // Repeat at fixed pixel density, not one stretched decal per hitbox.
+ for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+  const i=(y*64+x)*4,px=x>>1,py=y>>1,n=((px*73856093)^(py*19349663))>>>0;
+  const vein=Math.abs(Math.sin(px*.31+Math.sin(py*.32)*1.8))<.23;
+  const grain=(n%81)/80,cluster=Math.sin(px*.61)+Math.cos(py*.49)+Math.sin((px+py)*.28);
+  const src=source?((py%source.h)*source.w+(px%source.w))*4:0;
+  const art=source&&source.pixels[src+3]>64;
+  const hot=vein&&cluster>.2||art&&grain>.70;
+  d[i]=cyan?(hot?111:36):(hot?162:78);
+  d[i+1]=cyan?(hot?174:73):(hot?113:45);
+  d[i+2]=cyan?(hot?178:75):(hot?81:55);
+  d[i+3]=hot?(live?147:174):cluster<-.3?30:70+Math.floor(grain*58);
  }
- if(!live||!art){
-  for(const edge of [inner+2,outer-2]){
-   archonRim(x,y,edge,'#171c20',4);archonRim(x,y,edge,'#b59d89',1.5);
+ p.putImageData(img,0,0);
+ const pat=ctx.createPattern(tile,'repeat');if(pat)archonGroundCache.set(key,pat);return pat;
+}
+function archonFloor(x,y,w,h,cyan,charge,live){
+ const pat=archonGroundPattern(cyan,live);
+ ctx.save();ctx.globalAlpha*=live?.44:.64+.32*charge;
+ if(pat){ctx.fillStyle=pat;ctx.fillRect(x,y,w,h)}
+ else{
+  // Asset-loading fallback remains a textured region, never side outlines.
+  for(let iy=y;iy<y+h;iy+=18)for(let ix=x;ix<x+w;ix+=18){
+   const f=((Math.floor(ix)*31337)^(Math.floor(iy)*2917))>>>0;
+   ctx.fillStyle=cyan?'#557d7775':'#78515c80';
+   ctx.fillRect(ix+(f%7),iy+((f>>5)&7),4+(f%5),3+(f%3));
+  }
+ }
+ ctx.restore();
+}
+function archonTextureParts(row,phase){
+ const key=row+':'+phase;if(archonPieceCache.has(key))return archonPieceCache.get(key);
+ const f=archonFxFrame(row,phase);if(!f)return null;
+ const make=(x,y,w,h)=>{
+  const sx=clamp(Math.round(x),0,f.w-1),sy=clamp(Math.round(y),0,f.h-1);
+  return {image:f.image,sx,sy,w:Math.max(1,Math.min(f.w-sx,Math.round(w))),h:Math.max(1,Math.min(f.h-sy,Math.round(h)))};
+ };
+ let pieces;
+ if(row===0||row===2){
+  // Root includes the mouth; repeated mid-shaft excludes both mouth and tip.
+  // Mid variants overlap a little; a separate tapered tip terminates the spine.
+  const part=(u,v,feather=false)=>{
+   const sx=Math.floor(u*f.w),ex=Math.max(sx+1,Math.floor(v*f.w));
+   let top=f.h,bottom=0;
+   for(let y=0;y<f.h;y++)for(let x=sx;x<ex;x++)if(f.pixels[(y*f.w+x)*4+3]>38){top=Math.min(top,y);bottom=Math.max(bottom,y)}
+   const p=make(sx,top===f.h?0:top,ex-sx,top===f.h?f.h:bottom-top+1);
+   if(feather&&typeof document!=='undefined'){
+    const c=document.createElement('canvas');c.width=p.w;c.height=p.h;
+    const g=c.getContext('2d');if(g?.createLinearGradient&&g.drawImage){
+     g.drawImage(p.image,p.sx,p.sy,p.w,p.h,0,0,p.w,p.h);
+     const fade=g.createLinearGradient(0,0,p.w,0);
+     fade.addColorStop(0,'#0000');fade.addColorStop(.17,'#000');fade.addColorStop(.83,'#000');fade.addColorStop(1,'#0000');
+     g.globalCompositeOperation='destination-in';g.fillStyle=fade;g.fillRect(0,0,p.w,p.h);
+     return {...p,image:c,sx:0,sy:0};
+    }
+   }
+   return p;
+  };
+  pieces={root:part(0,.35),mid:[part(.28,.65,true),part(.43,.80,true),part(.35,.73,true)],tip:part(.72,1)};
+ }else if(row===1){
+  // Each angular sample is extracted from the original crest independently,
+  // then oriented tangentially. It is not a remapped or resized whole ring.
+  pieces={crest:[]};
+  const count=10,size=Math.max(16,Math.min(43,Math.floor(Math.min(f.w,f.h)*.31)));
+  for(let i=0;i<count;i++){
+   const angle=i/count*Math.PI*2;
+   let best=f.w*.38,bestScore=-1;
+   for(let r=.52;r<=.92;r+=.06){
+    const x=Math.floor(f.w*.5*(1+Math.cos(angle)*r)),y=Math.floor(f.h*.5*(1+Math.sin(angle)*r));
+    const ix=(y*f.w+x)*4,score=f.pixels[ix+3]+(f.pixels[ix]+f.pixels[ix+1]+f.pixels[ix+2])*.35;
+    if(score>bestScore){bestScore=score;best=r}
+   }
+   const x=f.w*.5*(1+Math.cos(angle)*best),y=f.h*.5*(1+Math.sin(angle)*best);
+   const p=make(x-size/2,y-size/2,size,size);p.angle=angle+Math.PI/2;pieces.crest.push(p);
+  }
+ }else{
+  const side=Math.max(16,Math.floor(Math.min(f.w,f.h)*.32)),cx=f.w/2,cy=f.h/2;
+  pieces={core:make(cx-side/2,cy-side/2,side,side),lobes:[]};
+  for(let i=0;i<8;i++){
+   const a=i/8*Math.PI*2;
+   pieces.lobes.push({...make(cx+Math.cos(a)*f.w*.30-side/2,cy+Math.sin(a)*f.h*.30-side/2,side,side),angle:a});
+  }
+ }
+ archonPieceCache.set(key,pieces);return pieces;
+}
+function archonStamp(piece,x,y,angle,scale=ARCHON_TEX,alpha=1){
+ if(!piece)return;
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle-(piece.angle??0));ctx.globalAlpha*=alpha;
+ const w=piece.w*scale,h=piece.h*scale;
+ ctx.drawImage(piece.image,piece.sx,piece.sy,piece.w,piece.h,-w/2,-h/2,w,h);
+ ctx.restore();
+}
+function archonRing(x,y,r,width,charge,live,fade=1,tail=false,t=0){
+ const inner=Math.max(0,r-width),outer=r+width,phase=archonVisualPhase(live,fade),parts=archonTextureParts(1,phase);
+ ctx.save();archonAnnulus(x,y,inner,outer);ctx.imageSmoothingEnabled=false;
+ if(!tail&&(!live||fade>.7))archonFloor(x-outer,y-outer,outer*2,outer*2,false,charge,live);
+ if(parts){
+  const u=live?1-fade:0,amp=tail?.26*fade:live?.35+.65*fade:.45+.5*charge;
+  const crest=parts.crest,scale=ARCHON_TEX,turn=t*.34;
+  // World-space step stays fixed as radius changes. Outer/inner lobes are
+  // staggered and sparse; all three rows remain clipped to the actual band.
+  function row(rad,step,offset,strength,spread){
+   const n=Math.max(8,Math.ceil(Math.PI*2*rad/step));
+   const bounds=shipWorld?.lab?.room?.bounds;
+   for(let i=0;i<n;i++){
+    const a=offset+i/n*Math.PI*2,osc=Math.sin(i*2.39+t*7+offset),wave=Math.sin(a*7-t*9);
+    const rr=rad+osc*spread,xx=x+Math.cos(a)*rr,yy=y+Math.sin(a)*rr;
+    if(bounds&&(xx<bounds.left-48||xx>bounds.right+48||yy<bounds.top-48||yy>bounds.bottom+48))continue;
+    const piece=crest[(i*3+Math.floor(offset*7+80))%crest.length];
+    archonStamp(piece,xx,yy,a+Math.PI/2,scale,amp*strength*(.76+.24*wave));
+   }
+  }
+  const main=!live?inner+width*(.50+.60*archonEase(charge)):r+u*width*.55;
+  row(main,34,turn,1,7);
+  if(!tail){
+   const strength=!live?.30+.52*charge:.82*fade;
+   row(r-width*.64+u*width*.25,54,-turn*.65+.12,strength*.76,5);
+   row(r+width*.64,56,turn*.7+.27,strength*.76,5);
   }
  }
  ctx.restore();
 }
 function archonRay(origin,angle,width,charge,live,spoke=false,t=0,fade=1,tail=false){
- const frame=archonFxFrame(spoke?2:0,archonVisualPhase(live,fade));
+ const parts=archonTextureParts(spoke?2:0,archonVisualPhase(live,fade)),flesh=!spoke?archonTextureParts(0,0):null,grow=archonEase(charge),release=archonEase(1-fade);
  ctx.save();ctx.translate(origin.x,origin.y);ctx.rotate(angle);
  ctx.beginPath();ctx.rect(0,-width,650,width*2);ctx.clip();ctx.imageSmoothingEnabled=false;
- if(frame){
-  ctx.save();
-  const grow=archonEase(charge),release=archonEase(1-fade);
-  // Warning art sweeps out from the joint, but the full safe edge is marked.
-  // At contact, every strip covers the full attack length. Only the harmless
-  // residual shrinks, with successively lagged bends toward the anchored root.
-  const length=!live?650*(.08+.92*grow):spoke?(tail?650*(.7+.3*fade):650):650*(tail?.18*fade/.34:1-.82*archonEase((1-fade-.14)/.86));
-  const slices=Math.min(frame.w,spoke?8:16),pulse=spoke?Math.sin(t*21):Math.sin(t*16);
-  ctx.globalAlpha*=!live?.38+.38*charge:tail?.20*fade:fade<.7?.35+.65*fade:1;
-  for(let i=0;i<slices;i++){
-   const u=i/slices,v=(i+1)/slices,sx=Math.floor(u*frame.w),ex=Math.floor(v*frame.w);
-   const bending=spoke?(live?0:2+1.5*pulse):width*(!live?.32*(1-grow):.48*release);
-   const y=Math.sin(u*6-t*14)*u*bending;
-   const bulk=!live?.48+.52*grow:spoke?1:1-.26*release*u;
-   const h=width*2*bulk;
-   ctx.save();if(spoke&&live&&!tail)ctx.globalAlpha*=.82+.18*Math.sin(t*23-u*9)**2;
-   ctx.drawImage(frame.image,sx,0,ex-sx,frame.h,Math.floor(length*u),Math.round(y-h/2),
-    Math.ceil(length*v)-Math.floor(length*u)+1,Math.ceil(h));ctx.restore();
+ if(!tail&&(!live||fade>.7))archonFloor(0,-width,650,width*2,spoke,charge,live);
+ if(parts){
+  const scale=spoke?ARCHON_BEAM_TEX:ARCHON_TEX;
+  const length=!live?650*(.055+.945*grow):spoke?(tail?650*.4*fade:650):650*(tail?.16*fade/.34:1-.84*archonEase((1-fade-.14)/.86));
+  const alpha=!live?.47+.46*charge:tail?.20*fade:fade<.7?.35+.65*fade:1;
+  const coil=spoke?2:(!live?11+19*(1-grow):12+17*release);
+  // A continuous, articulated spine; anchor never leaves origin. The first
+  // and last texture pieces are distinct, and intermediate ones overlap.
+  const spine=(x,branch=0)=>{
+   const u=clamp(x/650,0,1),wind=Math.sin(x/50-t*13);
+   return (spoke?0:branch*Math.sin(Math.PI*u)*(.65+.35*grow))+wind*coil*u;
+  };
+  const theta=(x,branch)=>Math.atan2(spine(x+3,branch)-spine(x-3,branch),6);
+  const root=flesh?.root??parts.root,tip=parts.tip,mid=flesh?.mid??parts.mid;
+  const rootHalf=root.w*scale/2,tipHalf=tip.w*scale/2;
+  // A travelling tip is clipped to the actual growth distance without
+  // stretching. At contact the physical length is entirely reached.
+  ctx.save();ctx.beginPath();ctx.rect(0,-width,length,width*2);ctx.clip();
+  const stampChain=(branch,strength,step,tiles=mid,zoom=scale)=>{
+   for(let x=rootHalf;x<length-tipHalf*.72;x+=step){
+    const p=tiles[Math.floor((x-rootHalf)/step)%tiles.length];
+    archonStamp(p,x,spine(x,branch),theta(x,branch),zoom,alpha*strength*(spoke?.76+.24*Math.sin(t*23-x/33)**2:1));
+   }
+  };
+  if(!spoke&&!tail&&width>35){
+   stampChain(-width*.42,.63,38,mid,scale*.78);
   }
+  stampChain(0,1,spoke?22:36);
+  if(!spoke&&live&&!tail)stampChain(width*.16,.64,82,parts.mid,scale*.75);
+  archonStamp(root,rootHalf,0,0,scale,alpha);
+  const tx=Math.max(rootHalf,length-tipHalf);
+  archonStamp(tip,tx,spine(tx),theta(tx),scale,alpha);
   ctx.restore();
- }
- if(!live||!frame){
-  ctx.fillStyle='#192024';ctx.fillRect(0,-width,650,3);ctx.fillRect(0,width-3,650,3);
-  ctx.fillStyle='#b59d89';ctx.fillRect(0,-width+1,650,1.5);ctx.fillRect(0,width-2,650,1.5);
-  ctx.fillRect(647,-width,2,width*2);
  }
  ctx.restore();
 }
-function archonSeal(m,tail=false){
- const progress=clamp(1-m.left/m.delay,0,1),live=m.left<=0,r=m.r,fade=clamp(1+m.left/.40,0,1);
- const contact=live&&m.left>=-.072;
- const frame=archonFxFrame(3,archonVisualPhase(live,contact?1:fade*.65));
+function archonSeal(m,tail=false,t=0){
+ const progress=clamp(1-m.left/m.delay,0,1),live=m.left<=0,r=m.r,fade=clamp(1+m.left/.40,0,1),
+  contact=live&&m.left>=-.072;
+ const parts=archonTextureParts(3,archonVisualPhase(live,contact?1:fade*.65));
  ctx.save();ctx.beginPath();ctx.arc(m.x,m.y,r,0,Math.PI*2);ctx.clip();ctx.imageSmoothingEnabled=false;
- if(frame){
-  ctx.save();
-  if(!live||contact){
-   const radius=live?r:r*(.48+.52*archonEase(progress));
-   ctx.globalAlpha*=live?1:.32+.42*progress;
-   ctx.drawImage(frame.image,m.x-radius,m.y-radius,radius*2,radius*2);
-  }else{
-   // Distribute the generated collapse into outward-moving organic fragments.
-   const u=1-fade,n=3;
-   ctx.globalAlpha*=tail?.24*fade:.85*fade;
-   for(let iy=0;iy<n;iy++)for(let ix=0;ix<n;ix++){
-    const sx=Math.floor(ix*frame.w/n),sy=Math.floor(iy*frame.h/n),ex=Math.floor((ix+1)*frame.w/n),ey=Math.floor((iy+1)*frame.h/n);
-    const dx=(ix-1)*r*u*.26,dy=(iy-1)*r*u*.26,w=2*r/n;
-    ctx.drawImage(frame.image,sx,sy,ex-sx,ey-sy,m.x-r+ix*w+dx,m.y-r+iy*w+dy,w,w);
-   }
+ if(!tail&&(!live||contact))archonFloor(m.x-r,m.y-r,2*r,2*r,false,progress,live);
+ if(parts){
+  const u=live?1-fade:1-progress,alpha=!live?.34+.55*progress:tail?.24*fade:.80+.20*fade;
+  // Charge is gathered inward by individual fixed-scale lobes; on contact
+  // they radiate outward, then disperse and vanish without growing the art.
+  const d=!live?r*(.78-.48*archonEase(progress)):r*(.39+.65*archonEase(u));
+  const lobes=parts.lobes;
+  for(let i=0;i<lobes.length;i++){
+   const a=i/lobes.length*Math.PI*2+(!live?t*.40:0),wiggle=3*Math.sin(t*15+i);
+   archonStamp(lobes[i],m.x+Math.cos(a)*(d+wiggle),m.y+Math.sin(a)*(d+wiggle),a,ARCHON_TEX,alpha);
   }
-  ctx.restore();
+  if(!tail)archonStamp(parts.core,m.x,m.y,t*.19,ARCHON_TEX,alpha);
  }
- if(!live||!frame){archonRim(m.x,m.y,r-2,'#192024',4);archonRim(m.x,m.y,r-2,'#b59d89',1.5)}
  ctx.restore();
 }
 function drawArchonCast(g,b,q,after=0){
  const charge=clamp(1-q.left/q.total,0,1),live=q.left<=0,
   fade=after?clamp(after/.17,0,1)*.34:q.fired?clamp(q.flash/.24,0,1):1;
  ctx.save();secretLabClip();
- if(q.kind==='pressure')archonRing(b.x,b.y,q.radius,q.width,charge,live,fade,!!after);
+ if(q.kind==='pressure')archonRing(b.x,b.y,q.radius,q.width,charge,live,fade,!!after,g.t);
  if(q.kind==='rake'){
   if(!live&&q.hand){
    const pose=archonPose(b,g.t),root=archonClaw(b,q.hand,q.hand<0?pose.left:pose.right);
-   const d=secretRange(root,q.origin),frame=archonFxFrame(0,0);
-   if(frame&&d>0){
-    // Visible connector only, no hitbox. The origin locks to the extended claw.
-    ctx.save();ctx.translate(root.x,root.y);ctx.rotate(Math.atan2(q.origin.y-root.y,q.origin.x-root.x));
-    ctx.globalAlpha*=.45+.32*charge;ctx.drawImage(frame.image,0,-12,d,24);ctx.restore();
+   const d=secretRange(root,q.origin),parts=archonTextureParts(0,0);
+   if(parts&&d>0){
+    // Native-scale root joint follows the animated claw until its locked extension.
+    const a=Math.atan2(q.origin.y-root.y,q.origin.x-root.x);
+    archonStamp(parts.mid[0],root.x+Math.cos(a)*d/2,root.y+Math.sin(a)*d/2,a,ARCHON_TEX,.52+.26*charge);
    }
   }
   archonRay(q.origin,q.angle,q.width,charge,live,false,g.t,fade,!!after);
@@ -507,7 +574,7 @@ function drawArchonCast(g,b,q,after=0){
   for(const m of q.marks){
    const left=m.left-(q.fired?clamp(.24-(q.flash??.24),0,.24):0)-(after?.17-after:0);
    if(left<-.40)continue;
-   archonSeal(left===m.left?m:{...m,left},!!after);
+   archonSeal(left===m.left?m:{...m,left},!!after,g.t);
   }
  }
  ctx.restore();
@@ -518,7 +585,7 @@ function drawSecretLabEffects(g){
  const after=b?.archonAfter;
  if(after&&after.until>g.t)drawArchonCast(g,b,after.q,after.until-g.t);
  if(q)drawArchonCast(g,b,q);
- else if(!after)archonRingCache=null;
+
 }
 
 function drawArchonNodeLinks(g,b){

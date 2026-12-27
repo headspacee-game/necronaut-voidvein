@@ -175,7 +175,7 @@ console.log('secret-lab: defensive persistence, physical/nav gate, extraction-on
  assert.ok(atlas.includes(Buffer.from('tRNS'))||[4,6].includes(atlas[25]),'atlas has transparency');
  const cache=fs.readFileSync('web/sw.js','utf8');
  assert.match(cache,/secret-archon\.png\?v=190d124archon/);
- assert.match(fs.readFileSync('web/index.html','utf8'),/secret-lab\.js\?v=190d127motion/);
+ assert.match(fs.readFileSync('web/index.html','utf8'),/secret-lab\.js\?v=190d132tessellated/);
  // Exact vulnerability state selects the image frame; missing/incorrect image remains safe.
  run('secretBossAtlas=null');yes('!drawSecretBossAtlas({recoverUntil:1},0)');
  run('secretBossAtlas={complete:false,naturalWidth:448,naturalHeight:224}');yes('!drawSecretBossAtlas({recoverUntil:1},0)');
