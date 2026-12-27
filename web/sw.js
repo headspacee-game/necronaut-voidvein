@@ -1,9 +1,9 @@
 'use strict';
 // Only the primary game's own assets are cached. Live rankings and archived versions are never intercepted.
-const CACHE='necronaut-shell-190d139feedback';
+const CACHE='necronaut-shell-190d141dev126';
 const FILES=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/icon-maskable.png','/apple-touch-icon.png','/apple-touch-icon-167.png','/apple-touch-icon-152.png','/favicon-32.png',
- '/style.css?v=190d1compact','/rewards.css?v=190d123release','/audio.js?v=190d139feedback','/leaderboard.js?v=190d120','/ink.js?v=190d1compact','/phaser.js',
- '/ship-world.js?v=190d128cardeye','/secret-lab.js?v=190d133archonpressure','/game.js?v=190d139feedback','/deck-art.js?v=190d139dev125','/room.js?v=190d139dev125','/hero.js?v=190d1compact','/ish-vaal-vfx.js?v=190d140beamreadable','/combat-feedback.js?v=190d139feedback','/combat-feedback.css?v=190d139feedback','/fx.js?v=190d139feedback','/ship.js?v=190d139feedback','/bestiary.css?v=190d18','/bestiary.js?v=190d114','/app-shell.js?v=190d1compact',
+ '/style.css?v=190d1compact','/rewards.css?v=190d123release','/audio.js?v=190d141dev126','/leaderboard.js?v=190d120','/ink.js?v=190d1compact','/phaser.js',
+ '/ship-world.js?v=190d128cardeye','/secret-lab.js?v=190d133archonpressure','/game.js?v=190d141dev126','/deck-art.js?v=190d139dev125','/room.js?v=190d139dev125','/hero.js?v=190d1compact','/ish-vaal-vfx.js?v=190d141dev126','/combat-feedback.js?v=190d141dev126','/combat-feedback.css?v=190d141dev126','/fx.js?v=190d141dev126','/ship.js?v=190d141dev126','/bestiary.css?v=190d18','/bestiary.js?v=190d114','/app-shell.js?v=190d1compact',
  '/walk.webp','/jammer.webp','/mutant.webp','/motion.webp','/basic-enemies.png','/secret-archon.png?v=190d124archon','/archon-vfx.png?v=190d125bitmap','/ish-vaal-vfx.png?v=190d137ish','/v07-props.png?v=190d134labprops','/v07-floor.png?v=190d135labfloor','/ship-floor.png?v=190d137shipart','/ship-props.png?v=190d137shipart','/bestiary.webp','/machinery.webp','/sections.webp','/miniboss.webp','/centerpieces.webp'];
 const paths=new Set(FILES.map(p=>new URL(p,self.location.origin).pathname));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));

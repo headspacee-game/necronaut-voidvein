@@ -75,6 +75,6 @@ for(const [x,y] of [[bm[1],bm[2]],[bm[1]+bm[3],bm[2]],[bm[1],bm[2]+bm[4]],[bm[1]
 reduced=true;draws.length=0;draw('drawFeedbackPickup({x:100,y:100,lucid:false,value:12},{t:1})');const a=draws.find(v=>v[0]==='bitmap');
 draws.length=0;draw('drawFeedbackPickup({x:100,y:100,lucid:false,value:12},{t:2})');assert.deepEqual(a,draws.find(v=>v[0]==='bitmap'),'no bob under reduced motion');
 const sw=fs.readFileSync('web/sw.js','utf8'),html=fs.readFileSync('web/index.html','utf8');
-assert.ok(sw.includes('/combat-feedback.js?v=190d139feedback')&&sw.includes('/combat-feedback.css?v=190d139feedback'));
-assert.ok(html.includes('combat-feedback.js?v=190d139feedback')&&html.includes('combat-feedback.css?v=190d139feedback'));
+assert.ok(sw.includes('/combat-feedback.js?v=190d141dev126')&&sw.includes('/combat-feedback.css?v=190d141dev126'));
+assert.ok(html.includes('combat-feedback.js?v=190d141dev126')&&html.includes('combat-feedback.css?v=190d141dev126'));
 console.log('Combat feedback: stable pickup silhouette, reduced motion and PWA assets verified');
