@@ -34,7 +34,8 @@ function projectileStamp(i,x,y,a,extent,alpha=1,tint=null){
  if(tint&&'filter' in ctx)ctx.filter=tint;
  ctx.drawImage(cell.sheet,cell.x,cell.y,w,h,-w*s/2,-h*s/2,w*s,h*s);ctx.restore();return true;
 }
-function projectileReduced(){return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches}
+let projectileMotionQuery;
+function projectileReduced(){if(typeof feedbackReducedMotion==='function')return feedbackReducedMotion();if(!projectileMotionQuery&&typeof matchMedia==='function')projectileMotionQuery=matchMedia('(prefers-reduced-motion: reduce)');return !!projectileMotionQuery?.matches}
 function drawNewBullet(b,g){
  if(!projectileFrames())return false;
  const a=Math.atan2(b.vy,b.vx),evo=!!b.pierce,pellet=!!b.pellet,x=b.x,y=b.y-30;
@@ -64,21 +65,19 @@ function drawNewDisc(d,g){
  if(!projectileReduced()&&settings.quality!=='low')projectileStamp(8,d.x,d.y-17,a-.20,42,fade*.25);
  return true;
 }
-const projectileFlameClips=new WeakMap();
-function flameFootprint(f){
- let points=projectileFlameClips.get(f);if(points)return points;
- points=[];const half=Math.acos(.90);
- for(let i=0;i<=18;i++){
-  const a=f.a+(i/18*2-1)*half;let reach=0;
-  for(let d=3;d<=f.range;d+=3){if(blocked(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d,2))break;reach=d}
-  points.push([f.x+Math.cos(a)*reach,f.y-20+Math.sin(a)*reach]);
- }
- projectileFlameClips.set(f,points);return points;
+function clipProjectileFlame(f){
+ // The gameplay cone is exactly radius range and cos(angle-a)>=.90.
+ // Project the same world-space cone up 20px for the elevated flame art.
+ // The shared conservative LOS cache retains every endpoint that the actual
+ // endpoint-dependent clearPath sampler can hit, including fixture corners.
+ const half=Math.acos(.90);ctx.translate(0,-20);ctx.beginPath();ctx.moveTo(f.x,f.y);ctx.arc(f.x,f.y,f.range,f.a-half,f.a+half);ctx.closePath();ctx.clip();
+ if(typeof ishClipSight==='function')ishClipSight(f,f.range);
+ ctx.translate(0,20);
 }
 function drawNewFlame(f,g){
  if(!projectileFrames())return false;
  const life=Math.max(0,Math.min(1,(f.until-g.t)/.23)),age=1-life,reduce=projectileReduced();if(!life)return true;
- const points=flameFootprint(f);ctx.save();ctx.beginPath();ctx.moveTo(f.x,f.y-20);for(const q of points)ctx.lineTo(...q);ctx.closePath();ctx.clip();
+ ctx.save();clipProjectileFlame(f);
  const n=settings.quality==='low'||reduce?13:22;
  // Actual immediate damage: show the entire valid cone from its first frame.
  // Texture travels within it rather than delaying the visible range.
