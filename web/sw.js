@@ -1,8 +1,8 @@
 'use strict';
 // Only the primary game's own assets are cached. Live rankings and archived versions are never intercepted.
-const CACHE='necronaut-shell-190d128labmix';
+const CACHE='necronaut-shell-190d129labmix';
 const FILES=['/','/manifest.webmanifest','/icon-192.png','/icon-512.png','/icon-maskable.png','/apple-touch-icon.png','/apple-touch-icon-167.png','/apple-touch-icon-152.png','/favicon-32.png',
- '/style.css?v=190d1compact','/rewards.css?v=190d123release','/audio.js?v=190d128labmix','/leaderboard.js?v=190d120','/ink.js?v=190d1compact','/phaser.js',
+ '/style.css?v=190d1compact','/rewards.css?v=190d123release','/audio.js?v=190d129labmix','/leaderboard.js?v=190d120','/ink.js?v=190d1compact','/phaser.js',
  '/ship-world.js?v=190d128cardeye','/secret-lab.js?v=190d127motion','/game.js?v=190d128cardeye','/room.js?v=190d124lab','/hero.js?v=190d1compact','/fx.js?v=190d122combat','/ship.js?v=190d128labmix','/bestiary.css?v=190d18','/bestiary.js?v=190d114','/app-shell.js?v=190d1compact',
  '/walk.webp','/jammer.webp','/mutant.webp','/motion.webp','/basic-enemies.png','/secret-archon.png?v=190d124archon','/archon-vfx.png?v=190d125bitmap','/bestiary.webp','/machinery.webp','/sections.webp','/miniboss.webp','/centerpieces.webp'];
 const paths=new Set(FILES.map(p=>new URL(p,self.location.origin).pathname));
