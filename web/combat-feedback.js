@@ -4,7 +4,11 @@
 function feedbackState(g){
  return g.feedback??={flights:[],xp:null,damage:null,mutations:[],hintShown:false,collected:false,hintUntil:0};
 }
-function feedbackReducedMotion(){return typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches}
+let feedbackMotionQuery=null;
+function feedbackReducedMotion(){
+ if(!feedbackMotionQuery&&typeof matchMedia==='function')feedbackMotionQuery=matchMedia('(prefers-reduced-motion: reduce)');
+ return !!feedbackMotionQuery?.matches;
+}
 function resetCombatFeedback(g){
  const old=g.feedback;
  g.feedback={flights:[],xp:null,damage:null,mutations:[],hintShown:!!old?.hintShown,collected:!!old?.collected,hintUntil:0};
@@ -56,9 +60,9 @@ function tickCombatFeedback(g){
 function mutationFeedbackText(e){
  if(!e)return '';
  switch(e.kind){
- case 'eyeChoice':return 'Третий глаз +'+e.value+'%';
+ case 'eyeChoice':return 'Третий глаз: всего +'+e.value+'%';
  case 'flesh':return 'Чужая плоть · +35 макс. HP';
- case 'parasite':return 'Нейропаразит · перезарядка';
+ case 'parasite':return 'Паразит реактора · перезарядка';
  case 'dash':return 'Рывок −'+String(Math.round(e.value*10)/10).replace('.',',')+' с';
  case 'acceptance':return 'Принятие Бездны';
  case 'lash':return e.value>0?'Бездна · +'+e.value+' HP':'Принятие Бездны · удар';

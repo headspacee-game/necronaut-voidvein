@@ -57,6 +57,8 @@ run('prepare();globalThis.buttons=[];panel.append=b=>buttons.push(b);game.level=
 run('globalThis.eyeBtn=buttons.find(b=>b.className==="upgrade mutation"&&b.innerHTML.includes("Третий глаз"));eyeBtn.listeners.click();eyeBtn.listeners.click()');
 assert.equal(run('game.mutations.eye'),1);assert.equal(run('game.feedback.mutations.filter(q=>q.kind==="eyeChoice").length'),1);
 assert.equal(run('cues.filter(q=>q==="mutationChoice").length'),1);
+assert.ok(run('mutationFeedbackText(game.feedback.mutations.find(q=>q.kind==="eyeChoice")).includes("всего +10%")'));
+assert.ok(run('mutationFeedbackText({kind:"parasite"}).startsWith("Паразит реактора")'));
 run('start()');assert.ok(run('!game.feedback'));
 console.log('Combat feedback: unchanged XP radius/magnet/award, actual-only damage and mutation events, aggregation, pause/reset and one-time choice verified');
 
@@ -66,7 +68,7 @@ const draws=[],stack=[];let reduced=false;
 const pen={globalAlpha:1,imageSmoothingEnabled:false,save(){stack.push(this.globalAlpha)},restore(){this.globalAlpha=stack.pop()},
  drawImage(...v){draws.push(['bitmap',...v.slice(1)])},fillText(...v){draws.push(['text',...v])}};
 const document={createElement(){const c={};c.getContext=()=>({fillRect(){}});return c}};
-const renderEnv=vm.createContext({ctx:pen,document,Math,scale:.6,matchMedia:()=>({matches:reduced}),rect:(...v)=>draws.push(['rect',...v])});
+const renderEnv=vm.createContext({ctx:pen,document,Math,scale:.6,matchMedia:()=>({get matches(){return reduced}}),rect:(...v)=>draws.push(['rect',...v])});
 vm.runInContext(fs.readFileSync('web/combat-feedback.js','utf8'),renderEnv);
 const draw=s=>vm.runInContext(s,renderEnv);
 draw('drawFeedbackPickup({x:100,y:100,lucid:true,value:12},{t:1})');
@@ -75,6 +77,6 @@ for(const [x,y] of [[bm[1],bm[2]],[bm[1]+bm[3],bm[2]],[bm[1],bm[2]+bm[4]],[bm[1]
 reduced=true;draws.length=0;draw('drawFeedbackPickup({x:100,y:100,lucid:false,value:12},{t:1})');const a=draws.find(v=>v[0]==='bitmap');
 draws.length=0;draw('drawFeedbackPickup({x:100,y:100,lucid:false,value:12},{t:2})');assert.deepEqual(a,draws.find(v=>v[0]==='bitmap'),'no bob under reduced motion');
 const sw=fs.readFileSync('web/sw.js','utf8'),html=fs.readFileSync('web/index.html','utf8');
-assert.ok(sw.includes('/combat-feedback.js?v=190d141dev126')&&sw.includes('/combat-feedback.css?v=190d141dev126'));
-assert.ok(html.includes('combat-feedback.js?v=190d141dev126')&&html.includes('combat-feedback.css?v=190d141dev126'));
+assert.ok(sw.includes('/combat-feedback.js?v=190d142dev126')&&sw.includes('/combat-feedback.css?v=190d142dev126'));
+assert.ok(html.includes('combat-feedback.js?v=190d142dev126')&&html.includes('combat-feedback.css?v=190d142dev126'));
 console.log('Combat feedback: stable pickup silhouette, reduced motion and PWA assets verified');
