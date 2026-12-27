@@ -269,7 +269,7 @@ class Ship extends Phaser.Scene {
    let dt=Math.min(delta/1000,.1);
    while(dt>0&&mode==='playing'){const part=Math.min(dt,1/40);step(part);dt-=part}
   }
-  gameAudio.tick(mode==='artifact'?'upgrade':mode,!!game?.moving,!!(game?.boss?.hp>0),!!(game?.secretBoss?.hp>0&&game?.p?.hp>0));
+  gameAudio.tick(mode==='artifact'?'upgrade':mode,!!game?.moving,!!(game?.boss?.hp>0||game&&!labProtected(game)&&hasLivingElder(game)),!!(game?.secretBoss?.hp>0&&game?.p?.hp>0));
   if(this.current!==game){
    this.current=game;this.steps.length=0;this.lastStep=0;
    for(const s of this.units.values())s.destroy();
@@ -374,7 +374,7 @@ class Ship extends Phaser.Scene {
    if(o.k===0&&!(shipWorld&&typeof shipArtFloorReady==='function'&&shipArtFloorReady()))tileLight(o.x,o.y+6,90,'#406f51',.35)
   }
   for(const [o,s] of this.units){
-   const hero=o===p,r=o.elder?58:hero?22:19,y=o.y+(o.elder?70:hero?7:o.jammer?0:25);
+   const hero=o===p,r=o.elder?58:hero?22:o.kind==='brood'?9:19,y=o.y+(o.elder?70:hero?7:o.jammer?0:o.kind==='brood'?9:25);
    ctx.fillStyle='#080d0dbb';ctx.beginPath();ctx.ellipse(o.x+3,y,r,r*.29,0,0,7);ctx.fill();
    if(hero){tileLight(p.x,p.y-13,154,game.accepted?'#82609b':'#b88c44',.43);if(game.accepted)mutantEmergence(game)}
 

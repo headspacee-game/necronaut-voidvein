@@ -89,15 +89,15 @@ function drawNewFlame(f,g){
   const phase=(i*.618+age*(reduce?.15:.85))%1;
   const a=f.a+Math.sin(i*53)*.39*phase,r=12+(f.range-12)*phase;
   const x=f.x+Math.cos(a)*r,y=f.y+Math.sin(a)*r;
-  if(clearPath(f,{x,y},2))projectileStamp(f.evo?14:10,x,y-20,a+Math.sin(i*1.7)*.23,31+phase*24,Math.min(1,life*3)*(.85-phase*.32));
+  if(clearPath(f,{x,y},2)){const angle=a+Math.sin(i*1.7)*.23,extent=31+phase*24,alpha=Math.min(1,life*3)*(.85-phase*.32);if(!(f.evo&&typeof clarityStamp==='function'&&clarityStamp(1,x,y-20,angle,extent+15,Math.min(1,alpha*1.25))))projectileStamp(f.evo?14:10,x,y-20,angle,extent,alpha,f.evo?'hue-rotate(110deg) saturate(.8)':null)}
  }
  ctx.restore();return true;
 }
 function drawNewBurn(e,g){
  if(!(e.burnUntil>g.t)||!projectileFrames())return;
  const life=Math.min(1,(e.burnUntil-g.t)*4),a=projectileReduced()?0:g.t*3,idx=evolved(g,'flame')?14:10;
- projectileStamp(idx,e.x+Math.sin(a)*5,e.y-15,-Math.PI/2,24,life*.73);
- if(settings.quality!=='low'&&!projectileReduced())projectileStamp(idx,e.x-8,e.y-6,-1.7,16,life*.5);
+ if(!(idx===14&&typeof clarityStamp==='function'&&clarityStamp(1,e.x+Math.sin(a)*5,e.y-15,-Math.PI/2,24,life*.73)))projectileStamp(idx,e.x+Math.sin(a)*5,e.y-15,-Math.PI/2,24,life*.73,idx===14?'hue-rotate(110deg) saturate(.8)':null);
+ if(settings.quality!=='low'&&!projectileReduced()&&!(idx===14&&typeof clarityStamp==='function'&&clarityStamp(1,e.x-8,e.y-6,-1.7,16,life*.5)))projectileStamp(idx,e.x-8,e.y-6,-1.7,16,life*.5,idx===14?'hue-rotate(110deg) saturate(.8)':null);
 }
 function drawNewContact(f,u,g){
  if(f.kind==='disc'&&typeof drawClearDiscContact==='function'&&drawClearDiscContact(f,u))return true;
@@ -106,7 +106,7 @@ function drawNewContact(f,u,g){
  const idx=f.kind==='rifle'?2:f.kind==='shotgun'?6:f.kind==='disc'?9:evolved(g,'flame')?14:10;
  const tint=f.armored?'saturate(.4) hue-rotate(150deg)':f.kind==='rifle'&&evolved(g,'rifle')?'hue-rotate(308deg)':null;
  const age=u*f.life,alpha=age<.08?.88:Math.max(0,1-(age-.08)/(f.life-.08))*.68;
- projectileStamp(idx,f.x,f.y,f.angle,(f.kind==='shotgun'?49:37)*(1+u*.30),alpha,tint);
+ if(!(f.kind==='flame'&&idx===14&&typeof clarityStamp==='function'&&clarityStamp(1,f.x,f.y,f.angle,37*(1+u*.30),alpha)))projectileStamp(idx,f.x,f.y,f.angle,(f.kind==='shotgun'?49:37)*(1+u*.30),alpha,idx===14?'hue-rotate(110deg) saturate(.8)':tint);
  if(!projectileReduced()&&settings.quality!=='low'&&u<.6&&f.kind!=='flame'){
   const d=11+u*18;for(const sign of [-1,1])projectileStamp(idx,f.x+Math.cos(f.angle+sign*.8)*d,f.y+Math.sin(f.angle+sign*.8)*d,f.angle+sign*.8,14,(1-u)*.5,tint);
  }

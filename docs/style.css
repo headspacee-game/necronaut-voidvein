@@ -291,3 +291,47 @@ button.upgrade{border-color:#6e4975;background:linear-gradient(125deg,#3021 0%,#
 #app #panel [data-rarity="cursed"]{border-left-color:#e58b96}
 #app #panel button.artifact[data-rarity="cursed"]{background:linear-gradient(125deg,#39242b,#19171d)}
 #app #panel .artifactHeading{font-size:15px;text-align:left;margin:12px 0 6px;color:#eadfbd}
+
+/* DEV1.34: real visible viewport, compact landscape. Nothing is drawn on top
+   of the canvas; detail and full build descriptions remain in Pause. */
+.compactHudText{display:none}
+#app[data-compact-hud=true] #hud:not([hidden]){
+ display:grid;grid-template-columns:minmax(112px,23%) minmax(0,1fr) auto auto 44px;
+ grid-template-rows:auto auto auto auto auto;gap:1px 7px;line-height:1.1;
+ padding:3px max(6px,env(safe-area-inset-right)) 3px max(6px,env(safe-area-inset-left));padding-top:max(3px,env(safe-area-inset-top));
+}
+#app[data-compact-hud=true] #hud .health{grid-column:1;grid-row:1;width:100%;max-width:none;min-width:0;align-self:end}
+#app[data-compact-hud=true] #hud .health small{font-size:12px;letter-spacing:0;white-space:nowrap}
+#app[data-compact-hud=true] #hud .health .track{height:4px;margin-top:2px}
+#app[data-compact-hud=true] #hud #sanityHud:not([hidden]){display:contents}
+#app[data-compact-hud=true] #hud #sanityHud>div:first-child{grid-column:1;grid-row:2;font:12px/1.1 system-ui,sans-serif;gap:3px;white-space:nowrap}
+#app[data-compact-hud=true] #hud #sanityHud .sanityTrack{grid-column:1;grid-row:3;height:4px;margin:0}
+#app[data-compact-hud=true] #hud #anomalyStatus,
+#app[data-compact-hud=true] #hud #activeBuild,
+#app[data-compact-hud=true] #hud #missionStatus,
+#app[data-compact-hud=true] #hud #missionHint{display:none}
+#app[data-compact-hud=true] #hud .clock{grid-column:3;grid-row:1/4;font:700 19px/1 monospace}
+#app[data-compact-hud=true] #hud .kills{grid-column:4;grid-row:1/4;justify-self:center}
+#app[data-compact-hud=true] #hud .kills small{font-size:9px;letter-spacing:0}
+#app[data-compact-hud=true] #hud .kills b{font-size:16px;line-height:1}
+#app[data-compact-hud=true] #hud #pause{grid-column:5;grid-row:1/4;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;font-size:18px}
+#app[data-compact-hud=true] #hud .compactHudText{display:block;min-width:0;overflow-wrap:break-word;white-space:normal}
+#app[data-compact-hud=true] #hud .compactHudText:empty{display:none}
+#app[data-compact-hud=true] #hud #compactAlert{grid-column:2;grid-row:1/4;color:#e3ddcf;font:600 12px/1.18 system-ui,sans-serif;align-self:center}
+#app[data-compact-hud=true] #hud #compactMission{grid-column:1/-1;grid-row:4;color:#e8d0a4;font:600 12px/1.2 system-ui,sans-serif}
+#app[data-compact-hud=true] #hud #compactAction{grid-column:1/-1;grid-row:5;color:#c3dfcf;font:500 11px/1.15 system-ui,sans-serif}
+#app[data-compact-hud=true] #xpHud:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;min-height:0;padding:3px max(6px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+#app[data-compact-hud=true] #xpHud>.xpInfo:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;gap:1px 6px;max-width:none;width:100%;align-items:center}
+#app[data-compact-hud=true] #xpHud .xpNumbers{grid-column:1;grid-row:1;font-size:12px;gap:4px}
+#app[data-compact-hud=true] #xpHud .xpTrack{grid-column:1;grid-row:2;height:4px;margin:0}
+#app[data-compact-hud=true] #xpHud #loadout{grid-column:1;grid-row:3;font-size:11px;line-height:1.1;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app[data-compact-hud=true] #xpHud #slots{display:flex;grid-column:2;grid-row:1/4;position:static;inset:auto;transform:none;gap:3px}
+#app[data-compact-hud=true] #xpHud #slots div{width:28px;height:28px}
+#app[data-compact-hud=true] #xpHud #dash{grid-column:2;grid-row:1;min-width:64px;min-height:44px;padding:2px 6px;font-size:12px;gap:0}
+#app[data-compact-hud=true] #xpHud #dynamicDashStatus{grid-column:2;grid-row:1;min-width:64px;padding-left:6px;gap:1px}
+#app[data-compact-hud=true] #xpHud #dynamicDashStatus span{display:none}
+#app[data-compact-hud=true] #xpHud #combatFeedback{position:static;grid-column:1/-1;grid-row:2;display:flex;min-height:14px;max-height:none;overflow:visible;gap:2px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#app[data-compact-hud=true] #xpHud #combatFeedback[hidden]{display:none!important}
+#app[data-compact-hud=true] #xpHud #combatFeedback>span{font-size:11px;line-height:1.15;padding:0 3px;max-width:none;white-space:normal;overflow-wrap:break-word;text-overflow:clip}
+#app[data-compact-hud=true][data-ios-viewport=true][data-visible-landscape=true] #hud,
+#app[data-compact-hud=true][data-ios-viewport=true][data-visible-landscape=true] #xpHud{padding-left:6px;padding-right:6px}

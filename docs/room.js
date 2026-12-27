@@ -598,6 +598,7 @@ function drawShipFeatures(g){
 }
 function drawShipHazard(e,t,pen=ctx){
  if(!e)return;
+ if(typeof drawClearShipHazard==='function'&&drawClearShipHazard(e,t,pen))return;
  const active=t>=e.arm;
  const color=e.type==='arc'?'#f4c478':e.type==='cryo'?'#92dceb':'#efb08c';
  pen.save();
