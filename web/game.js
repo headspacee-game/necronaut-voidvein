@@ -387,7 +387,7 @@ function changeDeck(g,id,gate){
   }
   if(!best)for(let y=240;y<840&&!best;y+=48)for(let x=180;x<1400;x+=48){const q={x,y};if(!blocked(x,y,e.r)&&dist(q,g.p)>220&&!arrived.some(o=>dist(o,q)<o.r+e.r+18)){best=q;break}}
   if(best){Object.assign(e,best);arrived.push(e)}
-  if(e.jammer)resetJammer(e,g.t+3);e.kvx=e.kvy=0;e.state='chase';e.cd=Math.max(e.cd||0,1.4);e.wind=0;e.mirages=[];e.recoverUntil=0;e.braceUntil=0;e.stunUntil=0;e.recoilUntil=0;e.healthUntil=0;e.marks=[];e.lanes=[];e.beamFx=[];e.volley=null;if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}
+  if(e.jammer)resetJammer(e,g.t+3);cancelEnemyMelee(e,g);e.kvx=e.kvy=0;e.state='chase';e.cd=Math.max(e.cd||0,1.4);e.wind=0;e.mirages=[];e.recoverUntil=0;e.braceUntil=0;e.stunUntil=0;e.recoilUntil=0;e.healthUntil=0;e.marks=[];e.lanes=[];e.beamFx=[];e.volley=null;if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}
  }
  state.nextEvent=Math.max(state.nextEvent,g.t+5);
  g.evoNotice={text:decks[id].name,until:g.t+3};sfx('split');
@@ -605,7 +605,7 @@ function combatReaction(e,kind,angle,blast){
  }
  if(kind==='coil'&&e.state!=='charge'&&g.t>=(e.stunReady||0)){
   e.stunUntil=g.t+(e.special?.33:.58);e.stunReady=g.t+1.35;
-  if(e.state==='windup'){e.state='chase';e.cd=Math.max(e.cd||0,.8)}
+  if(e.state==='windup'){e.state='chase';e.cd=Math.max(e.cd||0,.8)}cancelEnemyMelee(e,g);
  }
 }
 function reactionStep(e,g,dt){
@@ -1429,6 +1429,66 @@ function carrierStep(e,p,dt){
  if(phase>.78)return;
  lateralMove(e,p,dt,e.speed*(phase<.32?.55:1.38),Math.sin(game.t*1.8+e.gait)*.28);
 }
+// Physical melee attacks use their own committed state, separate from legacy special casts.
+const ENEMY_MELEE=Object.freeze({
+ grunt:{row:0,trigger:43,range:50,half:55*Math.PI/180,wind:.42,strike:.10,recover:.42},
+ fast:{row:1,trigger:45,range:42,pounce:38,wind:.28,strike:.14,recover:.34},
+ carrier:{row:2,trigger:47,range:57,half:Math.PI,wind:.62,strike:.14,recover:.55},
+ brood:{row:3,trigger:29,range:35,half:48*Math.PI/180,wind:.26,strike:.10,recover:.30},
+ jammer:{row:4,trigger:43,range:49,half:Math.PI,wind:.40,strike:.12,recover:.50}
+});
+function meleeProfile(e){return ENEMY_MELEE[e.kind]}
+function cancelEnemyMelee(e,g){
+ if(!e.melee)return;
+ e.melee=null;e.meleeReadyAt=Math.max(e.meleeReadyAt||0,g.t+.38)
+}
+function enemyMeleeBoundary(g){
+ const lab=!!(shipWorld?.labUnlocked&&typeof secretLabRoom==='function'&&secretLabRoom(shipWorld,g.p));
+ if(g.meleeLab!==undefined&&g.meleeLab!==lab)for(const e of g.enemies)cancelEnemyMelee(e,g);
+ g.meleeLab=lab;
+}
+function meleeAngleDelta(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}
+function meleePounceLength(e,a,limit){
+ let length=0;for(let d=3;d<=limit;d+=3){if(blocked(e.x+Math.cos(a)*d,e.y+Math.sin(a)*d,e.r))return length;length=d}
+ return blocked(e.x+Math.cos(a)*limit,e.y+Math.sin(a)*limit,e.r)?length:limit
+}
+function meleeHitArea(m,p,q){
+ const dx=p.x-m.x,dy=p.y-m.y,d=Math.hypot(dx,dy);
+ return d<=q.range&&(!d||Math.abs(meleeAngleDelta(Math.atan2(dy,dx),m.a))<=q.half)&&clearPath(m,p,2)
+}
+function meleePounceHit(e,g,m){
+ const p=g.p,dx=Math.cos(m.a),dy=Math.sin(m.a),forward=(p.x-m.x)*dx+(p.y-m.y)*dy;
+ if(forward<0||m.attempted||dist(e,p)>R+e.r||!clearPath(m,p,2)||!clearPath(e,p,2))return;
+ m.attempted=true;m.hit=hurt(e.damage)
+}
+function stepEnemyMelee(e,g,dt){
+ const q=meleeProfile(e),p=g.p;if(!q||e.hp<=0)return false;
+ let m=e.melee;
+ if(m&&(e.stunUntil>g.t||e.recoilUntil>g.t)){cancelEnemyMelee(e,g);return true}
+ if(m&&dist(e,{x:m.x+Math.cos(m.a)*m.travel,y:m.y+Math.sin(m.a)*m.travel})>7){cancelEnemyMelee(e,g);return true}
+ if(!m){
+  if((e.meleeReadyAt||0)>g.t||dist(e,p)>q.trigger||!clearPath(e,p,2))return false;
+  const a=Math.atan2(p.y-e.y,p.x-e.x);
+  m=e.melee={x:e.x,y:e.y,ex:e.x,ey:e.y,a,at:g.t,phase:'windup',strikeAt:g.t+q.wind,endAt:g.t+q.wind+q.strike,until:g.t+q.wind+q.strike+q.recover,attempted:false,hit:false,travel:0,path:q.pounce?meleePounceLength(e,a,q.pounce):0};
+  e.dir=a;gameAudio.attackCue('melee',dist(e,p));return true
+ }
+ e.dir=m.a;
+ if(g.t>=m.until){e.melee=null;e.meleeReadyAt=g.t;return false}
+ if(g.t<m.strikeAt)return true;
+ if(m.phase==='windup'){m.phase='strike';m.contactAt=m.strikeAt;}
+ if(q.pounce&&m.phase==='strike'){
+  // The committed pounce travels only on the originally warned path. Small
+  // collision-checked substeps and one attempted hurt prevent tunnel/double-hit.
+  const desired=m.path*clamp((g.t-m.strikeAt)/q.strike,0,1);
+  const remaining=Math.max(0,desired-m.travel),n=Math.max(1,Math.ceil(remaining/3));
+  meleePounceHit(e,g,m);
+  for(let i=0;i<n&&!m.blocked;i++){const dx=Math.cos(m.a)*remaining/n,dy=Math.sin(m.a)*remaining/n;
+   if(blocked(e.x+dx,e.y+dy,e.r)){m.blocked=true;break}e.x+=dx;e.y+=dy;m.travel+=remaining/n;meleePounceHit(e,g,m)}
+  m.ex=e.x;m.ey=e.y;
+ }else if(!q.pounce&&!m.attempted){m.attempted=true;m.hit=meleeHitArea(m,p,q)&&hurt(e.damage)}
+ if(g.t>=m.endAt||m.blocked)m.phase='recover';
+ return true
+}
 function bestiaryAttack(e,g,dt){
  const p=g.p,d=dist(e,p),leech=e.kind==='leech';
  e.cd=Math.max(0,e.cd-dt);
@@ -1651,13 +1711,13 @@ function drawElder(b,t){
 }
 
 function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=dt;spawnWave(g,dt);let {x,y}=inputDir(),m=Math.max(1,Math.hypot(x,y));g.dashCd=Math.max(0,g.dashCd-dt);g.moving=Math.hypot(x,y)>.1;if(g.moving){let len=Math.hypot(x,y);g.moveDir={x:x/len,y:y/len};p.dir=Math.atan2(y,x)}if(!dashMove(g,dt)){const speed=g.speed*dt*Math.min(g.zoneSlow,g.jammedUntil>g.t?JAMMER.slow:1)*sanityMoveFactor(g);move(p,x/m*speed,y/m*speed,R)}updateAnomaly(g,dt);shipStep(g,dt);if(mode!=='playing')return;labMissionStep(g,dt);mindStep(g,dt);powerStep(g);p.hit=Math.max(0,p.hit-dt);g.fire=Math.max(0,g.fire-dt);if(g.rifle>0&&g.fire<=0){let target=null,best=350;for(const e of g.enemies){let d=dist(p,e);if(canTargetEnemy(g,e)&&d<=best&&clearPath(p,e,2)){target=e;best=d}}if(target){let a=Math.atan2(target.y-p.y,target.x-p.x);p.dir=a;g.shots.push({x:p.x+Math.cos(a)*17,y:p.y+Math.sin(a)*17,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:.7,pierce:evolved(g,"rifle")?new Set():null});g.fire=(evolved(g,"rifle")?.4:.5)*attackCooldown(g);muzzle(g,'rifle',a,evolved(g,'rifle'));sfx('rifle')}}
-if(!g.nav||g.t>=g.nav.until)g.nav=navField(p);
-for(const e of g.enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);if(e.secretBoss||e.archonNode)continue;if(e.elder){elderStep(e,g,dt);continue}if(e.mini){miniStep(e,g,dt);continue}const reacting=reactionStep(e,g,dt);if(jammerStep(g,e,dt)||reacting)continue;if(e.special)specialEnemy(e,g,dt);else if(e.kind==='shellback')shellbackStep(e,p,dt);else if(e.kind==='carrier')carrierStep(e,p,dt);else if(e.fast)skitter(e,p,dt);else chase(e,p,dt);for(const other of g.enemies){if(e.state==='windup'||e.state==='charge'||other===e||other.hp<=0||other.archonNode)continue;let d=dist(other,e),min=(other.r+e.r)*.75;if(d>0&&d<min)move(e,(e.x-other.x)/d*(min-d)*.15,(e.y-other.y)/d*(min-d)*.15,e.r)}}
+if(!g.nav||g.t>=g.nav.until)g.nav=navField(p);enemyMeleeBoundary(g);
+for(const e of g.enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);if(e.secretBoss||e.archonNode)continue;if(e.elder){elderStep(e,g,dt);continue}if(e.mini){miniStep(e,g,dt);continue}const reacting=reactionStep(e,g,dt);if(jammerStep(g,e,dt)||reacting){cancelEnemyMelee(e,g);continue}if(stepEnemyMelee(e,g,dt))continue;if(e.special)specialEnemy(e,g,dt);else if(e.kind==='shellback')shellbackStep(e,p,dt);else if(e.kind==='carrier')carrierStep(e,p,dt);else if(e.fast)skitter(e,p,dt);else chase(e,p,dt);for(const other of g.enemies){if(e.state==='windup'||e.state==='charge'||other===e||other.hp<=0||other.archonNode)continue;let d=dist(other,e),min=(other.r+e.r)*.75;if(d>0&&d<min)move(e,(e.x-other.x)/d*(min-d)*.15,(e.y-other.y)/d*(min-d)*.15,e.r)}}
 rangedWeaponBoundary(g);fireExtras(g,dt);stepTidalWave(g,dt);
 if(g.coil>0){g.coilCd=Math.max(0,g.coilCd-dt);if(g.coilCd<=0){const targets=g.enemies.filter(e=>canTargetEnemy(g,e)&&dist(p,e)<=220&&clearPath(p,e,2)).sort((a,b)=>dist(p,a)-dist(p,b)).slice(0,hasArtifact(g,'arcRelic')?4:3);if(targets.length){g.coilCd=2*attackCooldown(g);let from=p;for(const e of targets){g.arcs.push({x:from.x,y:from.y,tx:e.x,ty:e.y,sourceOffset:from===p?-24:from.elder?-5:-10,hitOffset:e.elder?-5:-10,duration:WEAPON_FX_LIFE.coil,life:WEAPON_FX_LIFE.coil});damageEnemy(e,18+(g.coil-1)*6,'coil');from=e}sfx('coil')}}}
 for(const b of g.shots){b.life-=dt;if(b.life<=0)continue;let dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/7));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,2)){b.life=0;sfx('wall');burst(b.x,b.y,'#83ced4',4);break}for(const e of g.enemies){if(canTargetEnemy(g,e)&&!b.pierce?.has(e)&&dist(b,e)<e.r+3){damageEnemy(e,b.power??(20+(g.rifle-1)*5),b.pellet?'shotgun':'rifle',Math.atan2(b.vy,b.vx),b.blast);if(b.pierce)b.pierce.add(e);else{b.life=0;break}}}}}g.enemies=g.enemies.filter(e=>e.hp>0);hatchBrood(g);g.shots=g.shots.filter(b=>b.life>0);
 for(const b of g.hostileShots){b.life-=dt;if(b.life<=0)continue;const dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/6));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,5)){b.life=0;if(b.ishBoss)(g.ishShotFx??=[]).push({x:b.x,y:b.y,a:Math.atan2(b.vy,b.vx),at:g.t});burst(b.x,b.y,'#ecae72',4);break}if(dist(b,p)<R+5){b.life=0;if(b.ishBoss)(g.ishShotFx??=[]).push({x:b.x,y:b.y,a:Math.atan2(b.vy,b.vx),at:g.t});if(!g.dashActive)hurt(b.damage);break}}}g.hostileShots=g.hostileShots.filter(b=>b.life>0);g.ishShotFx=(g.ishShotFx??[]).filter(q=>g.t-q.at<.28);acidPoolStep(g);
-if(p.hit<=0&&!g.dashActive){let e=g.enemies.find(e=>!e.archonNode&&!e.special&&e.kind!=='shellback'&&!(e.stunUntil>g.t)&&dist(p,e)<R+e.r);if(e)hurt(e.damage)}if(p.hp<=0){updateHud();finish(false);return}if(g.labBoss&&!g.enemies.length){updateHud();finish(true);return}
+if(p.hit<=0&&!g.dashActive){let e=g.enemies.find(e=>(e.elder||e.secretBoss)&&!e.archonNode&&!(e.stunUntil>g.t)&&dist(p,e)<R+e.r);if(e)hurt(e.damage)}if(p.hp<=0){updateHud();finish(false);return}if(g.labBoss&&!g.enemies.length){updateHud();finish(true);return}
 tickEncounter(g,dt);
 for(const tr of g.trails)tr.life-=dt;g.trails=g.trails.filter(tr=>tr.life>0);
 for(const o of g.pickups){let d=dist(p,o);if(d<60&&d>20&&clearPath(o,p,2)){const m=Math.min(d-18,140*dt);o.x+=(p.x-o.x)/d*m;o.y+=(p.y-o.y)/d*m}if(dist(p,o)<=25){if(o.lucid)setSanity(g,g.sanity+4);g.xp+=o.value;if(typeof recordCrystalFeedback==='function')recordCrystalFeedback(g,o);else sfx('xp');o.value=0}}g.pickups=g.pickups.filter(o=>o.value>0);if(typeof tickCombatFeedback==='function')tickCombatFeedback(g);
@@ -1901,7 +1961,7 @@ function drawAcidPools(g){
 function drawGround(){
  const p=game.p;
 drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);for(const q of game.visions)drawVoidMark(q,game.t,false);
-for(const o of game.pickups){if(typeof drawFeedbackPickup==='function'){drawFeedbackPickup(o,game);continue}if(o.lucid){ctx.strokeStyle='#efffff';ctx.lineWidth=2;ctx.strokeRect(o.x-8,o.y-8,16,16)}rect(o.x-5,o.y-5,10,10,'#0f231c');rect(o.x-3,o.y-4,6,8,'#acdcca');rect(o.x-1,o.y-3,2,5,'#ffffff')}drawPulseRings(game);
+for(const o of game.pickups){if(typeof drawFeedbackPickup==='function'){drawFeedbackPickup(o,game);continue}if(o.lucid){ctx.strokeStyle='#efffff';ctx.lineWidth=2;ctx.strokeRect(o.x-8,o.y-8,16,16)}rect(o.x-5,o.y-5,10,10,'#0f231c');rect(o.x-3,o.y-4,6,8,'#acdcca');rect(o.x-1,o.y-3,2,5,'#ffffff')}drawPulseRings(game);if(typeof drawEnemyMeleeGround==='function')drawEnemyMeleeGround(game);
  for(const e of game.enemies){
   if(e.secretBoss||e.archonNode)continue;if(e.elder){drawElder(e,game.t);continue}
   if(e.mini){drawBossCast(e,game.t);continue}

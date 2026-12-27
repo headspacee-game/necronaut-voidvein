@@ -16,7 +16,7 @@ assert.ok(run('dist(testEnemy,game.p)<35'), 'enemy must go around the reactor ca
 run('start();game.xp=20;levelUp()');assert.equal(run('mode'),'upgrade');assert.equal(run('game.level'),2);assert.equal(run('game.xpNeed'),35);
 run('start();game.enemies=[{x:930,y:615,hp:20,max:20,r:12,fast:true,hit:0}];damageEnemy(game.enemies[0],20)');
 assert.equal(run('game.kills'),1);assert.equal(run('game.pickups[0].value'),18);
-run('start();game.p.hp=1;game.enemies=[{x:game.p.x+5,y:game.p.y,hp:40,max:40,r:16,speed:90,damage:10,hit:0}];step(.01)');assert.equal(run('mode'),'result');assert.equal(run('game.p.hp'),0);
+run('start();game.p.hp=1;game.rifle=0;game.spawn=999;game.enemies=[{kind:"grunt",x:game.p.x+5,y:game.p.y,hp:40,max:40,r:16,speed:90,damage:10,hit:0}];step(.01);for(let i=0;i<24&&mode==="playing";i++)step(.025)');assert.equal(run('mode'),'result');assert.equal(run('game.p.hp'),0);
 console.log('smoke passed: pathfinding, XP, upgrade, defeat');
 run('start();game.t=15;updateAnomaly(game,.01)');assert.equal(run('game.anomaly.type'),'rift');
 run('game.p.x=game.anomaly.x;game.p.y=game.anomaly.y;game.t=16.2;updateAnomaly(game,1)');assert.ok(run('game.sanity<73&&game.p.hp===88'));

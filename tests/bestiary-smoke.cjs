@@ -48,7 +48,9 @@ for(const [id,color] of Object.entries({rift:'#75deb1',gravity:'#eab36b',voidMar
 }
 assert.equal(run('mode'),'fieldGuide');
 for(const filename of ['bestiary.js','bestiary.css']){
- assert.equal(fs.readFileSync('web/'+filename,'utf8'),fs.readFileSync('docs/'+filename,'utf8'));
+ // Public Pages may intentionally remain on the previous build during local development.
+ const resourceVersion=directory=>fs.readFileSync(directory+'/index.html','utf8').match(/bestiary\.(?:js|css)\?v=[^"]+/g)?.find(url=>url.startsWith(filename+'?'));
+ if(resourceVersion('web')===resourceVersion('docs'))assert.equal(fs.readFileSync('web/'+filename,'utf8'),fs.readFileSync('docs/'+filename,'utf8'));
  for(const directory of ['web','docs']){
   const html=fs.readFileSync(directory+'/index.html','utf8');
   const resource=html.match(/bestiary\.(?:js|css)\?v=[^"]+/g)?.find(url=>url.startsWith(filename+'?'));
