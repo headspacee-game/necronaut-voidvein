@@ -469,26 +469,25 @@ function drawLabFloor(t){
  ctx.drawImage(q.canvas,q.left,q.top,q.canvas.width*3,q.canvas.height*3);
  if(open&&!labFloorReady()&&labPropsReady()&&settings.quality!=='low'){tileLight(222,1104,96,'#756853',.14);tileLight(684,1104,108,'#6a7865',.12);tileLight(225,1725,84,'#76604b',.09)}
  const box=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
- // Bright, segmented bulkhead and service-panel latch. The lamp changes state.
- box('#142329',d.left-9,d.top-9,18,42);box('#142329',d.right-9,d.top-9,18,42);
- box('#536563',d.left-6,d.top-6,6,36);box('#536563',d.right,d.top-6,6,36);
- if(!open){
-  box('#11191f',d.left,d.top,d.right-d.left,24);
-  for(let x=d.left+3;x<d.right-3;x+=27){
-   box('#39484c',x,d.top+3,24,18);box('#61716d',x,d.top+3,24,3);
-   box('#223236',x+3,d.top+15,18,3)
-  }
-  box('#1d2c30',d.x-18,d.top+3,36,18);box('#9f6b51',d.x-12,d.top+6,24,12)
- }else{
-  box('#1b2b30',d.left,d.top+9,d.right-d.left,6);
-  for(let x=d.left+9;x<d.right-6;x+=24)box('#68785e',x,d.top+9,12,6)
+ // The card bulkhead and the fight-room gate share a physical latch design.
+ // The chamber gate is behind the fully-entered player when Archon wakes.
+ function paintDoor(d,closed,combat){
+  box('#142329',d.left-9,d.top-9,18,42);box('#142329',d.right-9,d.top-9,18,42);
+  box('#536563',d.left-6,d.top-6,6,36);box('#536563',d.right,d.top-6,6,36);
+  if(closed){
+   box('#11191f',d.left,d.top,d.right-d.left,d.bottom-d.top);
+   for(let x=d.left+3;x<d.right-3;x+=27){box('#39484c',x,d.top+3,24,18);box('#61716d',x,d.top+3,24,3);box('#223236',x+3,d.top+15,18,3)}
+   box('#1d2c30',d.x-18,d.top+3,36,18);box(combat?'#d18c6c':'#9f6b51',d.x-12,d.top+6,24,12);
+  }else{box('#1b2b30',d.left,d.top+9,d.right-d.left,6);for(let x=d.left+9;x<d.right-6;x+=24)box('#68785e',x,d.top+9,12,6)}
+  const glow=closed?'#d09167':'#7db39a';box(glow,d.left-6,d.top-9,6,6);box(glow,d.right,d.top-9,6,6);
+  if(settings.quality!=='low'){tileLight(d.left-3,d.top-6,42,glow,.34);tileLight(d.right+3,d.top-6,42,glow,.34)}
  }
- const glow=open?'#7db39a':'#d09167';
- box(glow,d.left-6,d.top-9,6,6);box(glow,d.right,d.top-9,6,6);
- if(settings.quality!=='low'){tileLight(d.left-3,d.top-6,42,glow,.34);tileLight(d.right+3,d.top-6,42,glow,.34)}
+ paintDoor(d,!open||lab.locked,lab.locked);
+ if(open)paintDoor(lab.fightDoor,lab.locked,lab.locked);
  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 14px monospace';
- ctx.fillStyle='#0b181e';ctx.fillRect(d.x-120,822,240,24);
- ctx.fillStyle=open?'#a1c7b1':'#c4a187';ctx.fillText(open?'ЛАБОРАТОРИЯ · ОПАСНО':'ЛАБОРАТОРИЯ · ЗАПЕРТО',d.x,834);
+ ctx.fillStyle='#0b181e';ctx.fillRect(d.x-120,822,240,24);ctx.fillStyle=open&&!lab.locked?'#a1c7b1':'#c4a187';
+ ctx.fillText(lab.locked?'V-07 · БЛОКИРОВКА':open?'ЛАБОРАТОРИЯ · ОПАСНО':'ЛАБОРАТОРИЯ · ЗАКРЫТО',d.x,834);
+ if(open){const y=lab.fightDoor.bottom+12;ctx.fillStyle='#0b181e';ctx.fillRect(d.x-120,y,240,22);ctx.fillStyle=lab.locked?'#e1aa85':'#a1c7b1';ctx.fillText(lab.locked?'ШЛЮЗ ЗАПЕРТ · АРХОНТ':game?.secretLabDefeated?'ШЛЮЗ ОТКРЫТ':'V-07 · КАМЕРА',d.x,y+11)}
  ctx.restore()
 }
 function drawConnectedFloor(t){

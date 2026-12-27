@@ -68,7 +68,7 @@ function drawBossLabels(){
  return labels;
 }
 
-function checkDiscRetreat(){
+function checkDiscLock(){
  run(`
   start('ship');
   Object.assign(game,{spawn:20,speed:210,disc:1,fire:.4});
@@ -78,11 +78,12 @@ function checkDiscRetreat(){
   oldArchon.hp=10;oldArchon.phase=2;oldArchon.nodes=[];oldArchon.nodeWindowUntil=game.t+9;
   step(.025);
  `);
- yes('game.discs.length===1&&game.discs[0].target===oldArchon');
- // Cross the threshold and return before the original disc would have hit.
+ yes('game.discs.length===1&&game.discs[0].target===oldArchon&&shipWorld.lab.locked');
+ // The old escape path is no longer available. A disc stays in the same fight.
  run('keys.add("KeyW");for(let i=0;i<6;i++)step(.025);keys.clear()');
- yes('!game.secretBoss&&!game.enemies.includes(oldArchon)&&game.discs.length===0');
- run('keys.add("KeyS");for(let i=0;i<6;i++)step(.025);keys.clear();const newArchon=game.secretBoss;step(.025)');
+ yes('game.secretBoss===oldArchon&&game.enemies.includes(oldArchon)&&game.p.y>=1107&&shipWorld.lab.locked');
+ // Fresh run still invalidates stale projectile targets and preserves optionality.
+ run('start("ship");goRoom();labMissionStep(game,0);const newArchon=game.secretBoss;step(.025)');
  yes('newArchon!==oldArchon&&newArchon.hp===1550&&game.enemies.includes(newArchon)');
  run('damageEnemy(oldArchon,19,"disc")');
  yes('oldArchon.hp===10&&!game.secretLabDefeated&&game.secretBoss===newArchon');
@@ -91,7 +92,7 @@ function checkDiscRetreat(){
  assert.ok(drawBossLabels().includes('Нулевой Архонт'));
  run('damageEnemy(newArchon,50,"rifle")');
  yes('newArchon.hp===1546&&game.secretBoss===newArchon');
- run('extract()');
+ run('start("ship");extract()');
  yes('game.resultRecord.won&&!game.secretBank&&!readLabProgress().cleared');
 }
 
@@ -137,10 +138,10 @@ run(`start('ship');goRoom();labMissionStep(game,0);globalThis.gateBoss=game.secr
  globalThis.gateHP=gateBoss.hp;stepRangedBlades(game,.025);stepTidalWave(game,.025);rangedWeaponBoundary(game)`);
 yes('gateBoss.hp===gateHP&&!secretCoreOpen(gateBoss,game.t)&&archonNodesLeft(gateBoss)===3');
 run('goDoor();rangedWeaponBoundary(game)');yes('!game.bladeFlight&&!game.rings.some(q=>q.tidal)');
-checkDiscRetreat();
+checkDiscLock();
 checkSingularity();
 checkCoreExposure();
-console.log('secret-lab: disc retreat and re-entry, stationary Archon, core display and damage verified');
+console.log('secret-lab: disc chamber lock, stationary Archon, core display and damage verified');
 
 run('start("ship","shotgun")');yes('game.secretLabUnlocked&&shipWorld.labUnlocked&&!game.secretCard&&!game.secretStarter&&game.rifle===1');
 run('killMainBoss()');yes('!game.secretCard');run('start("ship")');
@@ -159,7 +160,7 @@ yes('game.p.hp===76&&game.secretBoss.recoverUntil===game.t+.9');
 run('labMissionStep(game,.3);labMissionStep(game,1.56)');yes('game.secretBoss.cast.kind==="spokes"');
 run('game.dashActive=true;labMissionStep(game,1.21)');yes('game.p.hp===76');run('game.dashActive=false');
 run('globalThis.prevBoss=game.secretBoss;damageEnemy(prevBoss,100,"rifle");goDoor();globalThis.prevHP=prevBoss.hp;damageEnemy(prevBoss,100,"rifle");');yes('prevBoss.hp===prevHP');
-run('labMissionStep(game,1);goRoom();labMissionStep(game,0)');yes('game.secretBoss!==prevBoss&&game.secretBoss.hp===1550&&game.enemies.filter(e=>e.secretBoss).length===1');
+run('labMissionStep(game,1);goRoom();labMissionStep(game,0)');yes('game.secretBoss===prevBoss&&game.secretBoss.hp===prevHP&&shipWorld.lab.locked&&game.enemies.filter(e=>e.secretBoss).length===1');
 run('globalThis.beforeKills=game.kills;globalThis.beforeXP=game.xp;globalThis.beforeDrops=game.pickups.length;game.secretBoss.hp=1;game.secretBoss.phase=2;game.secretBoss.nodes=[];game.secretBoss.nodeWindowUntil=game.t+9;damageEnemy(game.secretBoss,100,"rifle")');
 yes('game.secretLabDefeated&&!game.secretBoss&&game.kills===beforeKills&&game.xp===beforeXP&&game.pickups.length===beforeDrops');
 run('labMissionStep(game,5);game.p.hp=0;finish(false)');yes('!game.secretBoss&&!game.secretBank&&!game.resultRecord.won');
@@ -176,7 +177,7 @@ run('start("ship","shotgun");game.t=12;finish(false)');assert.equal(Number(stora
 run('start("ship");extract()');yes('game.resultRecord.won&&!game.secretStarter&&!game.secretCard&&!game.secretLabDefeated&&game.rifle===1');assert.equal(submits,ordinarySubmits+1);assert.equal(Number(storage.get(ALT)),18);
 storage.delete(LAB);run('start("ship");killMainBoss()');denyWrite=true;run('game.deck=0;Object.assign(game.p,escapePoint("exit"));stepEscape(game,2.4)');denyWrite=false;
 yes('game.resultRecord.won&&!game.secretBank.saved&&!readLabProgress().unlocked');
-console.log('secret-lab: defensive persistence, physical/nav gate, extraction-only card/archive, attacks/retreat/pause, independent starter score, baseline evacuation verified');
+console.log('secret-lab: defensive persistence, physical/nav gate, extraction-only card/archive, attacks/lock/pause, independent starter score, baseline evacuation verified');
 
  // The approved atlas must contain two registered square frames with transparent palette entries.
  const atlas=fs.readFileSync('web/secret-archon.png');
@@ -338,11 +339,10 @@ for(const weapon of run('Object.keys(gear)')){
  assert.equal(b.phase,2);
  assert.ok(b.transitionAt>120);
  run('goDoor();step(.025)');
- assert.ok(!g.secretBoss&&!b.cast&&!g.secretLabDefeated);
+ assert.ok(g.secretBoss===b&&!g.secretLabDefeated&&run('shipWorld.lab.locked'));
  run('goRoom();labMissionStep(game,0)');
- assert.equal(g.secretBoss.hp,1550);
- assert.equal(g.secretBoss.phase,1);
- assert.ok(!g.secretBoss.cast);
+ assert.equal(g.secretBoss,b);
+ assert.equal(g.secretBoss.phase,2);
 }
 
 // A dash through the active moving beam evades the hit. Its trailing edge
@@ -452,8 +452,8 @@ for(const weapon of run('Object.keys(gear)')){
   g.t=b.nodeReadyAt;assert.equal(target(g,next),true);damage(next,1000,'rifle');
   assert.equal(core(b,g.t),false);assert.equal(next.hp,0);
   assert.deepEqual([g.kills,g.xp,g.pickups.length],[kills,xp,drops]);
-  run('goDoor();labMissionStep(game,0)');assert.ok(!g.secretBoss&&g.enemies.every(e=>!e.archonNode));
-  run('goRoom();labMissionStep(game,0)');assert.ok(g.secretBoss.phase===1&&!g.secretBoss.nodes&&g.secretBoss.hp===1550);
+  run('goDoor();labMissionStep(game,0)');assert.ok(g.secretBoss===b&&run('shipWorld.lab.locked'));
+  run('goRoom();labMissionStep(game,0)');assert.ok(g.secretBoss===b&&g.secretBoss.phase===2);
   damage(n,1000,'rifle');assert.equal(n.hp,0,'stale target does not reappear');
  }
  // Each of the eight standard weapon paths reaches a node through the actual
@@ -477,4 +477,4 @@ for(const weapon of run('Object.keys(gear)')){
   g.accepted=true;g.sanity=5;g.lashAt=g.t;tick(.025);
   assert.ok(n.hp<60,'mutant lash reaches node');
  }
- console.log('Archon nodes: phase gate, all weapon paths, proximity, window, pause, clean retreat and no score verified');
+ console.log('Archon nodes: phase gate, all weapon paths, proximity, window, pause, locked retreat and no score verified');

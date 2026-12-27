@@ -142,7 +142,7 @@ function createSecretBoss(g,world){
 }
 function defeatSecretBoss(g,b){
  if(!isCurrentSecretBoss(g,b)||b.hp!==0)return false;
- cleanArchonNodes(g,b);g.secretLabDefeated=true;b.cast=null;g.secretBoss=null;
+ cleanArchonNodes(g,b);g.secretLabDefeated=true;b.cast=null;g.secretBoss=null;setLabCombatLock(g,false);
  g.secretDeath={boss:b,at:g.t};
  g.evoNotice={text:'Архонт уничтожен · эвакуируйте образец памяти',until:g.t+4};
  burst(b.x,b.y,'#90d8df',24);sfx('kill');
@@ -265,19 +265,10 @@ function stepSecretBoss(g,dt){
  if(g.secretDeath&&g.t-g.secretDeath.at>=1.15)g.secretDeath=null;
  if(!world?.labUnlocked||g.secretLabDefeated)return;
  let b=g.secretBoss;
- if(!secretLabRoom(world,g.p)){
-  if(b){
-   b.cast=null;b.follow=null;
-   cleanArchonNodes(g,b);g.enemies=g.enemies.filter(e=>e!==b);
-   g.discs=g.discs.filter(d=>d.target!==b);
-   g.secretBoss=null;
-   g.evoNotice={text:'Образец восстановится до следующего входа',until:g.t+3};
-  }
-  return;
- }
+ if(!secretLabRoom(world,g.p))return;
  if(!b){
   if(secretRange(world.lab.center,g.p)>315)return;
-  b=g.secretBoss=createSecretBoss(g,world);
+  b=g.secretBoss=createSecretBoss(g,world);setLabCombatLock(g,true);
   g.enemies.push(b);
   g.evoNotice={text:SECRET_BOSS_NAME+' · уклоняйтесь, затем бейте ядро',until:g.t+4};
   sfx('warning');
