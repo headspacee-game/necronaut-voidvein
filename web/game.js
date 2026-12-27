@@ -754,9 +754,29 @@ function activeBuild(g){
  if(n>70&&g.stabilizations>0&&tech)return 'Некронавт · технооружие +8%';
  return ''
 }
-function buildSummary(g){
- const active=activeBuild(g);
- return [active||'Нет активного бонуса билда',g.stabilizations?'Фоновая потеря −'+g.stabilizations*15+'%':null].filter(Boolean).join(' · ')
+// Presentation only: read the same live rules used for combat, never change them.
+function sanityEffects(g,compact=false){
+ const n=sanityPoints(g),build=activeBuild(g),eye=thirdEyeBonus(g),effects=[];
+ if(build)effects.push(compact&&n<=30?'Мутант · био +25%, КД рывка −1 с за биоубийство':build);
+ if(eye)effects.push('Третий глаз: +'+eye+'% '+(compact?'баз. урона':'к базовому урону'));
+ if(sanityMoveFactor(g)<1)effects.push('Скорость −20%');
+ if(n===0)effects.push('Входящий урон +50%');
+ if(!g.accepted&&n<=10)effects.push('−2 HP / 4 с');
+ if(n<=30)effects.push(compact?'Опасные метки':'Опасные метки: уходите из круга');
+ else if(n<=50)effects.push(compact?'Призраки':'Призраки: рывок сквозь них');
+ else if(n<=70)effects.push('Шёпот');
+ if(g.stabilizations)effects.push((compact?'Фон. потеря −':'Фоновая потеря рассудка −')+g.stabilizations*15+'%');
+ return effects.join(' · ')
+}
+function buildSummary(g){return sanityEffects(g)||'Нет активных эффектов рассудка'}
+function currentSanityNotice(g){
+ const effects=sanityEffects(g,true);
+ if(g.sanityHudEffects!==effects){
+  if(g.sanityHudEffects&&!effects)g.sanityRecoveryUntil=g.t+3;
+  else g.sanityRecoveryUntil=0;
+  g.sanityHudEffects=effects;
+ }
+ return effects||(g.sanityRecoveryUntil>g.t?'Рассудок стабилен':'')
 }
 function sanityAfterChoice(g,id){
  const effect=SANITY_CHOICES[id];
@@ -776,7 +796,7 @@ function choiceHealthGauge(g){
 }
 function choiceSanityGauge(g){
  const value=sanityDisplay(g).replace('<','&lt;'),state=stateName(g);
- return '<div class="choiceSanity'+(g.sanity<=30?' critical':'')+'" role="group" aria-label="Состояние персонажа">'+choiceHealthGauge(g)+'<div class="choiceSanityLine"><span class="choiceSanityLabel">Рассудок</span><strong>'+value+'</strong>'+(state==='РАССУДОК'?'':'<span class="choiceSanityState">'+state+'</span>')+(activeBuild(g)?'<span class="choiceSanityBuild">'+activeBuild(g)+'</span>':'')+'</div><div class="sanityTrack" style="--sanity-cap:'+g.maxSanity+'%" role="meter" aria-label="Рассудок" aria-valuemin="0" aria-valuemax="'+g.maxSanity+'" aria-valuenow="'+g.sanity+'"><div class="choiceSanityFill" style="width:'+g.sanity+'%"></div></div></div>'
+ return '<div class="choiceSanity'+(g.sanity<=30?' critical':'')+'" role="group" aria-label="Состояние персонажа">'+choiceHealthGauge(g)+'<div class="choiceSanityLine"><span class="choiceSanityLabel">Рассудок</span><strong>'+value+'</strong>'+(state==='РАССУДОК'?'':'<span class="choiceSanityState">'+state+'</span>')+(sanityEffects(g)?'<span class="choiceSanityBuild">'+sanityEffects(g)+'</span>':'')+'</div><div class="sanityTrack" style="--sanity-cap:'+g.maxSanity+'%" role="meter" aria-label="Рассудок" aria-valuemin="0" aria-valuemax="'+g.maxSanity+'" aria-valuenow="'+g.sanity+'"><div class="choiceSanityFill" style="width:'+g.sanity+'%"></div></div></div>'
 }
 function setSanity(g,v){
  g.sanity=clamp(v,0,g.maxSanity);g.minSanity=Math.min(g.minSanity,g.sanity);
@@ -1406,9 +1426,9 @@ function updateHud(){const g=game;const dash=$('dash');$('dashStatus').textConte
  else if(g.boss)warning=(g.boss.hp>0?'Иш-Ваал '+Math.ceil(100*g.boss.hp/g.boss.max)+'%'+(' · Фаза '+bossPhase(g.boss)+'/3'):'Босс убит');
  else if(g.enemies.some(e=>e.mini&&e.hp>0)){const b=g.enemies.find(e=>e.mini&&e.hp>0);warning=(b.kind==='warden'?'Страж':'Хор')+' · '+Math.ceil(b.hp/b.max*100)+'%'+(b.hp<=b.max*.5?' · Фаза 2':'')+(b.recoverUntil>g.t?' · Уязвим':'')}
  else if(!g.labShip&&!g.labBoss&&!g.labAttack&&!g.labBestiary&&!g.labWeapon)warning=!g.defeatedMinis?.warden?'Страж через '+Math.max(0,Math.ceil(MINI_TIMES.warden-g.t))+' с':!g.defeatedMinis?.choir?'Хор через '+Math.max(0,Math.ceil(MINI_TIMES.choir-g.t))+' с':warning;
- const hint=g.jammedUntil>g.t?'Глушитель · скорость −35%':g.accepted?'✦ Принятие Бездны':sanityPoints(g)<=10?'−2 HP / 4 с':g.ghosts.length?'Рывок сквозь призрак':g.pool?'Зона с крестом + рассудок':'';
- $('anomalyStatus').textContent=[shipWorld?.lab?.contains(g.p.x,g.p.y)?'Лаборатория V-07':decks[layoutIndex].name,g.power?powerModes[g.power].name:null,g.shipEvent?(g.shipEvent.type==='arc'?'Перегрузка':g.shipEvent.type==='steam'?'Выброс пара':'Утечка хладагента')+(g.shipEvent.arm>g.t?' · Уходи!':''):null,anomalyWarning,warning,hint].filter(Boolean).join(' · ')||(g.sanity<=0?'Входящий урон +50%':sanityPoints(g)<=30?'Метки'+(sanityMoveFactor(g)<1?' · скорость −20%':''):'');
- const build=activeBuild(g);
+ const hint=g.jammedUntil>g.t?'Глушитель · скорость −35%':g.accepted?'✦ Принятие Бездны':g.ghosts.length?'Рывок сквозь призрак':g.pool?'Зона с крестом + рассудок':'';
+ $('anomalyStatus').textContent=[shipWorld?.lab?.contains(g.p.x,g.p.y)?'Лаборатория V-07':decks[layoutIndex].name,g.power?powerModes[g.power].name:null,g.shipEvent?(g.shipEvent.type==='arc'?'Перегрузка':g.shipEvent.type==='steam'?'Выброс пара':'Утечка хладагента')+(g.shipEvent.arm>g.t?' · Уходи!':''):null,anomalyWarning,warning,hint].filter(Boolean).join(' · ');
+ const build=currentSanityNotice(g);
  const buildHud=$('activeBuild');
  if(buildHud.textContent!==build){
   buildHud.textContent=build;
