@@ -269,7 +269,7 @@ class Ship extends Phaser.Scene {
    let dt=Math.min(delta/1000,.1);
    while(dt>0&&mode==='playing'){const part=Math.min(dt,1/40);step(part);dt-=part}
   }
-  gameAudio.tick(mode==='artifact'?'upgrade':mode,!!game?.moving,!!(game?.boss?.hp>0),!!(game?.secretBoss?.hp>0&&game?.p?.hp>0));
+  gameAudio.tick(mode==='artifact'?'upgrade':mode,!!game?.moving,!!(game?.boss?.hp>0||game&&!labProtected(game)&&hasLivingElder(game)),!!(game?.secretBoss?.hp>0&&game?.p?.hp>0));
   if(this.current!==game){
    this.current=game;this.steps.length=0;this.lastStep=0;
    for(const s of this.units.values())s.destroy();
