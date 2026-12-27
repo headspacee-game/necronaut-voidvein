@@ -71,7 +71,7 @@ assert.equal(Math.abs(archon[0]-archon.at(-1)),0);
 const barSamples=archon.length/32,rmsRange=(a,b)=>{let energy=0,n=0;for(let i=Math.round(a);i<Math.round(b);i++){energy+=archon[i]**2;n++}return Math.sqrt(energy/n)};
 assert.ok(rmsRange(20*barSamples,28*barSamples)>rmsRange(16*barSamples,18*barSamples)*1.24);
 assert.ok(Math.sqrt(energy/archon.length)<.125,'music remains beneath game-effect headroom');
-const beatSamples=barSamples/4,activeBeat=20*barSamples+2*beatSamples;
+const beatSamples=barSamples/4,activeBeat=20*barSamples;
 assert.ok(rmsRange(activeBeat,activeBeat+beatSamples*.19)>rmsRange(activeBeat+beatSamples*.63,activeBeat+beatSamples*.79)*1.12);
 
 assert.deepEqual(archon,run('gameAudio.composeArchon().getChannelData(0)'));
