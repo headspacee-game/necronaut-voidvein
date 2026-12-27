@@ -94,30 +94,75 @@ function ishFloor(x,y,w,h,charge,live){
  }
  ctx.restore();
 }
-// Visibility mask computed once per committed cast, matching the existing
-// clearPath radius 2 / <=8 world-unit sample spacing. It is intersected with
-// the exact collision disc or lane; the art cannot paint through nearby walls.
+// Conservative visibility proof for the actual discrete clearPath algorithm.
+// A polygon joining sampled radial endpoints can hide valid paths: clearPath
+// re-samples at ceil(distance/8) for EACH endpoint. We instead exclude an 8
+// world-pixel cell only if EVERY possible endpoint in it necessarily fails.
+// The engine's blocked() is piecewise constant on the ship's 3-unit collision
+// grid (classic deck: 1-unit). All cells touched by a possible sample box
+// must be blocked before it can prove that particular step obstructed.
+const ISH_SIGHT_CELL=8;
+function ishCollisionGrid(){
+ const world=typeof shipWorld!=='undefined'&&shipWorld;
+ return world?{unit:3,x:world.bounds.left,y:world.bounds.top}:{unit:1,x:0,y:0};
+}
+function ishBlockedBox(cx,cy,half,grid){
+ const {unit,x,y}=grid,eps=1e-7;
+ const x0=Math.floor((cx-half-eps-x)/unit),x1=Math.floor((cx+half+eps-x)/unit);
+ const y0=Math.floor((cy-half-eps-y)/unit),y1=Math.floor((cy+half+eps-y)/unit);
+ for(let iy=y0;iy<=y1;iy++)for(let ix=x0;ix<=x1;ix++){
+  if(!blocked(x+(ix+.5)*unit,y+(iy+.5)*unit,2))return false;
+ }
+ return true;
+}
+function ishCellPossible(q,cx,cy,half,grid){
+ const dx=cx-q.x,dy=cy-q.y,d=Math.hypot(dx,dy),delta=Math.SQRT2*half+1e-7;
+ const minN=Math.max(1,Math.ceil(Math.max(0,d-delta)/8)),maxN=Math.max(1,Math.ceil((d+delta)/8));
+ const middle=Math.max(1,Math.ceil(d/8));
+ // Check the center endpoint's sample count first; a clear path immediately
+ // retains the whole cell. Adjacent counts matter at stair-step boundaries.
+ const allBlocked=n=>{
+  for(let j=1;j<=n;j++){
+   const f=j/n,x=q.x+dx*f,y=q.y+dy*f;
+   if(blocked(x,y,2)&&ishBlockedBox(x,y,half*f,grid))return true;
+  }
+  return false;
+ };
+ if(!allBlocked(middle))return true;
+ for(let n=minN;n<=maxN;n++)if(n!==middle&&!allBlocked(n))return true;
+ return false;
+}
 function ishSight(q,r,beam=false){
  if(typeof blocked!=='function')return null;
- let entry=ishSightCache.get(q);if(entry)return entry;
- const count=beam?96:64,pts=[],origin=q;
- for(let i=0;i<=count;i++){
-  const local=beam?-Math.PI/2+i/count*Math.PI:i/count*Math.PI*2;
-  const a=beam?q.a+local:local,dx=Math.cos(a),dy=Math.sin(a);
-  const reach=beam?Math.min(q.length/Math.max(.0001,Math.cos(local)),r/Math.max(.0001,Math.abs(Math.sin(local)))):r;
-  const n=Math.max(1,Math.ceil(reach/8));let d=0;
-  for(let j=1;j<=n;j++){
-   const k=reach*j/n;if(blocked(origin.x+dx*k,origin.y+dy*k,2))break;d=k;
-  }
-  pts.push([origin.x+dx*d,origin.y+dy*d]);
+ const cached=ishSightCache.get(q);if(cached&&cached.r===r&&cached.beam===beam&&cached.length===q.length&&cached.a===q.a&&cached.x===q.x&&cached.y===q.y)return cached.spans;
+ const step=ISH_SIGHT_CELL,half=step/2,margin=Math.SQRT2*half,grid=ishCollisionGrid(),spans=[];
+ let left=q.x-r,right=q.x+r,top=q.y-r,bottom=q.y+r,dx=0,dy=0;
+ // A blocked-origin beam can have length 0 but hit a degenerate plane at d=0.
+ // Give that plane a 2-unit visual footprint; ordinary positive lengths remain exact.
+ const visualLength=beam?Math.max(2,q.length):0;
+ if(beam){
+  dx=Math.cos(q.a);dy=Math.sin(q.a);
+  const x1=q.x+dx*visualLength,y1=q.y+dy*visualLength;
+  left=Math.min(q.x,x1)-Math.abs(dy)*r;right=Math.max(q.x,x1)+Math.abs(dy)*r;
+  top=Math.min(q.y,y1)-Math.abs(dx)*r;bottom=Math.max(q.y,y1)+Math.abs(dx)*r;
  }
- entry=pts;ishSightCache.set(q,entry);return entry;
+ for(let y=Math.floor(top/step)*step;y<bottom;y+=step){
+  let start=null;
+  for(let x=Math.floor(left/step)*step;x<right;x+=step){
+   const cx=x+half,cy=y+half,vx=cx-q.x,vy=cy-q.y;
+   const along=vx*dx+vy*dy,across=vx*dy-vy*dx;
+   const within=beam?along>=-margin&&along<=visualLength+margin&&Math.abs(across)<=r+margin:Math.hypot(vx,vy)<=r+margin;
+   const keep=within&&ishCellPossible(q,cx,cy,half,grid);
+   if(keep){if(start===null)start=x}
+   else if(start!==null){spans.push([start,y,x-start,step]);start=null}
+  }
+  if(start!==null)spans.push([start,y,Math.ceil(right/step)*step-start,step]);
+ }
+ ishSightCache.set(q,{r,beam,length:q.length,a:q.a,x:q.x,y:q.y,spans});return spans;
 }
 function ishClipSight(q,r,beam=false){
- const pts=ishSight(q,r,beam);if(!pts?.length)return;
- ctx.beginPath();if(beam)ctx.moveTo(q.x,q.y);
- pts.forEach(([x,y],i)=>{if(beam||i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});
- ctx.closePath();ctx.clip();
+ const spans=ishSight(q,r,beam);if(spans===null)return;
+ ctx.beginPath();for(const box of spans)ctx.rect(...box);ctx.clip();
 }
 function ishMark(q,t,impact=false){
  const r=q.r+R,age=impact?t-q.at:0,contact=impact&&age<.077;
@@ -143,12 +188,12 @@ function ishMark(q,t,impact=false){
 function ishBeam(q,t,impact=false){
  const r=q.r+R,age=impact?t-q.at:0,contact=impact&&age<.073,charge=impact?1:clamp(1-q.left/q.total,0,1);
  const fade=impact?clamp(1-age/.32,0,1):1,parts=ishBeamParts();
- if(q.length<=0)return;
+ const length=Math.max(2,q.length);
  ctx.save();ishClipSight(q,r,true);ctx.translate(q.x,q.y);ctx.rotate(q.a);
- ctx.beginPath();ctx.rect(0,-r,q.length,r*2);ctx.clip();ctx.imageSmoothingEnabled=false;
- if(!impact||contact)ishFloor(0,-r,q.length,r*2,charge,impact);
+ ctx.beginPath();ctx.rect(0,-r,length,r*2);ctx.clip();ctx.imageSmoothingEnabled=false;
+ if(!impact||contact)ishFloor(0,-r,length,r*2,charge,impact);
  if(parts){
-  const reach=!impact?q.length*(.07+.93*ishEase(charge)):contact?q.length:q.length*(1-.82*ishEase((age-.073)/.247));
+  const reach=!impact?length*(.07+.93*ishEase(charge)):contact?length:length*(1-.82*ishEase((age-.073)/.247));
   const alpha=!impact?.13+.25*charge:contact?1:.82*fade;
   // Each source module retains its fixed world pixel size. Extend using repeat
   // count, not stretch; root stays on the physical origin, tip travels.

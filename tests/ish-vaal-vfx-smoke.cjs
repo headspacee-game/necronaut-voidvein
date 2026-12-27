@@ -67,6 +67,40 @@ run('globalThis.elderDraws=0;globalThis.miniDraws=0;drawIshVaalCast=()=>{elderDr
 assert.ok(run('elderDraws===1&&miniDraws===1'));
 console.log('Ish-Vaal exact phase counts, radii, delay, damage, beam wall reach, trajectories/gaps, mini isolation, impact and pause/reset/transition verified');
 
+// Real ship fixture regression (Astra): an angular polygon clipped a clear
+// target around the central wall because clearPath uses endpoint-dependent n.
+vm.runInContext(fs.readFileSync('web/ship-world.js','utf8'),env);
+run('blocked=realBlocked;clearPath=realClearPath;start("ship");globalThis.qFix={x:429,y:336,r:88};globalThis.pFix={x:373.7566,y:396.5984}');
+assert.equal(run('blocked(pFix.x,pFix.y,R)'),false);
+assert.ok(run('clearPath(qFix,pFix,2)&&dist(qFix,pFix)<103'));
+run('globalThis.inSight=(spans,p)=>spans.some(([x,y,w,h])=>p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h)');
+assert.ok(run('inSight(ishSight(qFix,103),pFix)'), 'actual fixture endpoint must be visible');
+for(const [dx,dy] of [[4,0],[-4,0],[0,4],[0,-4]]){
+ run('globalThis.nearFix={x:pFix.x+'+dx+',y:pFix.y+'+dy+'}');
+ if(run('!blocked(nearFix.x,nearFix.y,R)&&clearPath(qFix,nearFix,2)&&dist(qFix,nearFix)<103'))
+  assert.ok(run('inSight(ishSight(qFix,103),nearFix)'),'neighbor of fixture endpoint must be visible');
+}
+// Sample every three units on the real collision grid, with offsets to
+// exercise samples near integer/grid boundaries. Count the conservative
+// halo separately from actual danger; no valid endpoint may be hidden.
+run('globalThis.checkSight=(q,r,beam=false)=>{ const spans=ishSight(q,r,beam),reach=beam?q.length+r:r; let hit=0,hidden=0,occluded=0,halo=0; for(let y=q.y-reach+.37;y<=q.y+reach;y+=3)for(let x=q.x-reach+.61;x<=q.x+reach;x+=3){  const p={x,y};if(blocked(x,y,R))continue;  const dx=x-q.x,dy=y-q.y;  if(beam){const d=dx*q.dx+dy*q.dy;if(d<0||d>q.length||Math.abs(dx*q.dy-dy*q.dx)>=r)continue}  else if(Math.hypot(dx,dy)>=r)continue;  const actual=beam?beamHit(q,p):clearPath(q,p,2),shown=inSight(spans,p);  if(actual){hit++;if(!shown)hidden++}else{occluded++;if(shown)halo++} } return {hit,hidden,occluded,halo,spans:spans.length};}');
+run('globalThis.flatBeam={x:429,y:336,a:0,dx:1,dy:0,length:0,r:24,total:1.03,left:.8};globalThis.flatP={x:429,y:369}');
+assert.ok(run('beamHit(flatBeam,flatP)&&inSight(ishSight(flatBeam,39,true),flatP)'),'degenerate wall-blocked beam plane remains visible');
+const coverage=[];
+for(const q of [{x:429,y:336,r:88},{x:360,y:336,r:88},{x:465,y:390,r:59},{x:660,y:450,r:83}]){
+ coverage.push(json('checkSight('+JSON.stringify(q)+','+(q.r+15)+')'));
+}
+for(const angle of [0,.82,1.58,2.38,3.14,-2.36]){
+ coverage.push(json('(()=>{const q=bossBeam({x:429,y:336},'+angle+',24,520,1.03);return checkSight(q,39,true)})()'));
+}
+assert.ok(coverage.reduce((n,q)=>n+q.hit,0)>2000,'substantial reachable sample set');
+assert.ok(coverage.every(v=>v.hidden===0),'all physically hittable samples must remain visible '+JSON.stringify(coverage));
+const occ=coverage.reduce((n,v)=>n+v.occluded,0),halo=coverage.reduce((n,v)=>n+v.halo,0);
+assert.ok(occ>0&&halo<occ*.65,'conservative halo must not fill the whole occluded area '+JSON.stringify(coverage));
+// Collision mask is computed once for a committed geometry.
+assert.ok(run('ishSight(qFix,103)===ishSight(qFix,103)'));
+console.log('Ish-Vaal real fixture visibility sample coverage:',JSON.stringify({hits:coverage.reduce((n,q)=>n+q.hit,0),hidden:coverage.reduce((n,q)=>n+q.hidden,0),occluded:occ,halo,coverage}));
+
 // Isolated renderer: no full atlas scaling, lines, false geometry, or
 // per-frame remap. A full-size textured warning is distinct from strike.
 const marks=[],stack=[];
@@ -105,7 +139,7 @@ const beamCounts=[];for(const length of [96,480,516]){
 }
 assert.ok(beamCounts[0]<beamCounts[1]+1&&beamCounts[1]<=beamCounts[2]);
 marks.length=0;render('blocked=(x,y,r)=>x>=310;ishBeam({x:200,y:300,a:0,r:24,length:516,total:1.03,left:.51},1)');
-assert.ok(marks.filter(v=>v[0]==='point').every(v=>v[1]<310),'visibility mask stops at wall');
+assert.ok(render('ishSight({x:200,y:300,a:0,length:516},39,true).every(v=>v[0]+v[2]<=320)'),'conservative cells stop within one tile of the wall');
 render('blocked=()=>false');
 marks.length=0;render('ishVolley({x:400,y:400},1,{a:0,count:20,gaps:true,left:.34,total:.68})');fixed();assert.equal(images().length,15);
 marks.length=0;render('drawIshVaalProjectile({x:200,y:300,vx:255,vy:0,life:2.6},1)');fixed();assert.ok(images().every(v=>v[8]<30),'compact projectiles not oversized');
@@ -113,5 +147,5 @@ marks.length=0;render('drawIshVaalShotImpacts({ishShotFx:[{x:200,y:300,a:0,at:1}
 const png=fs.readFileSync('web/ish-vaal-vfx.png');assert.equal(png.readUInt32BE(16),480);assert.equal(png.readUInt32BE(20),640);
 assert.ok(png.includes(Buffer.from('tRNS'))||[4,6].includes(png[25]));
 assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/ish-vaal-vfx.png?v=190d137ish'));
-assert.ok(fs.readFileSync('web/index.html','utf8').includes('ish-vaal-vfx.js?v=190d137ish'));
+assert.ok(fs.readFileSync('web/index.html','utf8').includes('ish-vaal-vfx.js?v=190d138ishlos'));
 console.log('Ish-Vaal generated fragments, native scaling, no side lines, exact hazard clips, visibility, gaps, compact projectiles and precache verified');
