@@ -5,6 +5,7 @@ const ranking={
   valid(s){return /^[\p{L}\p{M}\p{N} _-]{2,20}$/u.test(s.trim().normalize('NFC'))},
   save(s){if(!this.valid(s))return false;this.nick=s.trim().normalize('NFC');try{localStorage.setItem('vv-nickname',this.nick)}catch{}return true},
   score(seconds,kills,won){return kills*100+seconds+(won?1000:0)},
+  validResult(r){const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;return int(r.seconds,0,21600)&&int(r.kills,0,20000)&&int(r.level,1,1000)&&typeof r.won==='boolean'&&(!r.won||r.seconds>=180)},
   async get(){const res=await fetch('/api/leaderboard',{cache:'no-store'});if(!res.ok)throw Error('Рейтинг недоступен');return(await res.json()).entries},
-  async submit(r){const res=await fetch('/api/leaderboard',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...r,build:'0.19.0-dev.1-escape'})});if(res.status===409){const e=Error('Сборка устарела');e.code='BUILD_OUTDATED';throw e}if(!res.ok)throw Error('Результат не сохранён');return await res.json()}
+  async submit(r){if(!this.validResult(r)){const e=Error('Некорректные данные результата');e.code='INVALID_RESULT';throw e}const res=await fetch('/api/leaderboard',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...r,build:'0.19.0-dev.1-escape'})});if(res.status===409){const e=Error('Сборка устарела');e.code='BUILD_OUTDATED';throw e}if([400,413,415].includes(res.status)){const e=Error('Некорректные данные результата');e.code='INVALID_RESULT';throw e}if(!res.ok)throw Error('Результат не сохранён');return await res.json()}
 };ranking.init();

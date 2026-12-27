@@ -54,6 +54,24 @@ const escape={...a,build:'0.19.0-dev.1-escape',kills:50,seconds:370,won:true};
  assert.equal((await req('/api/leaderboard',escape,{referer:'https://example.test/v165/'})).status,409);
  assert.ok((await (await req('/api/leaderboard')).json()).entries.some(row=>row.nickname==='Legacy'&&row.score===1234));
  console.log('EH-009: outdated/missing build and archive referers rejected; historical scores unchanged; archive results read-only');
+// Exact legal Astra trace plus independent kill/level/time boundaries and win-first retention.
+const farm={...escape,playerId:'44444444-4444-4444-4444-444444444444',nickname:'Farm',seconds:2405,kills:1336,level:101,won:false};
+assert.equal((await submit(farm)).score,136005);
+for(const [field,values] of [['level',[100,101,1000,1001]],['kills',[1500,1501,20000,20001]],['seconds',[21599,21600,21601]]])for(const value of values){const res=await req('/api/leaderboard',{...farm,[field]:value});assert.equal(res.status,value>({level:1000,kills:20000,seconds:21600}[field])?400:200)}
+const farmBest=(await submit({...farm,kills:20000})).best;assert.equal(farmBest.won,0);
+const win={...farm,seconds:284,kills:114,level:15,won:true};const won=await submit(win);assert.equal(won.recordUpdated,true);assert.equal(won.best.won,1);assert.equal(won.best.score,12684);
+const lost=await submit({...farm,kills:20000});assert.equal(lost.recordUpdated,false);assert.equal(lost.best.score,12684);assert.equal(lost.best.won,1);
+const longLoss={...farm,playerId:'55555555-5555-5555-5555-555555555555',nickname:'Long Farm',kills:20000};await submit(longLoss);
+const ranked=(await(await req('/api/leaderboard')).json()).entries;assert.ok(ranked.indexOf(ranked.find(x=>x.nickname==='Farm'))<ranked.indexOf(ranked.find(x=>x.nickname==='Long Farm')));
+assert.equal((await req('/api/leaderboard',{...farm,build:'0.19.0-dev.1',seconds:300})).status,400);
+console.log('DEV1.31: long legal results, independent boundaries, victory priority, historical records and legacy validation passed');
+const {createContext,runInContext}=await import('node:vm');
+let status=200,requests=0;const clientEnv=createContext({localStorage:{getItem:k=>k==='vv-player'?a.playerId:''},crypto:{randomUUID:()=>a.playerId},fetch:async()=>{requests++;return {status,ok:status===200,json:async()=>({score:1,best:{score:1,won:0}})}}});
+runInContext(await readFile('web/leaderboard.js','utf8'),clientEnv);const client=runInContext('ranking',clientEnv);
+assert.ok(client.validResult(farm));assert.ok(client.validResult({...farm,kills:1501,level:101}));assert.ok(client.validResult({...farm,kills:20000,level:1000,seconds:21600}));assert.ok(!client.validResult({...farm,kills:20001}));
+await assert.rejects(client.submit({...farm,seconds:21601}),{code:'INVALID_RESULT'});assert.equal(requests,0);status=400;await assert.rejects(client.submit(farm),{code:'INVALID_RESULT'});status=409;await assert.rejects(client.submit(farm),{code:'BUILD_OUTDATED'});status=503;await assert.rejects(client.submit(farm),e=>!e.code);
+
+
 const manifestResponse=await req('/manifest.webmanifest');
 assert.match(manifestResponse.headers.get('content-type'),/^application\/manifest\+json/);
 const manifest=await manifestResponse.json();assert.equal(manifest.start_url,'/');assert.equal(manifest.name,'NECRONAUT: VOIDVEIN');

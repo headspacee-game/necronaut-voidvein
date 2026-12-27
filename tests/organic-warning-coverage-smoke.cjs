@@ -51,19 +51,17 @@ run(`{globalThis.sweepCoverage=[];
 const sweep=run('sweepCoverage');assert.ok(sweep.slice(1).every(q=>q.hidden===0),JSON.stringify(sweep.filter(q=>q.hidden)));assert.ok(sweep.slice(1).reduce((n,q)=>n+q.hit,0)>10000);assert.ok(sweep.slice(1).some(q=>q.wallStops>0));console.log('Real swept capsule coverage',JSON.stringify({repro:sweep[0],hits:sweep.slice(1).reduce((n,q)=>n+q.hit,0),wallStops:sweep.slice(1).reduce((n,q)=>n+q.wallStops,0),hidden:0}));
 
 run(`{globalThis.fanCoverage=[];const o=shipWorld.point(0,{x:660,y:450});
- for(const [t,wind,recoil,expected] of [[74.1,.68,0,1],[74.32,.68,0,3],[74.4,.68,0,3],[74.30,.68,0,3],[75,.68,0,3],[74.1,.68,74.55,3]]){
-  const e={...o,kind:'spitter',special:'spitter',r:17,state:'windup',wind,windTotal:.68,attackDir:0,cd:0,recoilUntil:recoil};
-  game.t=t;game.hostileShots=[];const paths=enemyAttackPaths(e,game),initial=paths.length;if(initial!==expected)throw Error('fan warning '+t+' '+initial);
-  // Pause is game time frozen; repeated reads must not mutate progress or paths.
+ for(const dt of [1/60,1/40])for(const t of [74.27,74.292,74.299,74.30,74.32,74.4,75.03])for(const recoil of [0,74.55]){
+  const e={...o,kind:'spitter',special:'spitter',r:17,state:'chase',attackDir:0,cd:0};
+  Object.assign(game.p,{x:o.x+226,y:o.y});game.t=t;game.hostileShots=[];specialEnemy(e,game,dt);
+  if(e.state!=='windup')throw Error('not committed');
+  const wind=e.wind,paths=enemyAttackPaths(e,game),initial=paths.length,expected=t+wind>=75?3:1;
+  if(initial!==expected)throw Error('fan warning '+t+' '+initial);
   if(enemyAttackPaths(e,game)!==paths||e.wind!==wind||game.t!==t)throw Error('warning advanced paused state');
-  while(e.state==='windup'){game.t+=.025;if(!reactionStep(e,game,.025))specialEnemy(e,game,.025)}
-  const actual=game.hostileShots.length;if(initial<actual)throw Error('unwarned fan '+t+' '+initial+' '+actual);
-  if(actual!==((game.t>=75)?3:1))throw Error('actual projectile count changed');
-  fanCoverage.push({t,wind,recoil,initial,actual,release:game.t})
+  if(recoil){e.recoilUntil=recoil;e.stunUntil=recoil-.03;}
+  let count=0;while(e.state==='windup'&&count++<200){game.t+=dt;if(!reactionStep(e,game,dt))specialEnemy(e,game,dt);if(e.state==='windup'&&enemyAttackPaths(e,game).length!==initial)throw Error('warning changed mid windup')}
+  const actual=game.hostileShots.length;if(initial!==actual||game.hostileShots.some(q=>q.damage!==16))throw Error('warning/attack mismatch '+t+' '+initial+' '+actual);
+  fanCoverage.push({t,dt,recoil,initial,actual,release:game.t})
  }
- // Recoil acquired during windup invalidates cached single lane immediately.
- const e={...o,special:'spitter',kind:'spitter',state:'windup',wind:.68,r:17,attackDir:0};game.t=74.1;
- if(enemyAttackPaths(e,game).length!==1)throw Error('early warning');
- e.recoilUntil=74.55;if(enemyAttackPaths(e,game).length!==3)throw Error('recoil not updating fan');
 }`);
-console.log('Spit fan release-time warning coverage',JSON.stringify(run('fanCoverage')));
+console.log('Spit fan committed warning coverage',JSON.stringify(run('fanCoverage')));

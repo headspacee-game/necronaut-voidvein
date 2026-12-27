@@ -67,5 +67,8 @@ function fixture(folder='web'){
  pending[6].resolve({score:200,best:null});await flush();
  assert.match(run('game.scoreBox').children[1].textContent,/Не удалось сохранить/);
  assert.equal(run('game.scoreBox').children[2].hidden,false);
+ run('start();finish(false)');pending[7].resolve({score:200000,best:{score:12000,won:1},recordUpdated:false});await flush();assert.match(run('game.scoreBox').children[1].textContent,/эвакуации сохранён/);assert.equal(run('game.scoreBox').children[2].hidden,true);
+ run('start();finish(false)');pending[8].reject(Object.assign(Error('invalid'),{code:'INVALID_RESULT'}));await flush();assert.match(run('game.scoreBox').children[1].textContent,/границ рейтинга/);assert.equal(run('game.scoreBox').children[2].hidden,true);
+ run('start();game.rifle=5;game.shotgun=5;game.mutations.eye=1;game.mutations.flesh=1');assert.match(run('equipment(game)'),/0,4 с/);assert.match(run('equipment(game)'),/7 пробивающих/);assert.doesNotMatch(run('equipment(game)'),/0,5 с|5 дробин/);
  console.log('EH-011: new, lower, equal, legacy response and malformed response feedback passed');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,6 +1,6 @@
 const ASSETS = __ASSETS__;
 const SURVIVAL_BUILD='0.19.0-dev.1',ESCAPE_BUILD='0.19.0-dev.1-escape';
-const ESCAPE_RECORD_MAX_SECONDS=21600,ESCAPE_RECORD_MIN_WIN_SECONDS=180;
+const ESCAPE_RECORD_MAX_SECONDS=21600,ESCAPE_RECORD_MIN_WIN_SECONDS=180,ESCAPE_RECORD_MAX_KILLS=20000,ESCAPE_RECORD_MAX_LEVEL=1000;
 const headers={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const playerPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -10,7 +10,7 @@ function validate(v){
  if(!v||typeof v!=='object'||typeof v.playerId!=='string'||!playerPattern.test(v.playerId)||typeof v.nickname!=='string')return null;
  const nickname=v.nickname.trim().normalize('NFC');
  const escape=v.build===ESCAPE_BUILD;
- if(!namePattern.test(nickname)||!int(v.seconds,0,escape?ESCAPE_RECORD_MAX_SECONDS:300)||!int(v.kills,0,1500)||!int(v.level,1,100)||typeof v.won!=='boolean'||(v.won&&(escape?v.seconds<ESCAPE_RECORD_MIN_WIN_SECONDS:v.seconds!==300)))return null;
+ if(!namePattern.test(nickname)||!int(v.seconds,0,escape?ESCAPE_RECORD_MAX_SECONDS:300)||!int(v.kills,0,escape?ESCAPE_RECORD_MAX_KILLS:1500)||!int(v.level,1,escape?ESCAPE_RECORD_MAX_LEVEL:100)||typeof v.won!=='boolean'||(v.won&&(escape?v.seconds<ESCAPE_RECORD_MIN_WIN_SECONDS:v.seconds!==300)))return null;
  return {playerId:v.playerId,nickname,seconds:v.seconds,kills:v.kills,level:v.level,won:v.won,score:v.kills*100+v.seconds+(v.won?1000:0)};
 }
 export default {
@@ -20,7 +20,7 @@ export default {
       if(!env.DB)return json({error:'Таблица временно недоступна'},503);
       try{
         if(request.method==='GET'){
-          const {results}=await env.DB.prepare('SELECT nickname,score,seconds,kills,level,won FROM leaderboard ORDER BY score DESC, kills DESC, seconds DESC, level DESC, updated_at ASC, player_id ASC LIMIT 50').all();
+          const {results}=await env.DB.prepare('SELECT nickname,score,seconds,kills,level,won FROM leaderboard ORDER BY won DESC, score DESC, kills DESC, seconds DESC, level DESC, updated_at ASC, player_id ASC LIMIT 50').all();
           return json({entries:results});
         }
         if(request.method==='POST'){
@@ -32,8 +32,8 @@ export default {
           let archive=false;
           if(referer){try{const from=new URL(referer);archive=from.origin===url.origin&&!['/','/index.html'].includes(from.pathname)}catch{}}
           if(archive||![SURVIVAL_BUILD,ESCAPE_BUILD].includes(payload?.build))return json({error:'Сборка не участвует в рейтинге',code:'BUILD_OUTDATED'},409);
-          const v=validate(payload);if(!v)return json({error:'Некорректные данные результата'},400);
-          const write=await env.DB.prepare('INSERT INTO leaderboard (player_id,nickname,score,seconds,kills,level,won) VALUES (?,?,?,?,?,?,?) ON CONFLICT(player_id) DO UPDATE SET nickname=excluded.nickname,score=excluded.score,seconds=excluded.seconds,kills=excluded.kills,level=excluded.level,won=excluded.won,updated_at=CURRENT_TIMESTAMP WHERE excluded.score>leaderboard.score').bind(v.playerId,v.nickname,v.score,v.seconds,v.kills,v.level,v.won?1:0).run();
+          const v=validate(payload);if(!v)return json({error:'Некорректные данные результата',code:'INVALID_RESULT'},400);
+          const write=await env.DB.prepare('INSERT INTO leaderboard (player_id,nickname,score,seconds,kills,level,won) VALUES (?,?,?,?,?,?,?) ON CONFLICT(player_id) DO UPDATE SET nickname=excluded.nickname,score=excluded.score,seconds=excluded.seconds,kills=excluded.kills,level=excluded.level,won=excluded.won,updated_at=CURRENT_TIMESTAMP WHERE excluded.won>leaderboard.won OR (excluded.won=leaderboard.won AND excluded.score>leaderboard.score)').bind(v.playerId,v.nickname,v.score,v.seconds,v.kills,v.level,v.won?1:0).run();
           const best=await env.DB.prepare('SELECT nickname,score,seconds,kills,level,won FROM leaderboard WHERE player_id=?').bind(v.playerId).first();
           // D1 returns meta.changes; the local SQLite adapter returns changes.
           const recordUpdated=(write.meta?.changes??write.changes)>0;
