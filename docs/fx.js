@@ -43,8 +43,67 @@ function pixelRing(x,y,r,c,alpha=1,thick=3,phase=0,pen=ctx){
  }
  pen.restore()
 }
+// Approved generated pixel-art sprites: each cell is cropped to its alpha bounds.
+const rangedWeaponArt=typeof Image==='function'?new Image():null;
+if(rangedWeaponArt)rangedWeaponArt.src='ranged-weapon-vfx.png?v=190d145dev127';
+const rangedCrops=[[23,35,114,111],[18,27,125,124],[22,67,122,61],[7,56,146,60],[7,70,146,42],[10,71,142,40]];
+function rangedStamp(i,x,y,a,w,h,alpha){
+ if(!rangedWeaponArt?.complete||!rangedWeaponArt.naturalWidth)return false;
+ const [sx,sy,sw,sh]=rangedCrops[i];ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a);
+ ctx.drawImage(rangedWeaponArt,sx+(i%3)*160,sy+Math.floor(i/3)*160,sw,sh,-w/2,-h/2,w,h);ctx.restore();return true
+}
+function drawTidalWave(q,g){
+ const c=RANGED_WEAPONS,rad=q.rad,fade=rad>=c.waveRange?Math.max(0,Math.min(1,q.life/c.waveTail)):1;
+ if(rad<2||fade<=0)return;const n=Math.max(8,Math.ceil(2*Math.PI*rad/28));
+ // Native-scale fragments tile the moving leading edge; no enlarged bitmap ring.
+ ctx.save();ctx.beginPath();ctx.arc(q.x,q.y,rad+2,0,Math.PI*2);ctx.arc(q.x,q.y,Math.max(0,rad-24),0,Math.PI*2,true);ctx.clip();
+ // Reuse the conservative cached engine-aligned LOS mask once per fixed wave origin. It clips whole crests, not just their center rays.
+ const hasMask=typeof ishClipSight==='function';if(hasMask)ishClipSight(q,c.waveRange+2);
+ for(let j=0;j<n;j++){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-9),y=q.y+Math.sin(a)*(rad-9);
+  if(!hasMask&&!clearPath(q,{x:q.x+Math.cos(a)*rad,y:q.y+Math.sin(a)*rad},2))continue;
+  if(!rangedStamp(j%3===0?4:3,x,y,a+Math.PI/2,43,j%3===0?16:21,fade))fxSprite('shard',x,y,1.3,a+Math.PI/2,'arc',fade*.85);
+ }
+ if(rad>=c.waveRange)for(let j=0;j<n;j+=3){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-7),y=q.y+Math.sin(a)*(rad-7);if(clearPath(q,{x,y},2))rangedStamp(5,x,y,a+Math.PI/2,25,8,fade*.45)}
+ ctx.restore();
+}
+// Straight native sword silhouettes (separate generated atlas; the tidal atlas
+// and its rendering remain untouched). A brief local manifestation precedes
+// each actual sweep; no projected disc, crescent, or orbital return trail.
+const bladeDistinctionArt=typeof Image==='function'?new Image():null;
+if(bladeDistinctionArt)bladeDistinctionArt.src='blade-distinction.png?v=190d147bladearea';
+const bladeCrops=[[8,65,139,34],[3,58,153,45],[9,67,143,28]];
+function bladeStamp(i,x,y,a,w,alpha){
+ if(!bladeDistinctionArt?.complete||!bladeDistinctionArt.naturalWidth)return false;
+ const [sx,sy,sw,sh]=bladeCrops[i];ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a);
+ const h=w*sh/sw;ctx.drawImage(bladeDistinctionArt,sx+i*160,sy,sw,sh,-w/2,-h/2,w,h);ctx.restore();return true
+}
+function drawRangedBlades(g){
+ const f=g.bladeFlight;if(!f)return;
+ const c=RANGED_WEAPONS,q=f.active,age=g.t-f.at,beatAge=age-f.beat*c.bladeBeat;
+ if(!q||!q.valid)return;
+ ctx.save();if(typeof ishClipSight==='function')ishClipSight(f,c.bladeLane+c.bladeReach+4);
+ const width=c.bladeHalf*2;
+ // Other blades remain briefly manifested at their local starting positions,
+ // with much lower intensity; only the one crossing the lane actually strikes.
+ for(let i=0;i<f.blades.length;i++){
+  if(i===f.beat%f.blades.length)continue;
+  const a=f.blades[i].a,lane=f.blades[i].lane;if(!lane?.valid)continue;
+  const p=bladeSpace(f,a,lane.start),alpha=.47+.12*Math.sin(age*5+i*2);
+  bladeStamp(f.evo?1:0,p.x,p.y,a,width,alpha);
+ }
+ const p=bladeSpace(f,q.a,q.offset);
+ let alpha=q.phase==='windup'?Math.min(1,.25+beatAge/c.bladeWindup*.75):q.phase==='fade'?Math.max(0,1-(beatAge-c.bladeWindup-c.bladeStrike)/(c.bladeBeat-c.bladeWindup-c.bladeStrike)):1;
+ if(q.phase==='strike'||q.phase==='fade'){
+  const tail=bladeSpace(f,q.a,Math.max(q.start,q.offset-14));
+  bladeStamp(2,tail.x,tail.y,q.a,width+12,alpha*.95);
+ }
+ if(!bladeStamp(f.evo?1:0,p.x,p.y,q.a,width,alpha))fxSprite('bone',p.x,p.y,3,q.a,'bone',alpha);
+ else if(q.phase==='strike'){ctx.save();ctx.globalCompositeOperation='screen';bladeStamp(f.evo?1:0,p.x,p.y,q.a,width,.45);ctx.restore()}
+ ctx.restore();
+}
 function drawPulseRings(g){
  for(const r of g.rings){
+  if(r.tidal){drawTidalWave(r,g);continue}
   const f=1-r.life/.45,rad=(r.r||115)*f;
   pixelRing(r.x,r.y,rad,'#529488',1-f,6);
   pixelRing(r.x,r.y,rad-5,'#b5e7d7',1-f,3);
@@ -62,6 +121,7 @@ function electric(x,y,tx,ty,phase,alpha){
 }
 
 function drawElectricalArc(a,t){
+ if(typeof drawGeneratedElectricalArc==='function'&&drawGeneratedElectricalArc(a,t))return;
  const x=a.x,y=a.y+(a.sourceOffset??-24),tx=a.tx,ty=a.ty+(a.hitOffset??-10);
  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy),nx=len>0?-dy/len:0,ny=len>0?dx/len:1;
  const remaining=clamp(a.life/(a.duration??.42),0,1),life=Math.min(1,remaining/.68),phase=Math.floor(t*23),seed=x*.081+y*.037+tx*.057+ty*.023;
@@ -103,13 +163,13 @@ function arcPixels(a,b,width,alpha,color){
 }
 
 function drawExtras(g){
- for(const q of orbit(g)){fxSprite('blade',q.x,q.y-11,3,q.a+Math.PI/2,evolved(g,'blades')?'voidrail':'blade');
-  fxSprite('blade',g.p.x+84*Math.cos(q.a-.23),g.p.y+84*Math.sin(q.a-.23)-11,2,q.a+1.3,'disc',.28)}
- for(const d of g.discs){fxSprite('disc',d.x,d.y-17,3,g.t*14);fxSprite('disc',d.x,d.y-17,1.3,-g.t*12,'voidrail')}
+ drawRangedBlades(g);
+ for(const d of g.discs){if(typeof drawNewDisc==='function'&&drawNewDisc(d,g))continue;fxSprite('disc',d.x,d.y-17,3,g.t*14);fxSprite('disc',d.x,d.y-17,1.3,-g.t*12,'voidrail')}
  for(const a of g.arcs)drawElectricalArc(a,g.t);
  for(const f of g.effects){
   if(f.k==='lash'||f.k==='abyss'){drawOrganicLash(f,g.t);continue}
   if(f.k==='flame'){
+   if(typeof drawNewFlame==='function'&&drawNewFlame(f,g))continue;
    const life=(f.until-g.t)/.23,age=1-life;
    for(let i=0;i<30;i++){
     const j=(i*.618+age*.9)%1,angle=f.a+Math.sin(i*53)*.36*j,r=20+(f.range-20)*j,x=f.x+Math.cos(angle)*r,y=f.y-20+Math.sin(angle)*r;
@@ -124,18 +184,25 @@ function projectiles(){
  if(typeof drawIshVaalShotImpacts==='function')drawIshVaalShotImpacts(g,g.t);
  drawExtras(g);
  for(const b of g.shots){
+  if(typeof drawNewBullet==='function'&&drawNewBullet(b,g))continue;
   const a=Math.atan2(b.vy,b.vx),key=b.pellet?(b.pierce?'bone':'pellet'):(b.pierce?'voidrail':'rail');
   fxSprite(key,b.x,b.y-30,b.pellet?1.65:2.3,a);
   if(!b.pellet){fxSprite(key,b.x-Math.cos(a)*15,b.y-30-Math.sin(a)*15,1.55,a,key,.3)}
  }
  for(const f of g.flashes){
+  if(typeof drawNewMuzzle==='function'&&drawNewMuzzle(f,g))continue;
   const u=(g.t-f.at)/f.life,shot=f.kind==='shotgun',pal=f.evo?'voidrail':'flash';
   if(u<.65)fxSprite('flash',f.x,f.y,(shot?4.5:3)*(1-u*.65),f.a,pal,1-u);
   fxSprite('smoke',f.x+Math.cos(f.a)*22*u,f.y+Math.sin(f.a)*22*u,1+u*4,f.a,'smoke',u*(1-u)*1.2);
  }
  const contactAccents=new Set();
  for(const f of g.impacts){
-  const u=(g.t-f.at)/f.life,pal=f.kind==='coil'?'arc':(f.kind==='abyss'||f.kind==='lash')?'shard':f.kind==='flame'?'flame':'spark';
+  const u=(g.t-f.at)/f.life;
+  if(typeof projectileFrames==='function'&&projectileFrames()&&['rifle','shotgun','disc','flame'].includes(f.kind)){
+   const key=f.kind+':'+Math.round(f.x/8)+':'+Math.round(f.y/8)+':'+Math.floor(f.at/.055);
+   if(!contactAccents.has(key)){contactAccents.add(key);drawNewContact(f,u,g)}continue;
+  }
+  const pal=f.kind==='coil'?'arc':(f.kind==='abyss'||f.kind==='lash')?'shard':f.kind==='flame'?'flame':'spark';
   if(u<.8)fxSprite('spark',f.x,f.y,(f.kind==='shotgun'?3:2)*(1+u*.5),f.angle,pal,1-u);
   for(let i=0;i<4;i++){const a=f.angle+(i-1.5)*.55,rad=u*(12+i*4);rect(f.x+Math.cos(a)*rad,f.y+Math.sin(a)*rad,2,2,f.color)}
   if(['rifle','shotgun','disc','blades','pulse','flame'].includes(f.kind)){
@@ -143,6 +210,7 @@ function projectiles(){
    if(!contactAccents.has(key)){contactAccents.add(key);if(typeof drawCombatHitAccent==='function')drawCombatHitAccent(f,u);else drawHitAccent(f,u)}
   }
  }
+ if(typeof drawNewBurn==='function')for(const e of g.enemies)drawNewBurn(e,g);
  for(const e of g.enemies)if(e.stunUntil>g.t){const t=g.t;for(let i=0;i<3;i++){let a=t*11+i*2.1;fxSprite('spark',e.x+Math.cos(a)*14,e.y-25+Math.sin(a)*7,1.4,a,'arc',.85)}}
  for(const a of g.particles){ctx.globalAlpha=Math.min(1,a.life*3);rect(a.x,a.y,3,3,a.color)}ctx.globalAlpha=1;
 }
@@ -208,15 +276,16 @@ function drawEnemyWarning(e,g){
  const f=clamp(1-e.wind/(e.windTotal|| (e.special==='charger'?.75:.68)),0,1),charge=e.special==='charger'||e.kind==='shellback';
 
  for(const {a,dx,dy,start,length,r} of enemyAttackPaths(e,g)){
-  if(length<=start)continue;
+  if(length<start||(length===start&&typeof drawOrganicEnemyLane!=='function'))continue;
   const reach=length-start,radius=r+R;
   ctx.save();ctx.translate(e.x+dx*start,e.y+dy*start);ctx.rotate(a);
-  drawWarningLane(reach,radius,f,charge);
+  if(!(typeof drawOrganicEnemyLane==='function'&&drawOrganicEnemyLane(reach,radius,f,e.kind==='shellback'?'shellback':charge?'charger':'spitter',true))) {if(reach>0)drawWarningLane(reach,radius,f,charge);}
   ctx.restore()
  }
 }
 // The true attack is solid and bright; the decoy is translucent and lacks a boundary.
 function drawBestiaryWarning(e,g){
+ if(typeof drawOrganicBestiaryWarning==='function'&&drawOrganicBestiaryWarning(e,g))return;
  const f=clamp(1-e.wind/(e.windTotal||1),0,1),leech=e.kind==='leech';
  const marks=leech?[{x:e.x,y:e.y,r:e.attackRadius,fake:false}]:e.mirages??[];
  for(const q of marks){
@@ -242,6 +311,7 @@ function drawBestiaryWarning(e,g){
 }
 function drawShellGuard(e,g){
  if(e.stunUntil>g.t)return;
+ if(typeof drawOrganicShellGuard==='function'&&drawOrganicShellGuard(e,g))return;
  const r=e.r+R+5,dir=e.dir||0,hit=e.guardUntil>g.t;
  ctx.save();ctx.globalAlpha=hit?1:.72;
  for(let i=0;i<=26;i++){
@@ -283,8 +353,9 @@ function enemyChargeBody(e,t){
 }
 function drawBossCast(b,t){
  if(b.elder&&typeof drawIshVaalCast==='function'&&drawIshVaalCast(b,t))return;
- for(const q of b.marks??[])drawVoidMark({...q,r:q.r+R},t,true);
+ for(const q of b.marks??[]){if(!b.elder&&typeof drawOrganicMiniMark==='function'&&drawOrganicMiniMark(b,q,t))continue;drawVoidMark({...q,r:q.r+R},t,true)}
  for(const q of b.lanes??[]){
+  if(!b.elder&&typeof drawOrganicMiniLane==='function'&&drawOrganicMiniLane(b,q,t))continue;
   const f=clamp(1-q.left/q.total,0,1),r=q.r+R;
   ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.a);
   ctx.fillStyle='#7b4b9e';ctx.globalAlpha=.36+f*.24;ctx.fillRect(0,-r,q.length,r*2);
@@ -300,7 +371,7 @@ function drawBossCast(b,t){
  }
  if(b.volley){
   const v=b.volley,f=clamp(1-v.left/v.total,0,1);
-  pixelRing(b.x,b.y,65+18*f,'#dcb9f2',.65+f*.3,4);
+  if(!(!b.elder&&typeof drawOrganicMiniVolley==='function'&&drawOrganicMiniVolley(b,v,f)))pixelRing(b.x,b.y,65+18*f,'#dcb9f2',.65+f*.3,4);
   for(let j=0;j<v.count;j++){
    if(v.gaps&&j%4===2)continue;
    const a=v.a+(v.fan?(j-(v.count-1)/2)*.23:j*2*Math.PI/v.count);
@@ -343,6 +414,7 @@ function drawVoidMark(q,t,elder,pen=ctx){
 // The damage is instantaneous. Show full contact immediately, then recoil into the root;
 // no cosmetic projectile delay or changes to the hit event.
 function drawOrganicLash(f,t){
+ if(typeof drawGeneratedOrganicLash==='function'&&drawGeneratedOrganicLash(f,t))return;
  const duration=f.duration??(f.k==='lash'?.70:.68),u=clamp((t-(f.at??f.until-duration))/duration,0,1);
  if(u>=1)return;
  const mutant=f.k==='lash',y=f.y-(mutant?22:30),ty=f.ty+(f.hitOffset??-10);

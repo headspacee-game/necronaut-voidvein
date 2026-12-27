@@ -191,11 +191,14 @@ class AudioMixer {
     // Short, nonmusical tells on the existing game-effects bus. Ignore suspended
     // audio, muted controls, and repeated starts of the same type in a crowd.
     const c=this.ctx;if(!c||c.state!=='running'||this.scene!=='playing'||this.settings.master<=0||this.settings.effects<=0)return false;
-    if(kind!=='charge'&&kind!=='spit')return false;
+    if(kind!=='charge'&&kind!=='spit'&&kind!=='melee')return false;
     const now=c.currentTime;if(now<(this.cueUntil[kind]??0))return false;
     this.cueUntil[kind]=now+.22;
     const gain=Math.max(.48,1-Math.max(0,distance)/700),t=o=>this.tone({...o,vol:o.vol*gain}),h=o=>this.hiss({...o,vol:o.vol*gain,startOffset:0});
-    if(kind==='charge'){
+    if(kind==='melee'){
+      t({f:190,to:105,len:.13,vol:.055,type:'triangle',attack:.018});
+      h({f:780,len:.085,vol:.035});
+    }else if(kind==='charge'){
       // Low mechanical compression, rising tension, short dry latch.
       t({f:125,to:255,len:.29,vol:.09,type:'triangle',attack:.035});
       h({f:540,len:.15,vol:.065});

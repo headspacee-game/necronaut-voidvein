@@ -2,19 +2,19 @@
 
 const fieldGuide={
  enemies:[
-  {id:'grunt',name:'Заражённый',sprite:'fast0',detail:'Преследует в ближнем бою. Опасен в группе, когда перекрывает путь к выходу.',advice:'Двигайтесь по дуге и не давайте группе окружить вас.'},
-  {id:'fast',name:'Бегун',sprite:'run10',detail:'Мелкий заражённый с быстрым сближением. Часто догоняет раньше основной группы.',advice:'Оставляйте место для рывка и используйте отталкивание.'},
+  {id:'grunt',name:'Заражённый',sprite:'fast0',detail:'Преследует в ближнем бою и замахивается перед размашистым ударом.',advice:'Двигайтесь по дуге и не давайте группе окружить вас.'},
+  {id:'fast',name:'Бегун',sprite:'run10',detail:'Мелкий заражённый: быстро сближается, затем совершает короткий прыжок вперёд.',advice:'Оставляйте место для рывка и используйте отталкивание.'},
   {id:'charger',name:'Таранщик',sprite:'run20',detail:'Пригибается, отмечает линию атаки и бросается по ней.',advice:'Сместитесь поперёк намеченной линии до начала рывка.'},
   {id:'spitter',name:'Плюющийся',sprite:'spit0',detail:'Держит дистанцию и выпускает кислоту. Позже стреляет веером из трёх сгустков.',advice:'Уходите вбок после предупреждения. После гибели взрывается и оставляет опасную кислоту на 4,5 секунды.'},
   {id:'leech',name:'Паразит',sprite:'beast00',detail:'Заряжает бирюзовый круг. Удар вблизи отнимает здоровье и рассудок.',advice:'Выйдите из круга или пересеките его рывком.'},
   {id:'shellback',name:'Панцирник',sprite:'beast10',detail:'Лобовая броня гасит тяжёлые удары. После тарана ненадолго открывает спину.',advice:'Пропустите таран и атакуйте сбоку или со спины.'},
   {id:'whisperer',name:'Шепчущий',sprite:'beast20',detail:'Ставит настоящую фиолетовую метку среди тусклых копий. Попадание бьёт по здоровью и рассудку.',advice:'Следите за сплошным кругом и выходите из него.'},
-  {id:'carrier',name:'Носитель',sprite:'beast30',detail:'Идёт короткими рывками. После гибели рядом могут вылупиться мелкие паразиты.',advice:'Не стойте на месте гибели, если рядом много врагов.'},
-  {id:'brood',name:'Выводок',sprite:'beast01',detail:'Мелкие и быстрые паразиты, которых выпускает Носитель.',advice:'Группируйте их для удара по площади или отбрасывания.'},
-  {id:'jammer',name:'Глушитель',sprite:'jammer',frame:4,detail:'Фиолетовое кольцо предупреждает об импульсе. Попадание наносит урон и замедляет на 35%.',advice:'Выйдите из кольца, укройтесь за стеной или сорвите заряд оглушением.'},
+  {id:'carrier',name:'Носитель',sprite:'beast30',detail:'Идёт короткими рывками и наносит тяжёлый удар по площади. После гибели могут вылупиться паразиты.',advice:'Не стойте на месте гибели, если рядом много врагов.'},
+  {id:'brood',name:'Выводок',sprite:'beast01',detail:'Мелкие быстрые паразиты, которых выпускает Носитель. Перед укусом ненадолго останавливаются.',advice:'Группируйте их для удара по площади или отбрасывания.'},
+  {id:'jammer',name:'Глушитель',sprite:'jammer',frame:4,detail:'Фиолетовое кольцо предупреждает об импульсе. Попадание наносит урон и замедляет на 35%. Вблизи может разрядить корпус.',advice:'Выйдите из кольца, укройтесь за стеной или сорвите заряд оглушением.'},
   {id:'warden',name:'Страж',sprite:'mini00',detail:'Мини-босс с ударом по кругу и лучом. После победы открывает Медблок и Грузовой отсек.',advice:'Запомните границы круга и луча. После атаки используйте окно уязвимости.'},
   {id:'choir',name:'Хор',sprite:'mini10',detail:'Мини-босс с метками под игроком и веером снарядов. После победы открывает Реактор.',advice:'Меняйте направление перед срабатыванием меток и проходите между снарядами.'},
-  {id:'elder',name:'Иш-Ваал',sprite:'run32',detail:'Финальный босс обычного забега. Сменяет три фазы и открывает уязвимое ядро после атак.',advice:'Сохраняйте рывок для сложных связок и используйте паузы между атаками.'},
+  {id:'elder',name:'Иш-Ваал',sprite:'run32',detail:'Финальный босс обычного забега. Сменяет три фазы и открывает уязвимое ядро после атак.',advice:'Сохраняйте рывок для связок, используйте паузы и не соприкасайтесь с телом босса.'},
   {id:'phantom',name:'Фантом',detail:'Появляется при рассудке 50 и ниже, проходит сквозь переборки и наносит урон при контакте.',advice:'Уклонитесь или развейте его рывком.'},
   {id:'hunter',name:'Охотник',detail:'Появляется при нулевом рассудке и преследует сквозь стены.',advice:'Восстановите хотя бы немного рассудка, чтобы он исчез.'},
  ],
@@ -79,7 +79,7 @@ function fieldGuideCard(entry,section){
  art.height=144;
  art.setAttribute('role','img');
  art.setAttribute('aria-label',name);
- if(entry.sprite){
+ if(['phantom','hunter','rift','gravity','voidMark'].includes(entry.id)){art.dataset.mindPortrait=entry.id;paintMindPortrait(art)}else if(entry.sprite){
   art.dataset.sprite=entry.sprite;
   art.dataset.frame=entry.frame??'';
   paintGuideSprite(art);
@@ -109,6 +109,7 @@ function fieldGuideCard(entry,section){
 function refreshGuideSprites(){
  if(mode==='fieldGuide'){
   for(const portrait of panel.querySelectorAll('[data-sprite]'))paintGuideSprite(portrait);
+  for(const portrait of panel.querySelectorAll('[data-mind-portrait]'))paintMindPortrait(portrait);
  }
 }
 
@@ -127,11 +128,12 @@ function paintGuideSprite(portrait){
  pen.drawImage(image,frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,(portrait.width-w)/2,(portrait.height-h)/2,w,h);
 }
 
+function paintMindPortrait(art){const pen=art.getContext('2d'),id=art.dataset.mindPortrait;if(!pen)return;pen.save();pen.clearRect(0,0,art.width,art.height);pen.translate(96,72);if(id==='phantom'||id==='hunter'){const scale=id==='hunter'?1.30:1.6;pen.scale(scale,scale);drawMindGhost(pen,0,0,.18,id==='hunter')}else paintGuideHazard(pen,id);pen.restore()}
 function paintGuideHazard(pen,id){
  const t=2.4;
  if(id==='voidMark'){
   pen.scale(.82,.82);
-  drawVoidMark({x:0,y:0,r:72,left:.2},t,false,pen);
+  const q={x:0,y:0,r:72,left:.2};if(typeof mindMark!=='function'||!mindMark(q,t,pen))drawVoidMark(q,t,false,pen);
   return;
  }
  pen.scale(.57,.57);

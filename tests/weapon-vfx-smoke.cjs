@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 for(const dir of ['web','docs']){
- const life=dir==='web'?{coil:.60,abyss:.84,lash:.88}:{coil:.42,abyss:.68,lash:.70};
+ const life={coil:.60,abyss:.84,lash:.88};
  const marks=[],saved=[];
  const ctx={globalAlpha:1,save(){saved.push(this.globalAlpha)},restore(){this.globalAlpha=saved.pop()},
   setTransform(){},fillRect(...p){marks.push(['rect',...p])},beginPath(){},closePath(){},fill(){},
