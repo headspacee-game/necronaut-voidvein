@@ -87,11 +87,13 @@ class AudioMixer {
     // invocation (4), march (8), hollow response / break / build (8), climax (8), return (4).
     // Dry pitched layers; no noise, sawtooth wash, sampled music or random synthesis.
     const c=this.ctx,sr=Math.min(24000,c.sampleRate),beat=60/104,bars=32,N=Math.round(bars*4*beat*sr);
-    const buffer=c.createBuffer(1,N,sr),out=buffer.getChannelData(0),tau=Math.PI*2;
+    const buffer=c.createBuffer(1,N,sr),out=buffer.getChannelData(0),rhythm=new Float32Array(N),strikes=[],tau=Math.PI*2;
     const hz=m=>440*2**((m-69)/12);
     const tone=(b,len,m,amp,kind)=>{
       const start=Math.round(b*beat*sr),n=Math.min(N-start,Math.round(len*beat*sr)),f=hz(m),life=n/sr;
       if(n<=0)return;
+      const percussive=kind==='drum'||kind==='snare'||kind==='metal',bus=percussive?rhythm:out;
+      if(kind==='drum'||kind==='snare')strikes.push(start);
       for(let i=0;i<n;i++){
         const t=i/sr,p=tau*f*t,remain=life-t;let e=0,v=0;
         if(kind==='sub'){
@@ -99,14 +101,17 @@ class AudioMixer {
           // Gated bass at an audible octave, with body on small phone speakers.
           v=.37*Math.sin(p)+.34*Math.sin(2*p)+.20*Math.sin(3*p)+.09*Math.sin(4*p)
         }else if(kind==='drum'){
-          e=Math.min(1,t/.006,remain/.045)*Math.exp(-t*7.1);
+          e=Math.min(1,t/.0025,remain/.045)*Math.exp(-t*7.2);
           const sweep=tau*(54*t+72*(1-Math.exp(-t*24))/24);
-          v=.79*Math.sin(sweep)+.17*Math.sin(2*sweep)+.04*Math.sin(tau*245*t)*Math.exp(-t*34)
+          const mallet=(.46*Math.sin(tau*476*t)+.34*Math.sin(tau*731*t)+.20*Math.sin(tau*1129*t))*Math.exp(-t*32);
+          v=.66*Math.sin(sweep)+.13*Math.sin(2*sweep)+.64*mallet
         }else if(kind==='snare'){
-          e=Math.min(1,t/.006,remain/.05)*Math.exp(-t*8.8);
-          // Deep damped tom: slow downward body and a short, dark shell resonance.
-          const shell=tau*(122*t+37*(1-Math.exp(-t*21))/21);
-          v=.61*Math.sin(shell)+.21*Math.sin(shell*1.52)+.12*Math.sin(shell*2.15)+.06*Math.sin(tau*394*t)*Math.exp(-t*22)
+          e=Math.min(1,t/.0025,remain/.05)*Math.exp(-t*9.2);
+          // Deep resonant membrane, plus a dry wooden knock in the mobile speaker band.
+          // The inharmonic attack dies in tens of ms; no continuous hiss/noise.
+          const shell=tau*(152*t+37*(1-Math.exp(-t*23))/23);
+          const knock=(.35*Math.sin(tau*492*t)+.30*Math.sin(tau*816*t)+.22*Math.sin(tau*1181*t)+.13*Math.sin(tau*1547*t))*Math.exp(-t*24);
+          v=.52*Math.sin(shell)+.18*Math.sin(shell*1.55)+.09*Math.sin(shell*2.12)+.94*knock
         }else if(kind==='metal'){
           // Short low passed-sounding resonances, not a hiss.
           e=Math.min(1,t/.009,remain/.06)*Math.exp(-t*10);
@@ -121,7 +126,7 @@ class AudioMixer {
           e=Math.min(1,t/.31,remain/.43);
           v=.79*Math.sin(p+.08*Math.sin(tau*.23*t))+.15*Math.sin(2*p)+.06*Math.sin(p*.997)
         }
-        out[start+i]+=v*Math.max(0,e)*amp
+        bus[start+i]+=v*Math.max(0,e)*amp
       }
     };
     // F-sharp centre with a flattened second, tritone and minor-third answers.
@@ -177,7 +182,7 @@ class AudioMixer {
       for(const [at,len,n] of bass)tone(b+at,len*.78,root+12+n,bassAmp,'sub');
       const kickAmp=climax?.218:build?.204:march?.198:brk?.133:hollow?.154:.173;
       for(const at of drums)tone(b+at,.66,31,kickAmp,'drum');
-      for(const at of backbeat)tone(b+at,.55,50,climax?.153:build?.139:hollow?.095:.128,'snare');
+      for(const at of backbeat)tone(b+at,.55,50,climax?.183:build?.170:hollow?.118:.158,'snare');
       for(const at of percs)tone(b+at,.29,49,climax?.032:.023,'metal');
       if(bar%4===3&&bar<28)tone(b+3.45,.42,37,.038,'metal');
 
@@ -192,11 +197,18 @@ class AudioMixer {
       if(build||climax)tone(b+2.7,.83,root+31+(bar%4===3?2:0),.029,'glass');
       yield; // only one bar per idle slice, shared with the synchronous fallback
     }
-    // Wrapped short musical echo, bounded peaks and exactly zero endpoints.
+    // Duck the melodic bus on each drum strike, not the other way round. Dry percussion
+    // is kept out of the echo so each deliberate slow hit can be heard on a small speaker.
+    const duck=new Float32Array(N);duck.fill(1);const lead=Math.round(sr*.012),release=Math.round(sr*.168);
+    for(const strike of strikes){for(let j=-lead;j<=release;j++){
+      const i=(strike+j+N)%N,u=j<0?(-j/lead):j/release;
+      const level=.43+.57*(u*u*(3-2*u));duck[i]=Math.min(duck[i],level)
+    }}
     const dry=new Float32Array(out),echo=Math.round(sr*beat*.75),echo2=Math.round(sr*beat*1.5);
     let peak=0;for(let i=0;i<N;i++){
       const fade=Math.min(1,i/(sr*.035),(N-1-i)/(sr*.035));
-      const mix=dry[i]+.10*dry[(i-echo+N)%N]+.030*dry[(i-echo2+N)%N];
+      const music=dry[i]+.10*dry[(i-echo+N)%N]+.030*dry[(i-echo2+N)%N];
+      const mix=music*duck[i]+rhythm[i];
       // Gentle soft peak control gives punchy drum attacks headroom without raising the bus.
       out[i]=mix/(1+Math.abs(mix)*1.8)*fade;
       peak=Math.max(peak,Math.abs(out[i]));if(i%131072===131071)yield

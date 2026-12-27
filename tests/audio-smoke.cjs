@@ -73,6 +73,9 @@ assert.ok(rmsRange(20*barSamples,28*barSamples)>rmsRange(16*barSamples,18*barSam
 assert.ok(Math.sqrt(energy/archon.length)<.125,'music remains beneath game-effect headroom');
 const beatSamples=barSamples/4,activeBeat=20*barSamples;
 assert.ok(rmsRange(activeBeat,activeBeat+beatSamples*.19)>rmsRange(activeBeat+beatSamples*.63,activeBeat+beatSamples*.79)*1.12);
+// The slow membrane hit has a short, dry attack in the phone speaker band.
+const rate=run('gameAudio.tracks.archon.sampleRate'),phoneBand=(sample,count)=>{let l=0,h=0,e=0;const kl=1-Math.exp(-2*Math.PI*400/rate),kh=1-Math.exp(-2*Math.PI*1600/rate);for(let i=0;i<count;i++){const x=archon[Math.round(sample)+i];l+=kl*(x-l);h+=kh*(x-h);e+=(h-l)**2}return Math.sqrt(e/count)};
+assert.ok(phoneBand(activeBeat+2*beatSamples,Math.round(rate*.035))>.035,'audible dry tom attack');
 
 assert.deepEqual(archon,run('gameAudio.composeArchon().getChannelData(0)'));
 run('globalThis.archonSource=gameAudio.activeTrack.source;gameAudio.tick("playing",false,true,true)');assert.equal(run('gameAudio.theme'),'archon');
