@@ -4,7 +4,7 @@
 // A short history of real positions supplies the ricochet trail, never a
 // second disc or an imagined return path. Nothing is written to the disc.
 const clearDiscArt=typeof Image==='function'?new Image():null;
-if(clearDiscArt)clearDiscArt.src='disc-clarity-vfx.png?v=190d157disc';
+if(clearDiscArt)clearDiscArt.src='disc-clarity-vfx.png?v=190d158dev130final';
 let clearDiscCells;
 const clearDiscTracks=new WeakMap();
 function clearDiscFrames(){

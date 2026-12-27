@@ -14,7 +14,7 @@ env.window=env;vm.createContext(env);
 const run=s=>vm.runInContext(s,env);
 for(const f of ['audio','ink','ship-world','secret-lab'])run(fs.readFileSync('web/'+f+'.js','utf8'));
 run('const ranking={nick:"QA",playerId:"test",save:()=>true,score:(t,k,w)=>t+k*100+(w?1000:0),submit:async r=>{recordSubmit();const score=ranking.score(r.seconds,r.kills,r.won);return {score,best:{score},recordUpdated:true}}};');
-run(fs.readFileSync('web/game.js','utf8'));
+run(fs.readFileSync('web/game.js','utf8'));run(fs.readFileSync('web/mind-vfx.js','utf8'));
 const LAB=run('LAB_SAVE'),ALT=run('LAB_ALT_SCORE');
 const yes=source=>assert.equal(run(source),true,source);
 storage.set(LAB,JSON.stringify({unlocked:true,cleared:false}));
@@ -53,8 +53,9 @@ run('prep();game.enemies=[{x:450,y:1250,r:16,hp:100,kind:"grunt"},{x:450,y:1300,
 // Random anomalies and psychic ground marks cannot touch the protected region.
 run('prep();game.p.y=825;spawnAnomaly(game)');yes('!game.anomaly');run('game.p.y=750;game.anomalyCount=1;spawnAnomaly(game)');yes('!game.anomaly');
 run('game.p.x=768;game.p.y=500;game.anomalyCount=0;spawnAnomaly(game)');yes('!!game.anomaly&&game.anomaly.type==="rift"');
-run('game.anomaly={x:450,y:810,r:100,type:"gravity",arm:0,until:20,tick:0};game.visions=[{x:450,y:850,r:72,left:.01}];game.p.x=450;game.p.y=1120;game.t=10;setSanity(game,20);game.visionCd=0;game.nextAnomaly=0;updateAnomaly(game,.1)');yes('!game.anomaly&&!game.visions.length&&game.p.hp===100&&game.visionCd===0');
+run('game.anomaly={x:450,y:810,r:100,type:"gravity",arm:0,until:20,tick:0};game.visions=[{x:450,y:850,r:72,left:.01}];game.p.x=450;game.p.y=1120;game.t=10;setSanity(game,20);game.visionCd=0;game.nextAnomaly=0;updateAnomaly(game,.1)');yes('!game.anomaly&&!game.visions.length&&game.p.hp===100&&game.visionCd===0&&(game.mindFx?.length||0)===0');
 run('game.anomaly={x:768,y:500,r:100,type:"rift",arm:0,until:20,tick:0};game.visions=[{x:768,y:500,r:72,left:1}];updateAnomaly(game,.1)');yes('!!game.anomaly&&game.visions.length===1&&game.p.hp===100');
+run('game.anomaly.until=game.t;game.visions[0].left=.01;updateAnomaly(game,.1)');yes('game.mindFx.some(q=>q.type==="riftFade")&&game.mindFx.some(q=>q.type==="markStrike")&&game.p.hp===100');
 run('game.ghostAt=0;setSanity(game,0);mindStep(game,0)');yes('game.ghosts.length===1&&!!game.hunter'); // psychic pursuers remain as designed
 run('prep();Object.assign(game.p,{x:450,y:1200});stepSecretBoss(game,0)');yes('shipWorld.lab.locked');run('game.p.hp=0;finish(false)');yes('!shipWorld.lab.locked');run('start("ship")');yes('!shipWorld.lab.locked&&!game.secretBoss');
 console.log('Lab isolation: actual doors, nav, dash/walk, defeat/reset, mob paths and exclusion without score, anomaly/mark overlap, outside resume and psychic preservation passed');

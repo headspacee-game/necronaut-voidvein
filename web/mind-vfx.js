@@ -4,8 +4,8 @@ const mindEntityImage=typeof Image==='function'?new Image():null,mindHazardImage
 const mindEntityBoxes=[[15,19,113,108],[12,16,115,112],[8,18,120,110],[16,18,112,109],[10,14,117,114],[16,9,111,118],[8,11,120,117],[15,13,113,115]];
 const mindHazardBoxes=[[9,62,151,97],[9,31,151,128],[9,47,151,113],[45,9,115,151],[9,12,151,148],[9,11,151,148],[9,50,151,109],[9,47,151,113],[9,49,151,110],[9,13,151,146],[9,52,151,108],[16,9,143,151]];
 function mindRefreshArt(){if(typeof refreshGuideSprites==='function')refreshGuideSprites()}
-if(mindEntityImage){mindEntityImage.onload=mindRefreshArt;mindEntityImage.src='mind-entities.png?v=190d156dev130'}
-if(mindHazardImage){mindHazardImage.onload=mindRefreshArt;mindHazardImage.src='mind-hazards.png?v=190d156dev130'}
+if(mindEntityImage){mindEntityImage.onload=mindRefreshArt;mindEntityImage.src='mind-entities.png?v=190d158dev130final'}
+if(mindHazardImage){mindHazardImage.onload=mindRefreshArt;mindHazardImage.src='mind-hazards.png?v=190d158dev130final'}
 function mindEntityReady(){return !!(mindEntityImage?.complete&&mindEntityImage.naturalWidth===512&&mindEntityImage.naturalHeight===256)}
 function mindHazardReady(){return !!(mindHazardImage?.complete&&mindHazardImage.naturalWidth===640&&mindHazardImage.naturalHeight===480)}
 const mindBornAt=new WeakMap();let mindMotion;
