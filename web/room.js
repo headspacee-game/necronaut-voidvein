@@ -289,19 +289,25 @@ if(labFloorAtlas){
 }
 function labFloorReady(){return !!(labFloorAtlas?.complete&&labFloorAtlas.naturalWidth===144&&labFloorAtlas.naturalHeight===144)}
 function paintLabDeck(p){
- p.save();p.imageSmoothingEnabled=false;p.filter='brightness(1.48) saturate(.88)';
+ p.save();p.imageSmoothingEnabled=false;p.filter='brightness(1.30) saturate(.35) contrast(.86)';
  const size=LAB_FLOOR_CELL*3;
  for(let row=0,y=1080;y<1740;y+=size,row++)for(let col=0,x=66;x<834;x+=size,col++){
   const i=((col+row*11)*17)%(LAB_FLOOR_COLS*LAB_FLOOR_COLS),sx=i%LAB_FLOOR_COLS*LAB_FLOOR_CELL,sy=Math.floor(i/LAB_FLOOR_COLS)*LAB_FLOOR_CELL;
   p.drawImage(labFloorAtlas,sx,sy,LAB_FLOOR_CELL,LAB_FLOOR_CELL,x,y,size,size)
  }
- p.restore()
+ p.restore();
+ // Calm the central dodge lanes: neutral steel grading damps the rusty
+ // high-frequency highlights while retaining native panel edges.
+ p.save();const wash=p.createRadialGradient(450,1401,42,450,1401,430);
+ wash.addColorStop(0,'rgba(39,51,59,.58)');wash.addColorStop(.54,'rgba(39,51,59,.50)');
+ wash.addColorStop(.80,'rgba(39,51,59,.31)');wash.addColorStop(1,'rgba(39,51,59,.15)');
+ p.fillStyle=wash;p.fillRect(66,1080,768,660);p.restore()
 }
 const LAB_LAMPS=[
  // Coordinates align with the capsule, monitoring rack and wall panels.
- [222,1119,174,'176,140,92',.30],[684,1119,190,'100,156,177',.32],
- [99,1644,145,'176,133,81',.27],[816,1494,172,'103,155,175',.29],
- [735,1710,160,'165,129,91',.23],[450,1401,286,'131,145,143',.16]
+ [222,1119,174,'141,128,107',.16],[684,1119,190,'114,145,158',.19],
+ [99,1644,145,'138,123,101',.15],[816,1494,172,'111,143,156',.17],
+ [735,1710,160,'131,119,104',.13],[450,1401,286,'126,139,145',.09]
 ];
 function paintLabAmbient(p){
  // Soft overlap with an entirely transparent outer edge, no outline or
@@ -351,7 +357,7 @@ function paintLabProp(p,[id,x,y,w,rotation,alpha]){
 function paintLabProps(p,box){
  // Tone the floor down under the containment plate, keeping attack telegraphs
  // and the live node sprites brighter than every environmental texture.
- box(labFloorReady()?'rgba(42,27,32,.06)':'rgba(42,27,32,.16)',66,1080,768,660);
+ box(labFloorReady()?'rgba(25,41,49,.05)':'rgba(42,27,32,.16)',66,1080,768,660);
  for(const q of LAB_PROP_LAYOUT)paintLabProp(p,q);
  box('#263032',408,1116,84,24);box('#384342',411,1119,78,3);
  hallStencil(p,'V-07',414,1122,'#8b8171');
