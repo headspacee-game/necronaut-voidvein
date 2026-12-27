@@ -209,15 +209,40 @@ class AudioMixer {
     return true;
   }
 
+  feedbackCue(kind){
+    const c=this.ctx,choice=kind==='mutationChoice';
+    if(!c||c.state!=='running'||this.settings.master<=0||this.settings.effects<=0||(!choice&&this.scene!=='playing'))return false;
+    const now=c.currentTime,key=kind.startsWith('mutation')&&!choice?'feedbackMutation':'feedback'+kind;
+    if(now<(this.cueUntil[key]??0))return false;
+    this.cueUntil[key]=now+(kind==='impact'?.075:kind==='crystal'?.15:.34);
+    const t=o=>this.tone({...o,bus:choice?'ui':'game'}),h=o=>this.hiss({...o,bus:choice?'ui':'game',startOffset:0});
+    if(kind==='crystal'){
+      // Dry crystal click, followed by a restrained short rewarding chime.
+      t({f:710,to:950,len:.065,vol:.045,type:'triangle'});
+      t({f:1140,to:1330,len:.105,vol:.033,delay:.035});
+    }else if(kind==='impact'){
+      h({f:890,len:.055,vol:.045});t({f:185,to:82,len:.085,vol:.035,type:'triangle'});
+    }else if(kind==='mutationChoice'){
+      h({f:680,len:.10,vol:.036});t({f:175,to:320,len:.18,vol:.053,type:'triangle'});t({f:350,to:470,len:.15,vol:.033,delay:.05});
+    }else if(kind==='mutationDash'){
+      t({f:165,to:295,len:.14,vol:.055,type:'triangle'});h({f:950,len:.095,vol:.026});
+    }else if(kind==='mutationAcceptance'){
+      h({f:520,len:.24,vol:.055});t({f:88,to:200,len:.32,vol:.08,type:'triangle'});t({f:196,to:355,len:.22,vol:.04,delay:.1});
+    }else if(kind==='mutationLash'){
+      h({f:690,len:.13,vol:.065});t({f:170,to:62,len:.14,vol:.05,type:'triangle'});
+    }else return false;
+    return true;
+  }
   play(name){const t=(o)=>this.tone(o),h=(o)=>this.hiss(o);switch(name){
     case 'click':t({f:640,to:480,len:.055,vol:.045,bus:'ui',type:'triangle'});break;
     case 'start':t({f:98,to:196,len:.35,vol:.09,bus:'ui',type:'triangle'});t({f:294,to:392,len:.2,vol:.03,delay:.1,bus:'ui'});break;
     case 'rifle':h({len:.09,vol:.09,f:1800});t({f:210,to:65,len:.105,vol:.10,type:'triangle'});t({f:1050,to:350,len:.06,vol:.025,type:'sine'});break;
     case 'shotgun':h({len:.17,vol:.15,f:1100});t({f:145,to:43,len:.18,vol:.16,type:'triangle'});h({len:.07,vol:.035,f:2900,delay:.15});break;
-    case 'impact':h({len:.065,vol:.035,f:740});t({f:130,to:72,len:.075,vol:.025,type:'triangle'});break;
+    case 'impact':this.feedbackCue('impact');break;
     case 'wall':h({len:.09,vol:.037,f:2800});t({f:830,to:310,len:.075,vol:.02,type:'triangle'});break;
     case 'kill':h({len:.18,vol:.055,f:520});t({f:160,to:45,len:.17,vol:.05,type:'sine'});break;
-    case 'hurt':h({len:.14,vol:.10,f:280});t({f:95,to:35,len:.24,vol:.14,type:'triangle'});break;
+    case 'hurt':h({len:.105,vol:.09,f:390});t({f:125,to:43,len:.21,vol:.13,type:'triangle'});t({f:250,to:110,len:.05,vol:.025,type:'triangle'});break;
+    case 'crystal':case 'mutationChoice':case 'mutationDash':case 'mutationAcceptance':case 'mutationLash':this.feedbackCue(name);break;
     case 'xp':t({f:620,to:930,len:.085,vol:.04});t({f:930,to:1240,len:.1,vol:.025,delay:.035});break;
     case 'pulse':t({f:135,to:32,len:.5,vol:.11,type:'sine'});h({len:.32,vol:.045,f:240});break;
     case 'coil':h({len:.16,vol:.06,f:3200});t({f:1800,to:260,len:.18,vol:.033,type:'triangle'});break;

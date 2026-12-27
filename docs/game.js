@@ -102,7 +102,7 @@ let lastTap=null;function clearInput(){lastTap=null;$('dashMarker').hidden=true;
 function visibleGame(on){gameAudio.setScene(mode==='artifact'?'upgrade':mode);$('app').setAttribute('data-mode',mode);hud.hidden=!on;stick.hidden=true;$('xpHud').hidden=!on;$('sanityHud').hidden=!on;const dynamic=touch()&&settings.dashMode==='dynamic';$('dash').hidden=dynamic;$('dynamicDashStatus').hidden=!dynamic;overlay.hidden=mode==='playing';fit();}
 function btn(label,action,primary=false){const b=document.createElement('button');b.textContent=label;if(primary)b.className='primary';b.addEventListener('click',()=>{unlock();sfx('click');action()});panel.append(b);return b}
 function html(s){panel.innerHTML=s}
-function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Рекорды сохраняются только в этом браузере.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Локальный рейтинг',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.25　·　PAGES</div>')}
+function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Рекорды сохраняются только в этом браузере.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Локальный рейтинг',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.26　·　PAGES</div>')}
 function clearBriefingPanel(){panel.classList.remove('briefingPanel');panel.removeAttribute?.('role');panel.removeAttribute?.('aria-modal');panel.removeAttribute?.('aria-labelledby')}
 function requestRun(){
  if(briefingSeen){start('ship');return}
@@ -314,7 +314,7 @@ function triggerDash(){if(mode!=='playing'||!game||game.dashCd>0)return false;le
 $('dash').addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){e.preventDefault();triggerDash()}});
 $('dash').onclick=()=>triggerDash();
 function dashMove(g,dt){const p=g.p;g.dashActive=g.dashLeft>0;if(!g.dashActive)return false;const t=Math.min(dt,g.dashLeft),ease=u=>u-.7*Math.sin(2*Math.PI*u)/(2*Math.PI),d=129.6*(ease(1-(g.dashLeft-t)/.18)-ease(1-g.dashLeft/.18)),n=Math.max(1,Math.ceil(d/6));for(let i=0;i<n;i++){let nx=p.x+g.dashDir.x*d/n,ny=p.y+g.dashDir.y*d/n;if(blocked(nx,ny,R)){g.dashLeft=0;g.dashEnd=g.t;break}p.x=nx;p.y=ny;const prev=g.trails.at(-1);if(!prev||dist(prev,p)>7)g.trails.push({x:nx,y:ny,life:.22,a:Math.atan2(g.dashDir.y,g.dashDir.x)})}g.dashLeft=Math.max(0,g.dashLeft-t);return true}
-function hurt(amount){const g=game,p=g.p;if(p.hp<=0||p.hit>0||g.dashActive)return false;let damage=Math.min(p.hp,Math.ceil(amount*(g.sanity<=0?1.5:1)*(g.power==='shield'?.75:1)));p.hp-=damage;g.taken+=damage;setSanity(g,g.sanity-9);p.hit=.65;g.shake=.18;g.flash=.15;sfx('hurt');return true}
+function hurt(amount){const g=game,p=g.p;if(p.hp<=0||p.hit>0||g.dashActive)return false;let damage=Math.min(p.hp,Math.ceil(amount*(g.sanity<=0?1.5:1)*(g.power==='shield'?.75:1)));p.hp-=damage;g.taken+=damage;if(typeof recordHurtFeedback==='function')recordHurtFeedback(g,damage);setSanity(g,g.sanity-9);p.hit=.65;g.shake=.18;g.flash=.15;sfx('hurt');return true}
 function stickMove(e){const dx=e.clientX-joy.ox,dy=e.clientY-joy.oy,len=Math.hypot(dx,dy),m=stick.offsetWidth*.32;joy.x=dx/Math.max(m,len);joy.y=dy/Math.max(m,len);thumb.style.transform='translate(calc(-50% + '+joy.x*m+'px),calc(-50% + '+joy.y*m+'px))'}
 function showDashMark(e){const marker=$('dashMarker'),r=$('app').getBoundingClientRect();marker.hidden=false;marker.style.left=(e.clientX-r.left)+'px';marker.style.top=(e.clientY-r.top)+'px';marker.className='';void marker.offsetWidth;marker.className='dashPulse'}
 $('dashMarker').addEventListener('animationend',()=>{$('dashMarker').hidden=true});
@@ -370,7 +370,7 @@ function changeDeck(g,id,gate){
  setDeck(id);g.deck=id;const state=deckState(g,id),inward=gateInward[gate],entry=gates[gate];
  g.p.x=entry.x+inward.x*100;g.p.y=entry.y+inward.y*100;
  g.pickups=state.pickups;g.deckReady=g.t+3.5;g.stationHold=0;
- g.hostileShots=[];g.ishShotFx=[];g.acidPools=[];g.shots=[];g.arcs=[];g.effects=[];g.rings=[];g.discs=[];g.particles=[];g.impacts=[];g.trails=[];g.flashes=[];g.visions=[];g.ghosts=[];g.pool=null;g.hunter=null;g.anomaly=null;g.nav=null;g.shipEvent=null;
+ g.hostileShots=[];g.ishShotFx=[];if(typeof resetCombatFeedback==='function')resetCombatFeedback(g);g.acidPools=[];g.shots=[];g.arcs=[];g.effects=[];g.rings=[];g.discs=[];g.particles=[];g.impacts=[];g.trails=[];g.flashes=[];g.visions=[];g.ghosts=[];g.pool=null;g.hunter=null;g.anomaly=null;g.nav=null;g.shipEvent=null;
  g.dashLeft=0;g.dashActive=false;g.dashEnd=g.t;g.zoneSlow=1;
  // The pack follows; stagger the spawn positions away from the arrival hatch.
  const arrived=[];
@@ -504,7 +504,7 @@ function acceptEncounter(g,q,random=()=>encounterRandom(g)){
  }else if(id==='altar'){
   setSanity(g,g.sanity-25);g.damageMult+=.1;encounterNotice(g,'Алтарь: баз. урон +10%')
  }else if(id==='cache'){
-  g.p.hp-=12;g.taken+=12;
+  g.p.hp-=12;g.taken+=12;if(typeof recordHurtFeedback==='function')recordHurtFeedback(g,12,'cache');
   const rewards=['xp','hp'];if(g.sanity<g.maxSanity)rewards.push('sanity');
   const reward=rewards[Math.min(rewards.length-1,Math.floor(random()*rewards.length))];
   if(reward==='hp'){const gained=Math.min(20,g.maxHp-g.p.hp);g.p.hp+=gained;encounterNotice(g,'Контейнер: +'+gained+' HP')}
@@ -659,7 +659,7 @@ function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){
  angle=angle??Math.atan2(e.y-g.p.y,e.x-g.p.x);
  combatReaction(e,kind,angle,blast);
  const color=armored?'#a4c6d6':({shotgun:'#e5ad68',coil:'#8eeaf0',pulse:'#a3ede0',flame:'#ff9355',abyss:'#c3a3db',lash:'#dab0e7',disc:'#9ce3cf',blades:'#dbdec2'})[kind]||'#d0e9d8';
- if(g.impacts.length<128)g.impacts.push({x:e.x,y:e.y-(e.elder?5:10),angle,kind,color,at:g.t,life:.19});
+ if(g.impacts.length<128)g.impacts.push({x:e.x,y:e.y-(e.elder?5:10),angle,kind,color,at:g.t,life:.19,damage:dmg,killed:e.hp===0,armored});
  if(e.lastImpactSound==null||g.t-e.lastImpactSound>.06){sfx('impact');e.lastImpactSound=g.t}
  burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(e.secretBoss){defeatSecretBoss(g,e);return}if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}g.kills++;mutantDashRefund(g,kind);if(e.missionPod){if(g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:e.xp??(e.elder?60:e.special?32:e.fast?18:24)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
 const upgrades=[
@@ -730,8 +730,8 @@ function biologicalWeapon(g,kind){return kind==='abyss'||kind==='lash'||(['rifle
 const MUTANT_DASH_REFUND=1;
 function mutantDashRefund(g,kind){
  if(sanityPoints(g)>30||!biologicalWeapon(g,kind)||g.dashCd<=0||g.mutantDashRefunded)return;
- g.dashCd=Math.max(0,g.dashCd-MUTANT_DASH_REFUND);
- g.mutantDashRefunded=true;
+ const before=g.dashCd;g.dashCd=Math.max(0,g.dashCd-MUTANT_DASH_REFUND);
+ g.mutantDashRefunded=true;if(typeof recordMutationFeedback==='function')recordMutationFeedback(g,'dash',before-g.dashCd);
 }
 function sanityMoveFactor(g){
  return (sanityPoints(g)<=30&&!combatAffinity(g).bio) ? .8 : 1;
@@ -749,14 +749,34 @@ function sanityDamageFactor(g,kind){
 }
 function activeBuild(g){
  const n=sanityPoints(g),{bio,tech}=combatAffinity(g);
- if(n<=30&&bio)return 'Мутант · биооружие +25% · биоубийство ускоряет рывок';
+ if(n<=30&&bio)return 'Мутант · биооружие +25% · биоубийство во время КД рывка: −1 с (1 раз за рывок)';
  if(n>30&&n<=70&&bio&&tech)return 'Гибрид · техно и био +8%';
  if(n>70&&g.stabilizations>0&&tech)return 'Некронавт · технооружие +8%';
  return ''
 }
-function buildSummary(g){
- const active=activeBuild(g);
- return [active||'Нет активного бонуса билда',g.stabilizations?'Фоновая потеря −'+g.stabilizations*15+'%':null].filter(Boolean).join(' · ')
+// Presentation only: read the same live rules used for combat, never change them.
+function sanityEffects(g,compact=false){
+ const n=sanityPoints(g),build=activeBuild(g),eye=thirdEyeBonus(g),effects=[];
+ if(build)effects.push(compact&&n<=30?'Мутант · био +25%, биоубийство: КД рывка −1 с (1 раз за рывок)':build);
+ if(eye)effects.push('Третий глаз: +'+eye+'% '+(compact?'баз. урона':'к базовому урону'));
+ if(sanityMoveFactor(g)<1)effects.push('Скорость −20%');
+ if(n===0)effects.push('Входящий урон +50% · Охотник');
+ if(!g.accepted&&n<=10)effects.push('−2 HP / 4 с');
+ if(n<=30)effects.push(compact?'Опасные метки и призраки':'Опасные метки: уходите из круга · Призраки: рывок сквозь них');
+ else if(n<=50)effects.push(compact?'Призраки':'Призраки: рывок сквозь них');
+ else if(n<=70)effects.push('Шёпот');
+ if(g.stabilizations)effects.push((compact?'Фон. потеря −':'Фоновая потеря рассудка −')+g.stabilizations*15+'%');
+ return effects.join(' · ')
+}
+function buildSummary(g){return sanityEffects(g)||'Нет активных эффектов рассудка'}
+function currentSanityNotice(g){
+ const effects=sanityEffects(g,true);
+ if(g.sanityHudEffects!==effects){
+  if(g.sanityHudEffects&&!effects)g.sanityRecoveryUntil=g.t+3;
+  else g.sanityRecoveryUntil=0;
+  g.sanityHudEffects=effects;
+ }
+ return effects||(g.sanityRecoveryUntil>g.t?'Рассудок стабилен':'')
 }
 function sanityAfterChoice(g,id){
  const effect=SANITY_CHOICES[id];
@@ -776,7 +796,7 @@ function choiceHealthGauge(g){
 }
 function choiceSanityGauge(g){
  const value=sanityDisplay(g).replace('<','&lt;'),state=stateName(g);
- return '<div class="choiceSanity'+(g.sanity<=30?' critical':'')+'" role="group" aria-label="Состояние персонажа">'+choiceHealthGauge(g)+'<div class="choiceSanityLine"><span class="choiceSanityLabel">Рассудок</span><strong>'+value+'</strong>'+(state==='РАССУДОК'?'':'<span class="choiceSanityState">'+state+'</span>')+(activeBuild(g)?'<span class="choiceSanityBuild">'+activeBuild(g)+'</span>':'')+'</div><div class="sanityTrack" style="--sanity-cap:'+g.maxSanity+'%" role="meter" aria-label="Рассудок" aria-valuemin="0" aria-valuemax="'+g.maxSanity+'" aria-valuenow="'+g.sanity+'"><div class="choiceSanityFill" style="width:'+g.sanity+'%"></div></div></div>'
+ return '<div class="choiceSanity'+(g.sanity<=30?' critical':'')+'" role="group" aria-label="Состояние персонажа">'+choiceHealthGauge(g)+'<div class="choiceSanityLine"><span class="choiceSanityLabel">Рассудок</span><strong>'+value+'</strong>'+(state==='РАССУДОК'?'':'<span class="choiceSanityState">'+state+'</span>')+(sanityEffects(g)?'<span class="choiceSanityBuild">'+sanityEffects(g)+'</span>':'')+'</div><div class="sanityTrack" style="--sanity-cap:'+g.maxSanity+'%" role="meter" aria-label="Рассудок" aria-valuemin="0" aria-valuemax="'+g.maxSanity+'" aria-valuenow="'+g.sanity+'"><div class="choiceSanityFill" style="width:'+g.sanity+'%"></div></div></div>'
 }
 function setSanity(g,v){
  g.sanity=clamp(v,0,g.maxSanity);g.minSanity=Math.min(g.minSanity,g.sanity);
@@ -836,7 +856,7 @@ function mindStep(g,dt){
   if(n<=10){
    g.decay+=dt;
    if(g.decay>=4-1e-8){
-    g.decay=0;const loss=Math.min(2,p.hp);p.hp-=loss;g.taken+=loss;g.flash=.1;sfx('hurt')
+    g.decay=0;const loss=Math.min(2,p.hp);p.hp-=loss;g.taken+=loss;if(typeof recordHurtFeedback==='function')recordHurtFeedback(g,loss,'decay');g.flash=.1;sfx('hurt')
    }
   }
   if(n<10&&p.hp>0){
@@ -844,7 +864,7 @@ function mindStep(g,dt){
    if(g.depth>=60-1e-8){
     g.accepted=true;g.mutations.acceptance=1;g.lashAt=g.t;g.changedAt=g.t;
     g.evoNotice={text:'Принятие Бездны · Распад остановлен',until:g.t+5};
-    burst(p.x,p.y,'#ff9fde',36);sfx('victory')
+    burst(p.x,p.y,'#ff9fde',36);if(typeof recordMutationFeedback==='function')recordMutationFeedback(g,'acceptance');else sfx('victory')
    }
   }
  }
@@ -856,7 +876,7 @@ function mindStep(g,dt){
     g.effects.push({k:'lash',x:p.x,y:p.y,tx:e.x,ty:e.y,hitOffset:e.elder?-5:-10,at:g.t,duration:WEAPON_FX_LIFE.lash,until:g.t+WEAPON_FX_LIFE.lash});
     damageEnemy(e,24,'lash')
    }
-   p.hp=Math.min(g.maxHp,p.hp+2);sfx('coil')
+   const hpBefore=p.hp;p.hp=Math.min(g.maxHp,p.hp+2);if(typeof recordMutationFeedback==='function')recordMutationFeedback(g,'lash',p.hp-hpBefore);else sfx('coil')
   }
  }
 }
@@ -1041,8 +1061,9 @@ function offer(g,previous=[]){
   if(mode!=='upgrade'||game!==g||g.level!==level)return;
   if(u){
    const before=arsenal(g).filter(k=>evolved(g,k));
-   u.apply(g);sfx('upgrade');
+   u.apply(g);
    if(u.id!=='stabilize'){const counts=mutation?g.mutations:g.upgradeCounts;counts[u.id]=(counts[u.id]||0)+1;}
+   if(mutation&&['eye','flesh','parasite'].includes(u.id)&&typeof recordMutationFeedback==='function')recordMutationFeedback(g,u.id==='eye'?'eyeChoice':u.id,u.id==='eye'?thirdEyeBonus(g):0);else sfx('upgrade');
    const gained=arsenal(g).find(k=>evolved(g,k)&&!before.includes(k));
    if(gained){g.evoNotice={text:recipes[gained][1],until:g.t+3};sfx('level')}
   }
@@ -1406,9 +1427,9 @@ function updateHud(){const g=game;const dash=$('dash');$('dashStatus').textConte
  else if(g.boss)warning=(g.boss.hp>0?'Иш-Ваал '+Math.ceil(100*g.boss.hp/g.boss.max)+'%'+(' · Фаза '+bossPhase(g.boss)+'/3'):'Босс убит');
  else if(g.enemies.some(e=>e.mini&&e.hp>0)){const b=g.enemies.find(e=>e.mini&&e.hp>0);warning=(b.kind==='warden'?'Страж':'Хор')+' · '+Math.ceil(b.hp/b.max*100)+'%'+(b.hp<=b.max*.5?' · Фаза 2':'')+(b.recoverUntil>g.t?' · Уязвим':'')}
  else if(!g.labShip&&!g.labBoss&&!g.labAttack&&!g.labBestiary&&!g.labWeapon)warning=!g.defeatedMinis?.warden?'Страж через '+Math.max(0,Math.ceil(MINI_TIMES.warden-g.t))+' с':!g.defeatedMinis?.choir?'Хор через '+Math.max(0,Math.ceil(MINI_TIMES.choir-g.t))+' с':warning;
- const hint=g.jammedUntil>g.t?'Глушитель · скорость −35%':g.accepted?'✦ Принятие Бездны':sanityPoints(g)<=10?'−2 HP / 4 с':g.ghosts.length?'Рывок сквозь призрак':g.pool?'Зона с крестом + рассудок':'';
- $('anomalyStatus').textContent=[shipWorld?.lab?.contains(g.p.x,g.p.y)?'Лаборатория V-07':decks[layoutIndex].name,g.power?powerModes[g.power].name:null,g.shipEvent?(g.shipEvent.type==='arc'?'Перегрузка':g.shipEvent.type==='steam'?'Выброс пара':'Утечка хладагента')+(g.shipEvent.arm>g.t?' · Уходи!':''):null,anomalyWarning,warning,hint].filter(Boolean).join(' · ')||(g.sanity<=0?'Входящий урон +50%':sanityPoints(g)<=30?'Метки'+(sanityMoveFactor(g)<1?' · скорость −20%':''):'');
- const build=activeBuild(g);
+ const hint=g.jammedUntil>g.t?'Глушитель · скорость −35%':g.accepted?'✦ Принятие Бездны':g.ghosts.length?'Рывок сквозь призрак':g.pool?'Зона с крестом + рассудок':'';
+ $('anomalyStatus').textContent=[shipWorld?.lab?.contains(g.p.x,g.p.y)?'Лаборатория V-07':decks[layoutIndex].name,g.power?powerModes[g.power].name:null,g.shipEvent?(g.shipEvent.type==='arc'?'Перегрузка':g.shipEvent.type==='steam'?'Выброс пара':'Утечка хладагента')+(g.shipEvent.arm>g.t?' · Уходи!':''):null,anomalyWarning,warning,hint].filter(Boolean).join(' · ');
+ const build=currentSanityNotice(g);
  const buildHud=$('activeBuild');
  if(buildHud.textContent!==build){
   buildHud.textContent=build;
@@ -1421,7 +1442,7 @@ function updateHud(){const g=game;const dash=$('dash');$('dashStatus').textConte
  if(missionHud.textContent!==objective)missionHud.textContent=objective;
  const missionHint=$('missionHint'),hintText=labHint(g)||escapeHint(g);
  if(missionHint&&missionHint.textContent!==hintText)missionHint.textContent=hintText;
- $('hp').textContent=game.p.hp+' / '+game.maxHp;$('hpbar').style.width=(game.p.hp/game.maxHp*100)+'%';$('time').textContent=fmt(game.t);$('kills').textContent=game.kills;$('level').textContent='Ур. '+game.level;$('xp').textContent=game.xp+' / '+game.xpNeed+' XP';$('xpbar').style.width=Math.min(100,game.xp/game.xpNeed*100)+'%';inkSlots(g);$('loadout').textContent=encounterStatus(g)||(g.evoNotice?.until>g.t?'✦ '+g.evoNotice.text:arsenal(g).map(k=>(evolved(g,k)?'✦':'')+gear[k][0]+' '+g[k]).join(' · '))}
+ $('hp').textContent=game.p.hp+' / '+game.maxHp;$('hpbar').style.width=(game.p.hp/game.maxHp*100)+'%';$('time').textContent=fmt(game.t);$('kills').textContent=game.kills;$('level').textContent='Ур. '+game.level;$('xp').textContent=game.xp+' / '+game.xpNeed+' XP';$('xpbar').style.width=Math.min(100,game.xp/game.xpNeed*100)+'%';if(typeof updateCombatFeedbackHud==='function')updateCombatFeedbackHud(g);inkSlots(g);$('loadout').textContent=encounterStatus(g)||(g.evoNotice?.until>g.t?'✦ '+g.evoNotice.text:arsenal(g).map(k=>(evolved(g,k)?'✦':'')+gear[k][0]+' '+g[k]).join(' · '))}
 function emerge(g){
  const p=g.p, b=g.boss;
  let best=-Infinity;
@@ -1576,7 +1597,7 @@ for(const b of g.hostileShots){b.life-=dt;if(b.life<=0)continue;const dx=b.vx*dt
 if(p.hit<=0&&!g.dashActive){let e=g.enemies.find(e=>!e.archonNode&&!e.special&&e.kind!=='shellback'&&!(e.stunUntil>g.t)&&dist(p,e)<R+e.r);if(e)hurt(e.damage)}if(p.hp<=0){updateHud();finish(false);return}if(g.labBoss&&!g.enemies.length){updateHud();finish(true);return}
 tickEncounter(g,dt);
 for(const tr of g.trails)tr.life-=dt;g.trails=g.trails.filter(tr=>tr.life>0);
-for(const o of g.pickups){let d=dist(p,o);if(d<60&&d>20&&clearPath(o,p,2)){const m=Math.min(d-18,140*dt);o.x+=(p.x-o.x)/d*m;o.y+=(p.y-o.y)/d*m}if(dist(p,o)<=25){if(o.lucid)setSanity(g,g.sanity+4);g.xp+=o.value;o.value=0;sfx('xp')}}g.pickups=g.pickups.filter(o=>o.value>0);
+for(const o of g.pickups){let d=dist(p,o);if(d<60&&d>20&&clearPath(o,p,2)){const m=Math.min(d-18,140*dt);o.x+=(p.x-o.x)/d*m;o.y+=(p.y-o.y)/d*m}if(dist(p,o)<=25){if(o.lucid)setSanity(g,g.sanity+4);g.xp+=o.value;if(typeof recordCrystalFeedback==='function')recordCrystalFeedback(g,o);else sfx('xp');o.value=0}}g.pickups=g.pickups.filter(o=>o.value>0);if(typeof tickCombatFeedback==='function')tickCombatFeedback(g);
 for(const r of g.rings)r.life-=dt;g.rings=g.rings.filter(r=>r.life>0);for(const a of g.arcs)a.life-=dt;g.arcs=g.arcs.filter(a=>a.life>0);
 for(const a of g.particles){a.life-=dt;a.x+=a.vx*dt;a.y+=a.vy*dt}g.particles=g.particles.filter(a=>a.life>0);g.flashes=g.flashes.filter(f=>g.t-f.at<f.life);g.impacts=g.impacts.filter(f=>g.t-f.at<f.life);g.shake=Math.max(0,g.shake-dt);g.flash=Math.max(0,g.flash-dt);offerEncounter(g);stepEscape(g,dt);if(mode!=='playing')return;updateHud();if(collectArtifactContainer(g))return;if(g.xp>=g.xpNeed)levelUp()}
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -1817,7 +1838,7 @@ function drawAcidPools(g){
 function drawGround(){
  const p=game.p;
 drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);for(const q of game.visions)drawVoidMark(q,game.t,false);
-for(const o of game.pickups){if(o.lucid){ctx.strokeStyle='#efffff';ctx.lineWidth=2;ctx.strokeRect(o.x-8,o.y-8,16,16)}rect(o.x-5,o.y-5,10,10,'#0f231c');rect(o.x-3,o.y-4,6,8,'#acdcca');rect(o.x-1,o.y-3,2,5,'#ffffff')}drawPulseRings(game);
+for(const o of game.pickups){if(typeof drawFeedbackPickup==='function'){drawFeedbackPickup(o,game);continue}if(o.lucid){ctx.strokeStyle='#efffff';ctx.lineWidth=2;ctx.strokeRect(o.x-8,o.y-8,16,16)}rect(o.x-5,o.y-5,10,10,'#0f231c');rect(o.x-3,o.y-4,6,8,'#acdcca');rect(o.x-1,o.y-3,2,5,'#ffffff')}drawPulseRings(game);
  for(const e of game.enemies){
   if(e.secretBoss||e.archonNode)continue;if(e.elder){drawElder(e,game.t);continue}
   if(e.mini){drawBossCast(e,game.t);continue}
@@ -1828,7 +1849,7 @@ for(const o of game.pickups){if(o.lucid){ctx.strokeStyle='#efffff';ctx.lineWidth
   if(e.kind==='shellback')drawShellGuard(e,game);
  }
 }
-function screenEffects(){let gr=ctx.createRadialGradient(vw*.5,vh*.5,Math.min(vw,vh)*.22,vw*.5,vh*.5,Math.max(vw,vh)*.75);gr.addColorStop(0,'#0000');gr.addColorStop(1,'#03060c76');ctx.fillStyle=gr;ctx.fillRect(0,0,vw,vh);if(game)drawWhispers(game);if(game&&sanityPoints(game)<=30){let v=ctx.createRadialGradient(vw*.5,vh*.5,Math.min(vw,vh)*.25,vw*.5,vh*.5,Math.max(vw,vh)*.66);v.addColorStop(0,'#0000');v.addColorStop(1,'#021815bf');ctx.fillStyle=v;ctx.fillRect(0,0,vw,vh)}if(game?.flash>0&&mode==='playing'){ctx.fillStyle='rgba(185,65,35,'+game.flash*1.35+')';ctx.fillRect(0,0,vw,vh)}}
+function screenEffects(){let gr=ctx.createRadialGradient(vw*.5,vh*.5,Math.min(vw,vh)*.22,vw*.5,vh*.5,Math.max(vw,vh)*.75);gr.addColorStop(0,'#0000');gr.addColorStop(1,'#03060c76');ctx.fillStyle=gr;ctx.fillRect(0,0,vw,vh);if(game)drawWhispers(game);if(game&&sanityPoints(game)<=30){let v=ctx.createRadialGradient(vw*.5,vh*.5,Math.min(vw,vh)*.25,vw*.5,vh*.5,Math.max(vw,vh)*.66);v.addColorStop(0,'#0000');v.addColorStop(1,'#021815bf');ctx.fillStyle=v;ctx.fillRect(0,0,vw,vh)}if(game?.flash>0&&mode==='playing'){ctx.fillStyle='rgba(185,65,35,'+game.flash*(typeof feedbackReducedMotion==='function'&&feedbackReducedMotion()?.35:1.35)+')';ctx.fillRect(0,0,vw,vh)}}
 
 function birthday(){
  if(typeof location==='undefined'||!location.hash.startsWith('#ish-vaal='))return false;

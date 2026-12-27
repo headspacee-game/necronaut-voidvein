@@ -65,25 +65,30 @@ function ishBeamParts(){
  const result={root:ishPiece(root),mid:shaft,tip:ishPiece(tip)};
  ishPartCache.set('beam',result);return result;
 }
-function ishFloorPattern(){
- if(ishFloorCache.has('floor'))return ishFloorCache.get('floor');
- const f=ishFrame(0,0);if(!f||!ctx.createPattern)return null;
+function ishFloorPattern(beam=false){
+ const key=beam?'beam':'floor';if(ishFloorCache.has(key))return ishFloorCache.get(key);
+ const f=ishFrame(beam?1:0,beam?1:0);if(!f||!ctx.createPattern)return null;
  const tile=document.createElement('canvas');tile.width=tile.height=64;
  const p=tile.getContext('2d'),img=p.createImageData(64,64),d=img.data;
  for(let y=0;y<64;y++)for(let x=0;x<64;x++){
-  const i=(y*64+x)*4,px=x>>1,py=y>>1,hash=((px*73856093)^(py*19349663))>>>0;
+  const i=(y*64+x)*4,px=x>>(beam?2:1),py=y>>(beam?2:1),hash=((px*73856093)^(py*19349663))>>>0;
   const grain=(hash%83)/82,vein=Math.abs(Math.sin(px*.31+Math.sin(py*.35)*1.6))<.24;
   const cluster=Math.sin(px*.54)+Math.cos(py*.47)+Math.sin((px+py)*.26);
   const si=(Math.min(f.h-1,Math.floor(f.h*.30)+py)*f.w+Math.min(f.w-1,Math.floor(f.w*.30)+px))*4;
   const art=f.pixels[si+3]>80,hot=vein&&cluster>.22||art&&grain>.82;
   // Muted ochre-burgundy flesh with desaturated mint fissure highlights.
-  d[i]=hot?159:78;d[i+1]=hot?163:43;d[i+2]=hot?106:41;
-  d[i+3]=hot?174:cluster<-.35?31:65+Math.round(grain*62);
+  // Beam warning is distinct from the warm ship floor at small scale:
+  // coarse, irregular cool mineral/flesh facets on a dark broken backing.
+  // Active beam and all circular marks keep their accepted art.
+  d[i]=beam?(hot?115:cluster>.1?64:40):(hot?159:78);
+  d[i+1]=beam?(hot?167:cluster>.1?107:49):(hot?163:43);
+  d[i+2]=beam?(hot?143:cluster>.1?89:57):(hot?106:41);
+  d[i+3]=beam?(hot?191:110+Math.round(grain*38)):(hot?174:cluster<-.35?31:65+Math.round(grain*62));
  }
- p.putImageData(img,0,0);const pattern=ctx.createPattern(tile,'repeat');if(pattern)ishFloorCache.set('floor',pattern);return pattern;
+ p.putImageData(img,0,0);const pattern=ctx.createPattern(tile,'repeat');if(pattern)ishFloorCache.set(key,pattern);return pattern;
 }
-function ishFloor(x,y,w,h,charge,live){
- const pattern=ishFloorPattern();ctx.save();ctx.globalAlpha*=live?.44:.64+.33*charge;
+function ishFloor(x,y,w,h,charge,live,beam=false){
+ const pattern=ishFloorPattern(beam);ctx.save();ctx.globalAlpha*=live?.44:.64+.33*charge;
  if(pattern){ctx.fillStyle=pattern;ctx.fillRect(x,y,w,h)}
  else{
   // Fail-safe textured warning while the asset decodes, never a side outline.
@@ -191,7 +196,7 @@ function ishBeam(q,t,impact=false){
  const length=Math.max(2,q.length);
  ctx.save();ishClipSight(q,r,true);ctx.translate(q.x,q.y);ctx.rotate(q.a);
  ctx.beginPath();ctx.rect(0,-r,length,r*2);ctx.clip();ctx.imageSmoothingEnabled=false;
- if(!impact||contact)ishFloor(0,-r,length,r*2,charge,impact);
+ if(!impact||contact)ishFloor(0,-r,length,r*2,charge,impact,!impact);
  if(parts){
   const reach=!impact?length*(.07+.93*ishEase(charge)):contact?length:length*(1-.82*ishEase((age-.073)/.247));
   const alpha=!impact?.13+.25*charge:contact?1:.82*fade;
