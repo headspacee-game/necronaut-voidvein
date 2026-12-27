@@ -1324,7 +1324,7 @@ function jammerArt(g){
  for(const e of g.enemies){
   if(!e.jammer||e.hp<=0)continue;
   ctx.save();
-  if(e.pulseAt){
+  if(e.pulseAt&&!(typeof organicWarningReady==='function'&&organicWarningReady())){
    const progress=clamp(1-(e.pulseAt-g.t)/JAMMER.wind,0,1);
    ctx.globalAlpha=.10+.12*progress;ctx.fillStyle='#bc83da';ctx.beginPath();ctx.arc(e.x,e.y,JAMMER.radius,0,Math.PI*2);ctx.fill();
    ctx.globalAlpha=1;ctx.strokeStyle='#e3a6fa';ctx.lineWidth=3;ctx.beginPath();ctx.arc(e.x,e.y,JAMMER.radius,0,Math.PI*2);ctx.stroke();
@@ -1973,6 +1973,7 @@ for(const o of game.pickups){if(typeof drawFeedbackPickup==='function'){drawFeed
  for(const e of game.enemies){
   if(e.secretBoss||e.archonNode)continue;if(e.elder){drawElder(e,game.t);continue}
   if(e.mini){drawBossCast(e,game.t);continue}
+  if(e.jammer&&e.pulseAt&&!game.boss&&typeof drawOrganicJammerWarning==='function')drawOrganicJammerWarning(e,game);
   if(e.state==='windup'){
    if(e.kind==='leech'||e.kind==='whisperer')drawBestiaryWarning(e,game);
    else drawEnemyWarning(e,game);

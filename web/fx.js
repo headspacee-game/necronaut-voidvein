@@ -279,12 +279,13 @@ function drawEnemyWarning(e,g){
   if(length<=start)continue;
   const reach=length-start,radius=r+R;
   ctx.save();ctx.translate(e.x+dx*start,e.y+dy*start);ctx.rotate(a);
-  drawWarningLane(reach,radius,f,charge);
+  if(!(typeof drawOrganicEnemyLane==='function'&&drawOrganicEnemyLane(reach,radius,f,e.kind==='shellback'?'shellback':charge?'charger':'spitter')))drawWarningLane(reach,radius,f,charge);
   ctx.restore()
  }
 }
 // The true attack is solid and bright; the decoy is translucent and lacks a boundary.
 function drawBestiaryWarning(e,g){
+ if(typeof drawOrganicBestiaryWarning==='function'&&drawOrganicBestiaryWarning(e,g))return;
  const f=clamp(1-e.wind/(e.windTotal||1),0,1),leech=e.kind==='leech';
  const marks=leech?[{x:e.x,y:e.y,r:e.attackRadius,fake:false}]:e.mirages??[];
  for(const q of marks){
@@ -310,6 +311,7 @@ function drawBestiaryWarning(e,g){
 }
 function drawShellGuard(e,g){
  if(e.stunUntil>g.t)return;
+ if(typeof drawOrganicShellGuard==='function'&&drawOrganicShellGuard(e,g))return;
  const r=e.r+R+5,dir=e.dir||0,hit=e.guardUntil>g.t;
  ctx.save();ctx.globalAlpha=hit?1:.72;
  for(let i=0;i<=26;i++){
@@ -351,8 +353,9 @@ function enemyChargeBody(e,t){
 }
 function drawBossCast(b,t){
  if(b.elder&&typeof drawIshVaalCast==='function'&&drawIshVaalCast(b,t))return;
- for(const q of b.marks??[])drawVoidMark({...q,r:q.r+R},t,true);
+ for(const q of b.marks??[]){if(!b.elder&&typeof drawOrganicMiniMark==='function'&&drawOrganicMiniMark(b,q,t))continue;drawVoidMark({...q,r:q.r+R},t,true)}
  for(const q of b.lanes??[]){
+  if(!b.elder&&typeof drawOrganicMiniLane==='function'&&drawOrganicMiniLane(b,q,t))continue;
   const f=clamp(1-q.left/q.total,0,1),r=q.r+R;
   ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.a);
   ctx.fillStyle='#7b4b9e';ctx.globalAlpha=.36+f*.24;ctx.fillRect(0,-r,q.length,r*2);
@@ -368,7 +371,7 @@ function drawBossCast(b,t){
  }
  if(b.volley){
   const v=b.volley,f=clamp(1-v.left/v.total,0,1);
-  pixelRing(b.x,b.y,65+18*f,'#dcb9f2',.65+f*.3,4);
+  if(!(!b.elder&&typeof drawOrganicMiniVolley==='function'&&drawOrganicMiniVolley(b,v,f)))pixelRing(b.x,b.y,65+18*f,'#dcb9f2',.65+f*.3,4);
   for(let j=0;j<v.count;j++){
    if(v.gaps&&j%4===2)continue;
    const a=v.a+(v.fan?(j-(v.count-1)/2)*.23:j*2*Math.PI/v.count);

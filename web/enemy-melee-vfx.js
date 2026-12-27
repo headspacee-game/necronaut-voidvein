@@ -38,6 +38,7 @@ function drawEnemyMeleeLayer(g,air){
   const wind=m.phase==='windup',strike=m.phase==='strike',age=g.t-(m.contactAt??m.strikeAt);
   if(air===wind||(!wind&&!strike&&age>.40))continue;
   const f=wind?clamp((g.t-m.at)/q.wind,0,1):1,alpha=wind?.45+f*.42:strike?1:Math.max(0,1-age/.40)*.58;
+  if(wind&&typeof drawOrganicMeleeWarning==='function'&&drawOrganicMeleeWarning(e,m,q,f))continue;
   const reach=q.pounce?m.path+e.r+R:q.range,color=q.row===4?'#d18df0':q.row===3?'#a6ca82':'#efa96b';
   ctx.save();
   meleeShape(e,m,q);ctx.clip();if(typeof ishClipSight==='function')ishClipSight(m,reach+2);
