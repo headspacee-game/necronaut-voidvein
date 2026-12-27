@@ -88,6 +88,7 @@ class Ship extends Phaser.Scene {
   this.load.image('sections','sections.webp');
   this.load.image('miniboss','miniboss.webp');
   this.load.image('centerpieces','centerpieces.webp');
+  this.load.image('shipDecor','ship-props.png?v=190d137shipart');
  }
  cut(sheet,key,x,y,w,h){
   const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -224,6 +225,17 @@ class Ship extends Phaser.Scene {
    for(let col=0;col<4;col++){const key='beast'+row+col;this.cut('bestiary',key,col*bw,row*bh,bw,bh);frames.push({key})}
    this.anims.create({key:'beastCycle'+row,frames,frameRate:[12,7,6,8][row],repeat:-1})
   }
+  if(this.textures.exists('shipDecor')&&typeof shipArtPropSource==='function'){
+   const source=this.textures.get('shipDecor').getSourceImage();
+   if(source.width===384&&source.height===512){
+    setShipDecorAtlas(source);
+    for(let i=0;i<SHIP_PROP_TRIM.length;i++){
+     const q=shipArtPropSource(i),c=document.createElement('canvas');c.width=q.w;c.height=q.h;
+     const pen=c.getContext('2d');pen.imageSmoothingEnabled=false;
+     pen.drawImage(source,q.x,q.y,q.w,q.h,0,0,q.w,q.h);this.textures.addCanvas('shipPart'+i,c)
+    }
+   }
+  }
   this.props=[];this.refreshProps();
   inkArt.atlas=true;
   inkArt.hero=this.textures.get('walk30').getSourceImage();
@@ -236,11 +248,18 @@ class Ship extends Phaser.Scene {
   fit()
  }
  refreshProps(){
-  const key=shipWorld?'world':layoutIndex;if(this.propLayout===key)return;
+  const generated=!!shipWorld&&this.textures.exists('shipPart0')&&typeof shipArtPropIndex==='function';
+  const key=shipWorld?(generated?'world:new':'world'):layoutIndex;if(this.propLayout===key)return;
   this.propLayout=key;
   this.props.forEach(s=>s.destroy());
-  this.props=fixtures.map(o=>this.add.image(o.x,o.y+o.r*.48,'part'+o.k).setOrigin(.5,1)
-    .setDisplaySize(o.w??o.r*2.22,o.h).setDepth(o.y+1));
+  this.props=fixtures.map(o=>{
+   if(generated){
+    const id=shipArtPropIndex(shipWorld.zone(o.x,o.y),o.k),q=shipArtPropSource(id),w=Math.max(o.r*1.95,o.w??o.r*2.22);
+    return this.add.image(o.x,o.y+o.r*.48,'shipPart'+id).setOrigin(.5,1).setDisplaySize(w,w*q.h/q.w).setFlipX(id===9&&Math.floor(o.x/3+o.y/3)%2!==0).setDepth(o.y+1)
+   }
+   return this.add.image(o.x,o.y+o.r*.48,'part'+o.k).setOrigin(.5,1)
+    .setDisplaySize(o.w??o.r*2.22,o.h).setDepth(o.y+1)
+  });
  }
  update(time,delta){
   if(vw!==canvas.clientWidth||vh!==canvas.clientHeight)fit();
@@ -344,7 +363,7 @@ class Ship extends Phaser.Scene {
   ctx.imageSmoothingEnabled=false;
   for(const o of fixtures){
    ctx.fillStyle='#070c0dab';ctx.beginPath();ctx.ellipse(o.x+9,o.y+o.r*.35,o.r*1.21,o.r*.5,0,0,7);ctx.fill();
-   if(o.k===0)tileLight(o.x,o.y+6,90,'#406f51',.35)
+   if(o.k===0&&!(shipWorld&&typeof shipArtFloorReady==='function'&&shipArtFloorReady()))tileLight(o.x,o.y+6,90,'#406f51',.35)
   }
   for(const [o,s] of this.units){
    const hero=o===p,r=o.elder?58:hero?22:19,y=o.y+(o.elder?70:hero?7:o.jammer?0:25);

@@ -2,18 +2,24 @@
 const mapPixel=3;
 const roomCanvas=document.createElement('canvas');roomCanvas.width=W/mapPixel;roomCanvas.height=H/mapPixel;
 const floorCtx=roomCanvas.getContext('2d');
-let seed=836,paintedDeck=-1;
+let seed=836,paintedDeck=-1,paintedShip=false;
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 function px(x,y,w,h,c){floorCtx.fillStyle=c;floorCtx.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))}
 const pal=['#1e292b','#202c2e','#233031','#263233','#283435','#2a3634','#222e2d','#293333'];
 function makeRoom(id=layoutIndex){
  const layoutIndex=id,deckOutline=decks[id].outline,fixtures=decks[id].fixtures;
- const p=floorCtx;seed=836+layoutIndex*7919;paintedDeck=layoutIndex;
+ const p=floorCtx;seed=836+layoutIndex*7919;paintedDeck=layoutIndex;paintedShip=!!shipWorld;
+ const generated=!!shipWorld&&typeof shipArtFloorReady==='function'&&shipArtFloorReady();
  const tone=[null,['#354747','#3d4d4f','#34464a','#405052'],['#2b2927','#342d27','#2b2928','#3b332b'],['#33312b','#3f3b30','#322e26','#39352a']][layoutIndex];
  p.imageSmoothingEnabled=false;
  px(0,0,512,320,'#070d10');
  p.save();p.beginPath();for(const [x,y] of deckOutline)p.lineTo(x/3,y/3);p.closePath();p.clip();
  // Modular 24px steel panels and machinery cutouts, each with original worn edges.
+ if(generated){
+  const o=shipWorld.origins[id];
+  p.save();p.scale(1/3,1/3);p.translate(-o.x,-o.y);
+  paintShipMaterial(p,id,{left:o.x,top:o.y,right:o.x+W,bottom:o.y+H});p.restore()
+ }else{
  const tw=[24,16,36,48][layoutIndex],th=[24,16,18,12][layoutIndex];
  for(let y=0;y<320;y+=th)for(let x=0;x<512;x+=tw){
   const c=tone?tone[Math.floor(rnd()*tone.length)]:(x>184&&x<328&&y>96&&y<264)?['#303831','#2c3631','#303a34','#283632'][Math.floor(rnd()*4)]:pal[Math.floor(rnd()*pal.length)];
@@ -27,6 +33,8 @@ function makeRoom(id=layoutIndex){
   for(const [u,v] of [[3,3],[tw-4,3],[3,th-4],[tw-4,th-4]]){px(x+u,y+v,2,2,'#10191a');px(x+u,y+v,1,1,'#687267')}
   if(layoutIndex===3)for(let u=7;u<tw-5;u+=7){px(x+u,y+4,2,th-7,'#555143');px(x+u+2,y+4,1,th-7,'#171d1b')}
  }
+ }
+ if(generated)p.globalAlpha=layoutIndex===2?.34:.53;
  // Central loading bay markings and damaged hazard borders.
  if(layoutIndex===0)for(let j=0;j<9;j++){
   const x=196+j*14;
@@ -49,7 +57,7 @@ function makeRoom(id=layoutIndex){
   px(x-13,y-8,26,1,'#687064');px(x-13,y+7,26,1,'#080d0f');
  }
  // Corroded puddles and blood rivulets in the shadows.
- for(let i=0;i<52;i++){
+ if(!generated)for(let i=0;i<52;i++){
   const x=rnd()*512,y=rnd()*320;
   const c=i%3===0?'#392a27':'#162426';
   for(let j=0;j<14;j++){const dx=Math.floor((rnd()-.5)*19),dy=Math.floor((rnd()-.5)*9);px(x+dx,y+dy,2+rnd()*5,1+rnd()*2,c)}
@@ -89,8 +97,13 @@ function makeRoom(id=layoutIndex){
   for(let x=48;x<447;x+=12){px(x,153,7,2,'#8b7952');px(x,174,7,2,'#8b7952')}
   for(let y=86;y<163;y+=10){px(301,y,2,6,'#8b7952');px(331,y,2,6,'#8b7952')}
  }
+ if(generated){
+  p.globalAlpha=1;p.save();p.scale(1/3,1/3);paintShipRoomLight(p,id,fixtures);p.restore()
+ }
  p.restore();
  // Vertical wall sections as individual bolted plates. The dark backing remains outside the walkable polygon.
+ const wallTone=generated?SHIP_ART_STYLES[id].wall:null;
+ const wallPx=(x,y,w,h,c)=>px(x,y,w,h,wallTone?({'#152225':wallTone[0],'#293639':wallTone[1],'#4d5850':wallTone[2],'#566459':wallTone[2],'#5f6654':wallTone[2],'#45544b':wallTone[2],'#45554d':wallTone[2]}[c]||c):c);
  const poly=deckOutline.map(([x,y])=>[x/3,y/3]);
  for(let i=0;i<poly.length;i++){
   const [x,y]=poly[i],[X,Y]=poly[(i+1)%poly.length];
@@ -98,22 +111,23 @@ function makeRoom(id=layoutIndex){
   if(horizontal){
    const l=Math.min(x,X),w=Math.abs(X-x);
    if(top){
-    px(l,y-24,w,24,'#152225');px(l,y-24,w,3,'#10181a');px(l,y-20,w,1,'#4d5850');
+    wallPx(l,y-24,w,24,'#152225');wallPx(l,y-24,w,3,'#10181a');wallPx(l,y-20,w,1,'#4d5850');
     for(let j=l;j<l+w;j+=15){
-     const k=Math.min(14,l+w-j);px(j+1,y-18,k-1,14,'#293639');px(j+1,y-18,k-1,1,'#566459');px(j+1,y-5,k-1,1,'#101a1c');
-     px(j+3,y-15,2,2,'#0c1617');px(j+3,y-15,1,1,'#7b7a62');px(j+3,y-8,k-5,2,'#101c1e')
+     const k=Math.min(14,l+w-j);wallPx(j+1,y-18,k-1,14,'#293639');wallPx(j+1,y-18,k-1,1,'#566459');wallPx(j+1,y-5,k-1,1,'#101a1c');
+     wallPx(j+3,y-15,2,2,'#0c1617');wallPx(j+3,y-15,1,1,'#7b7a62');wallPx(j+3,y-8,k-5,2,'#101c1e')
     }
-    px(l,y-4,w,4,'#10191a');px(l,y-4,w,1,'#5f6654');
+    wallPx(l,y-4,w,4,'#10191a');wallPx(l,y-4,w,1,'#5f6654');
    }else{
-    px(l,y,w,8,'#0e1719');px(l,y,w,2,'#45544b');px(l,y+2,w,1,'#263633');
-    for(let j=l+3;j<l+w;j+=12)px(j,y+1,2,1,'#7b826a')
+    wallPx(l,y,w,8,'#0e1719');wallPx(l,y,w,2,'#45544b');wallPx(l,y+2,w,1,'#263633');
+    for(let j=l+3;j<l+w;j+=12)wallPx(j,y+1,2,1,'#7b826a')
    }
   }else{
    const l=Math.min(y,Y),h=Math.abs(Y-y);const left=Y<y?x-7:x;
-   px(left,l,7,h,'#122023');px(left,l,2,h,'#45554d');px(left+5,l,2,h,'#091214');
-   for(let j=l+5;j<l+h;j+=12)px(left+2,j,3,2,'#585e51')
+   wallPx(left,l,7,h,'#122023');wallPx(left,l,2,h,'#45554d');wallPx(left+5,l,2,h,'#091214');
+   for(let j=l+5;j<l+h;j+=12)wallPx(left+2,j,3,2,'#585e51')
   }
  }
+ if(generated){p.save();p.scale(1/3,1/3);paintShipEdgeProps(p,id,deckOutline);p.restore()}
  // Four airlock mouths and emergency lamps; their coordinates are also enemy spawn gates.
  for(const q of gates){
   if(shipWorld ? (id!==0 && !(gates.indexOf(q) in decks[id].links)) : blocked(q.x,q.y,8))continue;
@@ -244,11 +258,14 @@ function shipHallTile(h){
  const p=c.getContext('2d'),left=b.left-pad,top=b.top-pad;
  p.scale(1/s,1/s);p.translate(-left,-top);p.beginPath();for(const [x,y] of h.outline)p.lineTo(x,y);p.closePath();
  p.save();p.clip();p.fillStyle='#283436';p.fillRect(left,top,c.width*s,c.height*s);
+ const generated=typeof shipArtFloorReady==='function'&&shipArtFloorReady();
+ if(generated)paintShipHallMaterial(p,h);else{
  for(let y=b.top-45;y<b.bottom;y+=48)for(let x=b.left-60;x<b.right;x+=72){
   const n=Math.abs(x*13+y*7)%7;p.fillStyle=n%2?'#313c3b':'#303936';p.fillRect(x+3,y+3,66,42);
   p.fillStyle='#525952';p.fillRect(x+3,y+3,66,3);p.fillRect(x+9,y+9,3,3);
   p.fillStyle='#111e22';p.fillRect(x,y+45,72,3);p.fillRect(x+69,y,3,48);
   p.fillStyle='#687064';p.fillRect(x+60,y+36,3,3);
+ }
  }
  // Painted corner markers identify the maneuver bays, never solid props.
  for(const a of h.bays||[]){
@@ -266,6 +283,7 @@ function shipHallTile(h){
  }else if(vertical){for(let y=b.top;y<b.bottom;y+=72){p.fillRect(706,y,6,36);p.fillRect(826,y,6,36)}}
  else{for(let x=b.left;x<b.right;x+=72){p.fillRect(x,433,36,6);p.fillRect(x,521,36,6)}}
  paintHallDetail(p,h);
+ if(generated)paintShipHallLight(p,h);
  p.restore();
  // Only the two lateral bulkheads get rails: never draw a barrier across a mouth.
  for(let i=0;i<h.outline.length;i++){
@@ -278,6 +296,7 @@ function shipHallTile(h){
 // Static lab branch at native 3-unit pixel resolution. No decorative collider:
 // the open containment floor is intentionally a dodge arena.
 const labTiles=new Map();
+ if(typeof shipArtInvalidator!=='undefined')shipArtInvalidator=()=>{shipTiles.clear();hallTiles.clear();labTiles.clear()};
 // Four generated material swatches (2x2), each a 3x3 group of 24px plates.
 // Draw a full native 24px plate per 72 world units; a permutation avoids
 // obvious repeating stains without rotating the seam direction.
@@ -288,11 +307,12 @@ if(labFloorAtlas){
  labFloorAtlas.src='v07-floor.png?v=190d135labfloor'
 }
 function labFloorReady(){return !!(labFloorAtlas?.complete&&labFloorAtlas.naturalWidth===144&&labFloorAtlas.naturalHeight===144)}
-function paintLabDeck(p){
+function paintLabDeck(p,bounds={left:66,top:1080,right:834,bottom:1740}){
  p.save();p.imageSmoothingEnabled=false;p.filter='brightness(1.30) saturate(.35) contrast(.86)';
  const size=LAB_FLOOR_CELL*3;
- for(let row=0,y=1080;y<1740;y+=size,row++)for(let col=0,x=66;x<834;x+=size,col++){
-  const i=((col+row*11)*17)%(LAB_FLOOR_COLS*LAB_FLOOR_COLS),sx=i%LAB_FLOOR_COLS*LAB_FLOOR_CELL,sy=Math.floor(i/LAB_FLOOR_COLS)*LAB_FLOOR_CELL;
+ const row0=Math.floor((bounds.top-1080)/size),col0=Math.floor((bounds.left-66)/size);
+ for(let row=row0,y=1080+row*size;y<bounds.bottom;y+=size,row++)for(let col=col0,x=66+col*size;x<bounds.right;x+=size,col++){
+  const raw=(col+row*11)*17,m=LAB_FLOOR_COLS*LAB_FLOOR_COLS,i=((raw%m)+m)%m,sx=i%LAB_FLOOR_COLS*LAB_FLOOR_CELL,sy=Math.floor(i/LAB_FLOOR_COLS)*LAB_FLOOR_CELL;
   p.drawImage(labFloorAtlas,sx,sy,LAB_FLOOR_CELL,LAB_FLOOR_CELL,x,y,size,size)
  }
  p.restore();
@@ -301,7 +321,20 @@ function paintLabDeck(p){
  p.save();const wash=p.createRadialGradient(450,1401,42,450,1401,430);
  wash.addColorStop(0,'rgba(39,51,59,.58)');wash.addColorStop(.54,'rgba(39,51,59,.50)');
  wash.addColorStop(.80,'rgba(39,51,59,.31)');wash.addColorStop(1,'rgba(39,51,59,.15)');
- p.fillStyle=wash;p.fillRect(66,1080,768,660);p.restore()
+ p.fillStyle=wash;p.fillRect(bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top);p.restore()
+}
+// Only the vestibule is retinted. The accepted V-07 interior starts at y1080
+// and keeps its exact existing generated tiles/grade/props.
+function paintLabThreshold(p,open){
+ if(typeof shipArtFloorReady!=='function'||!shipArtFloorReady())return;
+ const b={left:330,top:807,right:570,bottom:open?1080:924};
+ p.save();p.beginPath();p.rect(b.left,b.top,b.right-b.left,b.bottom-b.top);p.clip();
+ if(open&&labFloorReady()){
+  paintShipBlend(p,b,(q,rect)=>paintShipMaterial(q,0,rect),(q,rect)=>{
+   paintLabDeck(q,rect);q.fillStyle='rgba(25,41,49,.05)';q.fillRect(rect.left,rect.top,rect.right-rect.left,rect.bottom-rect.top)
+  },(x,y)=>shipArtEase((y-840)/240))
+ }else paintShipMaterial(p,0,b);
+ p.restore()
 }
 const LAB_LAMPS=[
  // Coordinates align with the capsule, monitoring rack and wall panels.
@@ -380,6 +413,7 @@ function labTile(open){
   box('#111c22',x+69,y,3,48);box('#65716b',x+9,y+9,3,3);
   box('#425654',x+21+n*6,y+24+n*2,9,3)
  }
+ paintLabThreshold(p,open);
  // Painted guides and inlaid cable tracks, with cool teal illumination.
  for(let y=819;y<(open?1080:924);y+=36){
   box('#40575a',351,y,6,24);box('#40575a',543,y,6,24);
@@ -464,18 +498,18 @@ function drawConnectedFloor(t){
   let c=shipTiles.get(r.id);
   if(!c){makeRoom(r.id);c=document.createElement('canvas');c.width=roomCanvas.width;c.height=roomCanvas.height;c.getContext('2d').drawImage(roomCanvas,0,0);shipTiles.set(r.id,c)}
   ctx.drawImage(c,r.x,r.y,W,H);
-  if(r.id===0&&settings.quality!=='low')ctx.drawImage(detailCanvas,r.x,r.y);
+  if(r.id===0&&settings.quality!=='low'&&!(typeof shipArtFloorReady==='function'&&shipArtFloorReady()))ctx.drawImage(detailCanvas,r.x,r.y);
  }
  for(const h of shipWorld.halls){const b=h.bounds;if(!visibleRect(b.left,b.top,b.right,b.bottom))continue;const q=shipHallTile(h);ctx.drawImage(q.canvas,q.left,q.top,q.canvas.width*3,q.canvas.height*3)}
  drawLabFloor(t);
  for(const q of fixtures){if(!visibleRect(q.x-120,q.y-140,q.x+120,q.y+120))continue;
   const hue=({0:'#28846c',4:'#3d9c9f',6:'#aa7137',7:'#337baf',8:'#8ac1b8',9:'#e19a36',10:'#a87b41',11:'#669d73'})[q.k];
-  if(hue)tileLight(q.x,q.y-38,110,hue,.5+.1*Math.sin(t*3+q.x))
+  if(hue&&!(typeof shipArtFloorReady==='function'&&shipArtFloorReady()))tileLight(q.x,q.y-38,110,hue,.5+.1*Math.sin(t*3+q.x))
  }
 }
 function room(t){
  if(shipWorld){drawConnectedFloor(t);return}
- if(paintedDeck!==layoutIndex)makeRoom();
+ if(paintedDeck!==layoutIndex||paintedShip)makeRoom();
  ctx.imageSmoothingEnabled=false;ctx.drawImage(roomCanvas,0,0,W,H);if(settings.quality!=='low'){ctx.save();ctx.beginPath();for(const [x,y] of deckOutline)ctx.lineTo(x,y);ctx.closePath();ctx.clip();ctx.drawImage(detailCanvas,0,0);ctx.restore()}
  for(const q of gates){
   if(blocked(q.x,q.y,8))continue;
