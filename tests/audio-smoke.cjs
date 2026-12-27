@@ -52,17 +52,35 @@ run('gameAudio.visible(false)');
 assert.equal(run('gameAudio.attackCue("charge",100)'),true,'new playing scene resets the warning limiter');
 run('gameAudio.setScene("paused")');
 assert.equal(run('new AudioMixer().attackCue("spit",0)'),false,'unavailable audio is harmless');
-// Secret laboratory is local-only; public Pages copy is intentionally unchanged.
+// Local effects may differ from the published release; compare every
+// published musical score by actual sample content, not all audio.js bytes.
 const docsSource=fs.readFileSync('docs/audio.js','utf8');
-if(docsSource.includes('composeArchon()'))assert.equal(fs.readFileSync('web/audio.js','utf8'),docsSource);
-else{
- const published={window:{AudioContext:Context},Math,Set,Float32Array};vm.createContext(published);vm.runInContext(docsSource,published);
- vm.runInContext('gameAudio.init({master:100,music:70,effects:80})',published);
- for(const key of ['ambient','boss'])assert.deepEqual(run('gameAudio.tracks.'+key+'.getChannelData(0)'),vm.runInContext('gameAudio.tracks.'+key+'.getChannelData(0)',published))
-}
+const published={window:{AudioContext:Context},Math,Set,Float32Array};vm.createContext(published);vm.runInContext(docsSource,published);
+vm.runInContext('gameAudio.init({master:100,music:70,effects:80})',published);
+for(const key of ['ambient','boss'])assert.deepEqual(run('gameAudio.tracks.'+key+'.getChannelData(0)'),vm.runInContext('gameAudio.tracks.'+key+'.getChannelData(0)',published));
+run('gameAudio.setScene("playing");gameAudio.update({master:100,music:70,effects:80})');
+assert.equal(run('gameAudio.feedbackCue("crystal")'),true);
+assert.equal(run('gameAudio.feedbackCue("crystal")'),false,'simultaneous pickup audio coalesced');
+assert.equal(run('gameAudio.feedbackCue("impact")'),true);
+assert.equal(run('gameAudio.feedbackCue("impact")'),false,'crowd impacts coalesced');
+assert.equal(run('gameAudio.feedbackCue("mutationAcceptance")'),true);
+assert.equal(run('gameAudio.feedbackCue("mutationLash")'),false,'same mutation event window does not layer');
+run('gameAudio.ctx.currentTime+=.35');
+assert.equal(run('gameAudio.feedbackCue("mutationLash")'),true);
+run('gameAudio.setScene("paused")');assert.equal(run('gameAudio.gameVoices.size'),0);
+assert.equal(run('gameAudio.feedbackCue("crystal")'),false);
+run('gameAudio.setScene("playing");gameAudio.update({master:0,music:70,effects:80})');
+assert.equal(run('gameAudio.feedbackCue("crystal")'),false);
+run('gameAudio.update({master:100,music:70,effects:0})');
+assert.equal(run('gameAudio.feedbackCue("mutationDash")'),false);
+run('gameAudio.update({master:100,music:70,effects:80});gameAudio.setScene("upgrade")');
+assert.equal(run('gameAudio.feedbackCue("mutationChoice")'),true,'choice cue uses the existing UI bus');
+assert.equal(run('gameAudio.gameVoices.size'),0);
+run('gameAudio.setScene("playing")');
 run('gameAudio.tick("playing",false,false,true)');
 assert.equal(run('gameAudio.theme'),'archon');
 const archon=run('gameAudio.tracks.archon.getChannelData(0)');
+if(docsSource.includes('composeArchon()')){vm.runInContext('gameAudio.tick("playing",false,false,true)',published);assert.deepEqual(archon,vm.runInContext('gameAudio.tracks.archon.getChannelData(0)',published))}
 const rate=run('gameAudio.tracks.archon.sampleRate'),beat=60/68;
 assert.equal(archon.length,Math.round(rate*80*beat));
 let peak=0,energy=0;

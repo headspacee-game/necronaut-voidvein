@@ -147,5 +147,5 @@ marks.length=0;render('drawIshVaalShotImpacts({ishShotFx:[{x:200,y:300,a:0,at:1}
 const png=fs.readFileSync('web/ish-vaal-vfx.png');assert.equal(png.readUInt32BE(16),480);assert.equal(png.readUInt32BE(20),640);
 assert.ok(png.includes(Buffer.from('tRNS'))||[4,6].includes(png[25]));
 assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/ish-vaal-vfx.png?v=190d137ish'));
-assert.ok(fs.readFileSync('web/index.html','utf8').includes('ish-vaal-vfx.js?v=190d139dev125'));
+assert.ok(fs.readFileSync('web/index.html','utf8').includes('ish-vaal-vfx.js?v=190d140beamreadable'));
 console.log('Ish-Vaal generated fragments, native scaling, no side lines, exact hazard clips, visibility, gaps, compact projectiles and precache verified');

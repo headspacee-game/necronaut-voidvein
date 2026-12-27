@@ -140,7 +140,7 @@ function projectiles(){
   for(let i=0;i<4;i++){const a=f.angle+(i-1.5)*.55,rad=u*(12+i*4);rect(f.x+Math.cos(a)*rad,f.y+Math.sin(a)*rad,2,2,f.color)}
   if(['rifle','shotgun','disc','blades','pulse','flame'].includes(f.kind)){
    const key=f.kind+':'+Math.round(f.x/8)+':'+Math.round(f.y/8)+':'+Math.floor(f.at/.055);
-   if(!contactAccents.has(key)){contactAccents.add(key);drawHitAccent(f,u)}
+   if(!contactAccents.has(key)){contactAccents.add(key);if(typeof drawCombatHitAccent==='function')drawCombatHitAccent(f,u);else drawHitAccent(f,u)}
   }
  }
  for(const e of g.enemies)if(e.stunUntil>g.t){const t=g.t;for(let i=0;i<3;i++){let a=t*11+i*2.1;fxSprite('spark',e.x+Math.cos(a)*14,e.y-25+Math.sin(a)*7,1.4,a,'arc',.85)}}

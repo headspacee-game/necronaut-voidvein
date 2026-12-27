@@ -1,0 +1,10 @@
+/* Transient feedback stays above the existing bottom HUD; no grid row grows. */
+#combatFeedback{position:absolute;left:8px;right:8px;bottom:calc(100% + 5px);display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:4px;pointer-events:none;z-index:3}
+#combatFeedback[hidden],#combatFeedback>[hidden]{display:none!important}
+#combatFeedback>span{display:block;max-width:min(100%,290px);padding:4px 7px;border:1px solid #536a64;background:#11201eeb;color:#c5f3d9;font:700 12px/1.2 system-ui,sans-serif;letter-spacing:.015em;text-shadow:0 1px #080f0e}
+#combatFeedback #crystalFeedback{font-family:monospace;color:#e9ffb6;border-color:#6eae9d}
+#combatFeedback #crystalHint{font-weight:500;color:#d9ead9;border-color:#597b69}
+#combatFeedback #mutationFeedback{margin-left:auto;border-color:#887196;color:#ead6f5;background:#211b2bea}
+#xpbar[data-feedback="gain"]{box-shadow:0 0 0 1px #b1e6c9;filter:brightness(1.25)}
+#hpbar[data-feedback="hit"]{box-shadow:0 0 0 1px #f4ba94;filter:brightness(1.1)}
+@media(max-width:500px),(max-height:450px){#combatFeedback{gap:3px;left:5px;right:5px;bottom:calc(100% + 3px)}#combatFeedback>span{font-size:11px;padding:3px 5px;max-width:min(100%,250px)}}
