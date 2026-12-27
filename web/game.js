@@ -122,7 +122,7 @@ let lastTap=null;function clearInput(){lastTap=null;$('dashMarker').hidden=true;
 function visibleGame(on){gameAudio.setScene(mode==='artifact'?'upgrade':mode);$('app').setAttribute('data-mode',mode);hud.hidden=!on;stick.hidden=true;$('xpHud').hidden=!on;$('sanityHud').hidden=!on;const dynamic=touch()&&settings.dashMode==='dynamic';$('dash').hidden=dynamic;$('dynamicDashStatus').hidden=!dynamic;overlay.hidden=mode==='playing';fit();}
 function btn(label,action,primary=false){const b=document.createElement('button');b.textContent=label;if(primary)b.className='primary';b.addEventListener('click',()=>{unlock();sfx('click');action()});panel.append(b);return b}
 function html(s){panel.innerHTML=s}
-function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Будет виден в общей таблице рекордов.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Таблица лидеров',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.34　·　СЕКТОР 07</div>')}
+function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Будет виден в общей таблице рекордов.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Таблица лидеров',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.35　·　СЕКТОР 07</div>')}
 function clearBriefingPanel(){panel.classList.remove('briefingPanel');panel.removeAttribute?.('role');panel.removeAttribute?.('aria-modal');panel.removeAttribute?.('aria-labelledby')}
 function requestRun(){
  if(briefingSeen){start('ship');return}
@@ -141,7 +141,7 @@ const check=document.createElement('label');check.innerHTML='<input type="checkb
 function back(from){if(from==='paused')pause();else menu()}
 function start(runMode,starter='rifle'){const progress=readLabProgress();useShipWorld(runMode==='ship',runMode==='ship'&&progress.unlocked);if(!shipWorld)setDeck(0);game={seamless:!!shipWorld,deck:0,mission:shipWorld?newEscapeMission():null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],ishShotFx:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};
  game.secretLabUnlocked=!!(shipWorld&&progress.unlocked);game.secretCard=false;game.secretLabDefeated=false;game.secretStarter=!!(shipWorld&&progress.cleared&&starter==='shotgun');if(game.secretStarter){game.rifle=0;game.shotgun=1} mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
-function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+missionObjective(game)+'<br>'+(labHint(game)||escapeHint(game))+'</p>':'')+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+(game.power?'<br>Реактор: '+powerModes[game.power].name+' · '+powerModes[game.power].desc:'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
+function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+missionObjective(game)+'<br>'+(labHint(game)||escapeHint(game))+'</p>':'')+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+(game.t>300?'<br>Угроза растёт: новые обычные враги крепче, волны чаще. Условия эвакуации прежние.':'')+(game.power?'<br>Реактор: '+powerModes[game.power].name+' · '+powerModes[game.power].desc:'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
 function resume(){mode='playing';clearInput();visibleGame(true)}
 function fmt(t){const n=Math.floor(t);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 // Prototype timings; the provisional 3:00 combat ramp is a minimum, not a deadline.
@@ -260,7 +260,7 @@ function spawnPodWave(g){
  const m=g.mission;if(g.deck!==1||!m.podQueue.length)return;
  const count=g.enemies.filter(e=>e.hp>0&&!e.elder&&!e.secretBoss&&!e.archonNode).length;
  if(count>=spawnLimit(g))return;
- const task=m.podQueue[0],origin=escapePoint(task.pod),stats=enemyStats(task.kind,g.t);
+ const task=m.podQueue[0],origin=escapePoint(task.pod),stats=enemyStats(task.kind,g.t,false);
  const nav=navField(g.p);if(!nav)return;
  let point=null;
  for(const radius of [108,144,180,216])for(let i=0;i<16&&!point;i++){
@@ -270,7 +270,7 @@ function spawnPodWave(g){
   point=q
  }
  if(!point)return;
- const e=enemy(task.kind,point);
+ const e=enemy(task.kind,point,true);
  if(e){e.missionPod=true;m.podQueue.shift();sfx('warning')}
 }
 function stepEscape(g,dt){
@@ -1294,8 +1294,14 @@ function fireExtras(g,dt){
  g.discs=g.discs.filter(d=>d.left&&d.until>g.t)
 }
 // Sparse, tougher encounters: actual HP and reward scale slowly over a run.
-function enemyStats(kind,t){
- // Keep the original five-minute difficulty ramp, not an endless speed/HP escalation.
+const LATE_THREAT=Object.freeze({start:300,cap:1800,hpGain:1.25,damageGain:.25,intervalReduction:.20,hpTail:.35,hpTailSeconds:600});
+function lateThreat(t){return clamp((t-LATE_THREAT.start)/(LATE_THREAT.cap-LATE_THREAT.start),0,1)}
+function lateThreatHp(t){return lateThreat(t)*LATE_THREAT.hpGain+LATE_THREAT.hpTail*Math.log1p(Math.max(0,t-LATE_THREAT.cap)/LATE_THREAT.hpTailSeconds)}
+function lateThreatKind(kind){return !['warden','choir','jammer'].includes(kind)}
+function lateThreatDamage(e,amount){return Math.round(amount*(1+(e.latePressure||0)*LATE_THREAT.damageGain))}
+function enemyStats(kind,t,ordinary=true){
+ // Keep the entire original ramp through 5:00, then only ordinary newborn enemies become tougher.
+ const eligible=ordinary&&lateThreatKind(kind),pressure=eligible?lateThreat(t):0,hpPressure=eligible?lateThreatHp(t):0;
  t=Math.min(t,300);
  const tier=Math.floor(t/75),growth=Math.floor(t*.32);
  const base={fast:{hp:80,speed:158,damage:10,r:12,xp:18},grunt:{hp:110,speed:99,damage:16,r:16,xp:24},
@@ -1305,9 +1311,9 @@ function enemyStats(kind,t){
   jammer:{hp:340,speed:102,damage:18,r:18,xp:32},brood:{hp:28,speed:170,damage:7,r:8,xp:4},warden:{hp:760,speed:92,damage:24,r:27,xp:95},choir:{hp:980,speed:78,damage:22,r:24,xp:125}}[kind];
  const hp=base.hp+Math.round(growth*(kind==='charger'?1.3:kind==='spitter'?1.15:1));
  const ramp=['warden','choir','brood'].includes(kind)?0:.08*clamp((t-60)/120,0,1);
- return {...base,hp:Math.round(hp*(1+ramp)),speed:base.speed+tier*5,xp:base.xp+tier*4}
+ return {...base,hp:Math.round(Math.round(hp*(1+ramp))*(1+hpPressure)),damage:lateThreatDamage({latePressure:pressure},base.damage),speed:base.speed+tier*5,xp:base.xp+tier*4,...(pressure?{latePressure:pressure,lateHpPressure:hpPressure}:{})}
 }
-function enemy(kind,forcedPoint=null){
+function enemy(kind,forcedPoint=null,missionPod=false){
  const g=game;
  if(!kind){
   const r=Math.random(),eligible=[['carrier',145,.10],['whisperer',105,.11],['shellback',65,.13],['leech',36,.14]];
@@ -1316,7 +1322,7 @@ function enemy(kind,forcedPoint=null){
   const rest=(r-offset)/(1-offset);
   if(!kind)kind=g.t>22&&rest<.15?'charger':g.t>22&&rest<.29?'spitter':Math.random()<.35?'fast':'grunt'
  }
- const stats=enemyStats(kind,g.t),bounds=shipWorld?.bounds??{left:0,top:0,right:W,bottom:H};
+ const stats=enemyStats(kind,g.t,!missionPod),bounds=shipWorld?.bounds??{left:0,top:0,right:W,bottom:H};
  let pos=forcedPoint;
  if(pos&&labOverlap(pos.x,pos.y,stats.r))return;
  if(kind==='jammer'){
@@ -1340,7 +1346,7 @@ function enemy(kind,forcedPoint=null){
 }
 // The brood is queued, not added during the weapon's damage loop.
 function broodBurst(e,g){
- (g.broodQueue??=[]).push({x:e.x,y:e.y});
+ (g.broodQueue??=[]).push({x:e.x,y:e.y,latePressure:e.latePressure||0,lateHpPressure:e.lateHpPressure||0});
  burst(e.x,e.y,'#e0ad69',16);
 }
 function hatchBrood(g){
@@ -1349,7 +1355,7 @@ function hatchBrood(g){
   for(let i=0;i<12&&n<2&&g.enemies.filter(e=>e.hp>0&&!e.elder&&!e.secretBoss&&!e.archonNode).length<spawnLimit(g);i++){
    const a=i*Math.PI/6,rad=24+(i%2)*8,x=q.x+Math.cos(a)*rad,y=q.y+Math.sin(a)*rad;
    if(ordinaryBlocked(x,y,8)||dist({x,y},g.p)<R+10||g.enemies.some(e=>e.hp>0&&dist(e,{x,y})<e.r+8))continue;
-   const stats=enemyStats('brood',0);g.enemies.push({x,y,...stats,kind:'brood',max:stats.hp,fast:true,dir:a,hit:0});n++;
+   const stats=enemyStats('brood',0);if(q.latePressure){stats.hp=Math.round(stats.hp*(1+q.lateHpPressure));stats.damage=lateThreatDamage(q,stats.damage);stats.latePressure=q.latePressure;stats.lateHpPressure=q.lateHpPressure}g.enemies.push({x,y,...stats,kind:'brood',max:stats.hp,fast:true,dir:a,hit:0});n++;
   }
  }
  g.broodQueue=[];
@@ -1359,8 +1365,10 @@ function spawnLimit(g){
  return 5+Math.floor(Math.min(240,g.t)/48)
 }
 function spawnInterval(g){
- if(g.boss)return g.boss.hp<=0?3.2:g.boss.hp<=g.boss.max/2?5.6:7;
- return Math.max(2.05,3.35-g.t*.0054)
+ const pacing=1-LATE_THREAT.intervalReduction*lateThreat(g.t);
+ // Active boss fight retains its original add pacing; no change to boss or mission stats.
+ if(g.boss)return g.boss.hp<=0?3.2*pacing:g.boss.hp<=g.boss.max/2?5.6:7;
+ return Math.max(2.05,3.35-g.t*.0054)*pacing
 }
 // Only one support enemy at a time; danger is telegraphed and avoidable.
 const JAMMER=Object.freeze({first:55,last:235,respawn:28,radius:176,wind:1.25,cooldown:6.5,slow:.65,duration:2.25,damage:10});
@@ -1480,7 +1488,7 @@ function shellbackStep(e,p,dt){
    const x=e.x+Math.cos(e.attackDir)*length/n,y=e.y+Math.sin(e.attackDir)*length/n;
    if(ordinaryBlocked(x,y,e.r)){e.chargeLeft=0;if(typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'shellImpact',{x:e.x,y:e.y,a:e.attackDir});break}
    e.x=x;e.y=y;
-   if(!e.struck&&dist(e,p)<R+e.r){e.struck=true;const hit=hurt(22);if(typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'shellImpact',{x:e.x,y:e.y,a:e.attackDir},hit?p:null)}
+   if(!e.struck&&dist(e,p)<R+e.r){e.struck=true;const hit=hurt(lateThreatDamage(e,22));if(typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'shellImpact',{x:e.x,y:e.y,a:e.attackDir},hit?p:null)}
   }
   if((e.x!==ox||e.y!==oy)&&typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'shellTrail',{x:ox,y:oy,a:e.attackDir});
   e.chargeLeft-=dt;
@@ -1614,14 +1622,14 @@ function bestiaryAttack(e,g,dt){
   if(e.wind<=0){
    if(leech){let contact=null;
     if(dist(e,p)<e.attackRadius+R&&clearPath(e,p,2)&&!g.dashActive){
-     if(hurt(8)){setSanity(g,g.sanity-8);contact=p}
+     if(hurt(lateThreatDamage(e,8))){setSanity(g,g.sanity-8);contact=p}
     }
     burst(e.x,e.y,'#90d9b5',8);if(typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'leech',{x:e.x,y:e.y,r:e.attackRadius+R,a:e.attackDir},contact);
    }else{
     for(const q of e.mirages??[]){let contact=null;
      burst(q.x,q.y,q.fake?'#60576c':'#c89fdd',q.fake?3:12);
      if(!q.fake&&dist(q,p)<q.r+R&&!g.dashActive&&clearPath(q,p,2)){
-      if(hurt(12)){setSanity(g,g.sanity-6);contact=p}
+      if(hurt(lateThreatDamage(e,12))){setSanity(g,g.sanity-6);contact=p}
      }
      if(typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,q.fake?'decoy':'whisperer',{x:q.x,y:q.y,r:q.r+R},contact);
     }
@@ -1656,8 +1664,8 @@ function bestiaryAttack(e,g,dt){
  chase(e,p,dt);
 }
 function specialEnemy(e,g,dt){if(e.kind==='leech'||e.kind==='whisperer'){bestiaryAttack(e,g,dt);return}const p=g.p,d=dist(p,e);e.cd=Math.max(0,e.cd-dt);
-if(e.state==='windup'){e.wind-=dt;if(e.wind<=0){if(e.special==='charger'){e.state='charge';e.chargeLeft=.6;e.struck=false;e.attackAt=g.t;sfx('charge')}else{for(const offset of ((e.spitFan??(g.t>=75))?[-.24,0,.24]:[0])){const a=e.attackDir+offset;g.hostileShots.push({x:e.x+Math.cos(a)*18,y:e.y+Math.sin(a)*18,vx:Math.cos(a)*285,vy:Math.sin(a)*285,life:1.8,damage:16,kind:'acid'})}e.state='chase';e.cd=2.1;e.attackAt=g.t;sfx('spit')}}return}
-if(e.state==='charge'){let step=Math.min(dt,e.chargeLeft)*490,n=Math.max(1,Math.ceil(step/6));for(let i=0;i<n;i++){let nx=e.x+Math.cos(e.attackDir)*step/n,ny=e.y+Math.sin(e.attackDir)*step/n;if(ordinaryBlocked(nx,ny,e.r)){e.chargeLeft=0;break}e.x=nx;e.y=ny;if(!e.struck&&dist(p,e)<R+e.r){e.struck=true;hurt(24)}}e.chargeLeft-=dt;if(e.chargeLeft<=0){e.state='chase';e.cd=2.8}return}
+if(e.state==='windup'){e.wind-=dt;if(e.wind<=0){if(e.special==='charger'){e.state='charge';e.chargeLeft=.6;e.struck=false;e.attackAt=g.t;sfx('charge')}else{for(const offset of ((e.spitFan??(g.t>=75))?[-.24,0,.24]:[0])){const a=e.attackDir+offset;g.hostileShots.push({x:e.x+Math.cos(a)*18,y:e.y+Math.sin(a)*18,vx:Math.cos(a)*285,vy:Math.sin(a)*285,life:1.8,damage:lateThreatDamage(e,16),kind:'acid'})}e.state='chase';e.cd=2.1;e.attackAt=g.t;sfx('spit')}}return}
+if(e.state==='charge'){let step=Math.min(dt,e.chargeLeft)*490,n=Math.max(1,Math.ceil(step/6));for(let i=0;i<n;i++){let nx=e.x+Math.cos(e.attackDir)*step/n,ny=e.y+Math.sin(e.attackDir)*step/n;if(ordinaryBlocked(nx,ny,e.r)){e.chargeLeft=0;break}e.x=nx;e.y=ny;if(!e.struck&&dist(p,e)<R+e.r){e.struck=true;hurt(lateThreatDamage(e,24))}}e.chargeLeft-=dt;if(e.chargeLeft<=0){e.state='chase';e.cd=2.8}return}
 let range=e.special==='charger'?290:365;if(e.cd<=0&&d<=range&&clearPath(e,p,3)){e.state='windup';e.wind=e.special==='charger'?.75:.68;e.windTotal=e.wind;if(e.special==='spitter')e.spitFan=g.t+e.wind>=75;e.attackDir=Math.atan2(p.y-e.y,p.x-e.x);e.dir=e.attackDir;gameAudio.attackCue(e.special==='charger'?'charge':'spit',d);return}
 if(e.special==='spitter'&&d<265&&clearPath(e,p,e.r)){e.orbitSide??=Math.random()>.5?1:-1;lateralMove(e,p,dt,e.speed*.76,e.orbitSide*(d<135?2.45:d>205?.8:Math.PI/2));e.dir=Math.atan2(p.y-e.y,p.x-e.x);return}chase(e,p,dt)}
 function burst(x,y,color,n=7){let count=settings.quality==='low'?3:settings.quality==='high'?n*2:n;for(let i=0;i<count;i++){let a=Math.random()*6.283,s=28+Math.random()*100;game.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.25+Math.random()*.35,color})}}
@@ -1685,7 +1693,7 @@ function updateHud(){const g=game;const dash=$('dash');$('dashStatus').textConte
  const missionHint=$('missionHint'),hintText=labHint(g)||escapeHint(g);
  if(missionHint&&missionHint.textContent!==hintText)missionHint.textContent=hintText;
  for(const [id,value] of [['compactAlert',compactCombatStatus(g,anomalyWarning,warning,hint)],['compactMission',compactMission(g)],['compactAction',compactMissionHint(g)]]){const e=$(id);if(e&&e.textContent!==value)e.textContent=value}
- $('hp').textContent=game.p.hp+' / '+game.maxHp;$('hpbar').style.width=(game.p.hp/game.maxHp*100)+'%';$('time').textContent=fmt(game.t);$('kills').textContent=game.kills;$('level').textContent='Ур. '+game.level;$('xp').textContent=game.xp+' / '+game.xpNeed+' XP';$('xpbar').style.width=Math.min(100,game.xp/game.xpNeed*100)+'%';if(typeof updateCombatFeedbackHud==='function')updateCombatFeedbackHud(g);inkSlots(g);$('loadout').textContent=encounterStatus(g)||(g.evoNotice?.until>g.t?'✦ '+g.evoNotice.text:arsenal(g).map(k=>(evolved(g,k)?'✦':'')+gear[k][0]+' '+g[k]).join(' · '))}
+ $('hp').textContent=game.p.hp+' / '+game.maxHp;$('hpbar').style.width=(game.p.hp/game.maxHp*100)+'%';$('time').textContent=fmt(game.t);$('kills').textContent=game.kills;$('level').textContent='Ур. '+game.level;$('xp').textContent=game.xp+' / '+game.xpNeed+' XP';$('xpbar').style.width=Math.min(100,game.xp/game.xpNeed*100)+'%';if(typeof updateCombatFeedbackHud==='function')updateCombatFeedbackHud(g);inkSlots(g);$('loadout').textContent=encounterStatus(g)||(g.evoNotice?.until>g.t?'✦ '+g.evoNotice.text:g.t>=300&&g.t<310&&!labProtected(g)?'Угроза растёт · новые враги крепче':arsenal(g).map(k=>(evolved(g,k)?'✦':'')+gear[k][0]+' '+g[k]).join(' · '))}
 function emerge(g){
  const p=g.p, b=g.boss;
  let best=-Infinity;

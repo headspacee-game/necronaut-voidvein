@@ -18,9 +18,12 @@ for(const [kind,hp,xp] of [['fast',80,18],['grunt',110,24],['spitter',135,32],['
  assert.ok(run('e.recoilUntil>game.t'));
  run('damageEnemy(e,9999,"coil",0)');assert.equal(run('game.pickups[0].value'),xp);
 }
-for(const kind of ['fast','grunt','charger','spitter','leech','shellback','whisperer','carrier','jammer','brood','warden','choir']){
- assert.equal(run('JSON.stringify(enemyStats("'+kind+'",300))'),run('JSON.stringify(enemyStats("'+kind+'",900))'));
+for(const kind of ['fast','grunt','charger','spitter','leech','shellback','whisperer','carrier','brood']){
+ const a=JSON.parse(run('JSON.stringify(enemyStats('+JSON.stringify(kind)+',300))'));
+ const b=JSON.parse(run('JSON.stringify(enemyStats('+JSON.stringify(kind)+',900))'));
+ assert.ok(b.hp>a.hp);assert.ok(b.damage>=a.damage);assert.equal(b.speed,a.speed);assert.equal(b.xp,a.xp);assert.equal(b.r,a.r);
 }
+for(const kind of ['jammer','warden','choir'])assert.equal(run('JSON.stringify(enemyStats('+JSON.stringify(kind)+',300))'),run('JSON.stringify(enemyStats('+JSON.stringify(kind)+',900))'));
 assert.equal(run('enemyStats("fast",250).speed'),173);assert.equal(run('enemyStats("fast",300).speed'),178);
 run('start();game.t=600;game.spawn=0;spawnWave(game,.025)');assert.ok(run('game.enemies.length>0&&game.t===600'));
 run('start();game.t=240;for(let i=0;i<80;i++)spawnWave(game,10)');
