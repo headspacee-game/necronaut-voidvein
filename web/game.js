@@ -1150,8 +1150,25 @@ function stepTidalWave(g,dt){
  }}
  for(const q of g.rings){if(!q.tidal||q.rad>=c.waveRange)continue;
   const prev=q.rad;q.rad=Math.min(c.waveRange,q.rad+c.waveRange/c.waveDuration*dt);
-  for(const e of g.enemies){const d=dist(q,e);if(!canTargetEnemy(g,e)||q.seen.has(e)||d>q.rad||d<Math.max(0,prev-10)||!clearPath(q,e,2))continue;
-   q.seen.add(e);damageEnemy(e,q.power,'pulse',Math.atan2(e.y-q.y,e.x-q.x));
+  // Compare each enemy's signed distance from the advancing crest on both
+  // simulation ticks. A fast incoming charge can traverse >10 units while
+  // the crest itself moves, so an endpoint-only radial band can miss entirely.
+  const old=q.samples??new Map(),samples=new Map();q.samples=samples;
+  for(const e of g.enemies){
+   const d=dist(q,e),before=old.get(e);samples.set(e,{x:e.x,y:e.y,d});
+   if(!canTargetEnemy(g,e)||q.seen.has(e))continue;
+   let contact=e;
+   if(before){
+    const from=before.d-prev,to=d-q.rad;
+    if(from*to>0)continue; // Same side of the wave throughout this tick.
+    let lo=0,hi=1;
+    for(let i=0;i<8;i++){const u=(lo+hi)/2,x=before.x+(e.x-before.x)*u,y=before.y+(e.y-before.y)*u;
+     const side=Math.hypot(x-q.x,y-q.y)-(prev+(q.rad-prev)*u);
+     if((side>0)===(from>0))lo=u;else hi=u}
+    const u=(lo+hi)/2;contact={x:before.x+(e.x-before.x)*u,y:before.y+(e.y-before.y)*u};
+   }else if(d>q.rad||d<prev)continue; // A new spawn behind the crest was never swept.
+   if(!clearPath(q,contact,2)||!clearPath(q,e,2))continue;
+   q.seen.add(e);damageEnemy(e,q.power,'pulse',Math.atan2(contact.y-q.y,contact.x-q.x));
   }
  }
 }

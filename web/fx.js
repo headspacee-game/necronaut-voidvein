@@ -57,12 +57,14 @@ function drawTidalWave(q,g){
  if(rad<2||fade<=0)return;const n=Math.max(8,Math.ceil(2*Math.PI*rad/28));
  // Native-scale fragments tile the moving leading edge; no enlarged bitmap ring.
  ctx.save();ctx.beginPath();ctx.arc(q.x,q.y,rad+2,0,Math.PI*2);ctx.arc(q.x,q.y,Math.max(0,rad-24),0,Math.PI*2,true);ctx.clip();
+ // Reuse the conservative cached engine-aligned LOS mask once per fixed wave origin. It clips whole crests, not just their center rays.
+ const hasMask=typeof ishClipSight==='function';if(hasMask)ishClipSight(q,c.waveRange+2);
  for(let j=0;j<n;j++){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-9),y=q.y+Math.sin(a)*(rad-9);
-  if(!clearPath(q,{x:q.x+Math.cos(a)*rad,y:q.y+Math.sin(a)*rad},2))continue;
+  if(!hasMask&&!clearPath(q,{x:q.x+Math.cos(a)*rad,y:q.y+Math.sin(a)*rad},2))continue;
   if(!rangedStamp(j%3===0?4:3,x,y,a+Math.PI/2,43,j%3===0?16:21,fade))fxSprite('shard',x,y,1.3,a+Math.PI/2,'arc',fade*.85);
  }
- ctx.restore();
  if(rad>=c.waveRange)for(let j=0;j<n;j+=3){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-7),y=q.y+Math.sin(a)*(rad-7);if(clearPath(q,{x,y},2))rangedStamp(5,x,y,a+Math.PI/2,25,8,fade*.45)}
+ ctx.restore();
 }
 function drawRangedBlades(g){
  const f=g.bladeFlight;if(!f)return;

@@ -16,6 +16,13 @@ for(const distance of [180,230,250]){
  run('advance(110,stepRangedBlades)');const dealt=10000-run('victim.hp');assert.ok(dealt>0&&dealt<=100,`blade ranged damage ${distance}: ${dealt}`);console.log('Blade at',distance,'damage',dealt,'baseline 0');
 }
 run('setup(230);game.pulse=1;advance(4,stepTidalWave)');assert.equal(run('victim.hp'),10000);run('advance(24,stepTidalWave)');assert.ok(run('victim.hp<10000&&game.rings[0].seen.size===1'));const hp=run('victim.hp');run('advance(20,stepTidalWave)');assert.equal(run('victim.hp'),hp);console.log('Wave at 230 damage',10000-hp,'baseline 0');
+// A real 490 u/s charge travels 12.25 units during one 25 ms step, crossing
+// from outside the wave to well inside the old 10-unit sample band.
+run(`setup(124.21428571428572);game.pulse=1;victim.state='charge';advance(12,stepTidalWave);globalThis.wave=game.rings[0];globalThis.prevRadius=wave.rad;victim.x-=12.25;advance(1,stepTidalWave)`);
+assert.ok(run('Math.abs(prevRadius-123.21428571428572)<.00001&&victim.hp<10000&&wave.seen.has(victim)&&!victim.kvx&&!victim.recoilUntil'),'fast incoming charge is hit once with no knockback');
+const chargeHp=run('victim.hp');run('advance(30,stepTidalWave)');assert.equal(run('victim.hp'),chargeHp);
+run(`setup(124.21428571428572);game.pulse=1;advance(12,stepTidalWave);globalThis.late=makeTarget(game.p.x+30,game.p.y);game.enemies.push(late);advance(1,stepTidalWave)`);assert.equal(run('late.hp'),10000,'new spawn behind the wave is not hit');
+run(`setup(124.21428571428572);game.pulse=1;advance(12,stepTidalWave);globalThis.origClear=clearPath;victim.x-=12.25;clearPath=(a,b,r)=>b===victim||Math.abs(b.x-game.p.x)<116;advance(1,stepTidalWave);clearPath=origClear`);assert.equal(run('victim.hp'),10000,'LOS at interpolated wave contact prevents wall leak even when endpoint is visible');
 run('setup(231);game.pulse=1;advance(40,stepTidalWave)');assert.equal(run('game.rings.length'),0);
 run('setup(180);game.pulse=1;victim.state="charge";advance(28,stepTidalWave)');assert.ok(run('victim.hp<10000&&!victim.kvx&&!victim.recoilUntil'));
 run('setup(180);game.blades=1;game.pulse=1;globalThis.saved=clearPath;clearPath=()=>false;advance(40,stepRangedBlades);advance(40,stepTidalWave)');assert.ok(run('!game.bladeFlight&&game.rings.length===0&&victim.hp===10000'));
