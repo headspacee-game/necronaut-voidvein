@@ -6,6 +6,44 @@ const W=1536,H=960, R=15, defaults={master:100,music:70,effects:80,quality:'high
 let settings={...defaults};try{settings={...defaults,...JSON.parse(localStorage.getItem('eh-settings')||'{}')}}catch{}
 let mode='menu', returnMode='menu', keys=new Set(), joy={x:0,y:0,id:null}, game=null, last=0, vw=1,vh=1,scale=1,cx=0,cy=0, audio=null, musicTimer=0;
 const briefingKey='eh-briefing-confirmed-v1';let briefingSeen=false;try{briefingSeen=localStorage.getItem(briefingKey)==='1'}catch{}
+
+const LAB_SAVE='necronaut-secret-lab-v1',LAB_ALT_SCORE='necronaut-secret-lab-shotgun-best-v1';
+function readLabProgress(){try{const o=JSON.parse(localStorage.getItem(LAB_SAVE)||'null'),cleared=o?.cleared===true;return {unlocked:cleared||o?.unlocked===true,cleared}}catch{return {unlocked:false,cleared:false}}}
+function bankLabProgress(g,win){
+ if(!g.seamless||!win||!g.mission?.escaped||(!g.secretCard&&!g.secretLabDefeated))return null;
+ const old=readLabProgress(),next={unlocked:old.unlocked||!!g.secretCard||!!g.secretLabDefeated,cleared:old.cleared||!!g.secretLabDefeated};
+ try{localStorage.setItem(LAB_SAVE,JSON.stringify(next));return {saved:true,card:!!g.secretCard,cleared:!!g.secretLabDefeated}}catch{return {saved:false,card:!!g.secretCard,cleared:!!g.secretLabDefeated}}
+}
+// Only a defeated main boss in a live, ordinary ship mission can grant a run-local card.
+function awardLabCard(g,e){
+ if(g!==game||mode!=='playing'||g.p.hp<=0||!g.seamless||!g.mission||g.mission.escaped||g.resultRecord||!shipWorld?.lab||
+  g.secretLabUnlocked||shipWorld.labUnlocked||g.secretCard||g.secretStarter||g.labBoss||g.labShip||g.labAttack||g.labBestiary||g.labWeapon||
+  e!==g.boss||!e.elder||e.hp!==0)return false;
+ g.secretCard=true;missionNotice(g,'Иш-Ваал повержен · получен пропуск V-07');g.evoNotice={text:'Пропуск V-07 · сохранится только после побега',until:g.t+4};sfx('xp');
+ return true;
+}
+function labMissionStep(g,dt){
+ const lab=shipWorld?.lab;if(!lab||!g.seamless||!g.mission||g.p.hp<=0)return;
+ if(typeof stepSecretBoss==='function')stepSecretBoss(g,dt);
+}
+function labHint(g){
+ if(!g.seamless||!shipWorld?.lab)return '';
+ if(g.secretLabDefeated&&g.evoNotice?.until>g.t)return 'V-07 подавлен · эвакуируйте архив';
+ if(g.secretCard&&g.mission.holding!=='exit')return 'Пропуск V-07 получен · вывезите его через южный шлюз';
+ if(g.secretLabUnlocked&&dist(g.p,shipWorld.lab.entrance)<160)return 'V-07 · высокий риск · развивайте арсенал; отступление восстановит образец';
+ if(!g.secretLabUnlocked&&dist(g.p,shipWorld.lab.entrance)<160)return 'V-07 закрыта · пропуск за победу над Иш-Ваалом и побег';
+ return '';
+}
+function secretResultText(g){
+ if(!g.seamless)return '';
+ const b=g.secretBank;
+ if(b&&!b.saved)return 'Секрет: данные не сохранены браузером. Доступ не гарантирован.';
+ if(b?.cleared)return 'СЕКРЕТ V-07 · Архив извлечён. Протокол «Абордаж» доступен в меню: дробовик вместо винтовки.';
+ if(b?.card)return 'Секретный пропуск эвакуирован. Лаборатория V-07 откроется в следующем забеге.';
+ if(g.secretCard||g.secretLabDefeated)return 'Секретные данные потеряны: требуется успешная эвакуация.';
+ return '';
+}
+
 const touch=()=>matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints>0;
 // Floor coordinates in the 840-wide reference, clockwise from the port airlock.
 // The floor polygon is also the collision boundary.
@@ -23,7 +61,7 @@ const decks=[
  {name:'Грузовой отсек',color:'#d0a88a',outline:[[120,240],[1392,240],[1392,816],[120,816],[120,576],[48,576],[48,384],[120,384]],fixtures:[{x:400,y:350,k:1,r:55,h:90},{x:555,y:350,k:1,r:48,h:80},{x:430,y:646,k:1,r:60,h:95},{x:615,y:625,k:1,r:50,h:88},{x:1080,y:405,k:10,r:62,h:156,w:108},{x:1130,y:700,k:1,r:65,h:95},{x:1280,y:610,k:1,r:42,h:78}],links:{3:0},station:{x:760,y:700,kind:'cargo',label:'Тайник · 85 XP / +15% урона'},event:'steam'}
 ];
 let layoutIndex=0,fixtures=centralFixtures,deckOutline=centralOutline;
-let shipWorld=null,cachedShipWorld=null;
+let shipWorld=null,cachedShipWorld=null,cachedUnlockedShipWorld=null;
 const worldPoint=(id,q)=>shipWorld?shipWorld.point(id,q):q;
 const stationAt=id=>decks[id].station?worldPoint(id,decks[id].station):null;
 const localGates=()=>shipWorld?gates.map(q=>worldPoint(layoutIndex,q)):gates;
@@ -53,7 +91,8 @@ function makeClearance(){
 let clearance=clearanceCache[0]=makeClearance();
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 let runtime;
-function fit(){const d=settings.quality==='low'?.8:Math.min(settings.quality==='high'?2:1.5,Math.max(1,window.devicePixelRatio||1));vw=canvas.clientWidth;vh=canvas.clientHeight;if(runtime)runtime.scale.resize(Math.round(vw*d),Math.round(vh*d));else{canvas.width=Math.round(vw*d);canvas.height=Math.round(vh*d)}ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=false;scale=Math.max(.64,Math.min(1.5,Math.min(vw/W,vh/H)));}
+function arenaScale(){return clamp(Math.min(vw/W,vh/H),.64,1.5)}
+function fit(){const d=settings.quality==='low'?.8:Math.min(settings.quality==='high'?2:1.5,Math.max(1,window.devicePixelRatio||1));vw=canvas.clientWidth;vh=canvas.clientHeight;if(runtime)runtime.scale.resize(Math.round(vw*d),Math.round(vh*d));else{canvas.width=Math.round(vw*d);canvas.height=Math.round(vh*d)}ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=false;scale=arenaScale();}
 window.addEventListener('resize',fit);fit();
 function blocked(x,y,r){if(shipWorld)return shipWorld.blocked(x,y,r);return x<0||x>=W||y<0||y>=H||clearance[Math.floor(y)*W+Math.floor(x)]<3*r+2}
 function move(o,dx,dy,r){if(!blocked(o.x+dx,o.y,r))o.x+=dx;if(!blocked(o.x,o.y+dy,r))o.y+=dy;}
@@ -63,7 +102,7 @@ let lastTap=null;function clearInput(){lastTap=null;$('dashMarker').hidden=true;
 function visibleGame(on){gameAudio.setScene(mode==='artifact'?'upgrade':mode);$('app').setAttribute('data-mode',mode);hud.hidden=!on;stick.hidden=true;$('xpHud').hidden=!on;$('sanityHud').hidden=!on;const dynamic=touch()&&settings.dashMode==='dynamic';$('dash').hidden=dynamic;$('dynamicDashStatus').hidden=!dynamic;overlay.hidden=mode==='playing';fit();}
 function btn(label,action,primary=false){const b=document.createElement('button');b.textContent=label;if(primary)b.className='primary';b.addEventListener('click',()=>{unlock();sfx('click');action()});panel.append(b);return b}
 function html(s){panel.innerHTML=s}
-function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Рекорды сохраняются только в этом браузере.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);btn('Локальный рейтинг',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.23　·　PAGES</div>')}
+function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Рекорды сохраняются только в этом браузере.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Локальный рейтинг',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.24　·　PAGES</div>')}
 function clearBriefingPanel(){panel.classList.remove('briefingPanel');panel.removeAttribute?.('role');panel.removeAttribute?.('aria-modal');panel.removeAttribute?.('aria-labelledby')}
 function requestRun(){
  if(briefingSeen){start('ship');return}
@@ -80,9 +119,9 @@ const l=document.createElement('label');l.className='setting';l.innerHTML='<span
 const dashSelect=document.createElement('label');dashSelect.className='setting';dashSelect.innerHTML='<span>Управление рывком (сенсорное)</span><select><option value="dynamic">Динамическое — касанием</option><option value="fixed">Фиксированная кнопка</option></select><small>Динамический режим: второй палец на арене или двойное касание.</small>';dashSelect.querySelector('select').value=settings.dashMode;dashSelect.querySelector('select').onchange=e=>{settings.dashMode=e.target.value;save()};panel.append(dashSelect);
 const check=document.createElement('label');check.innerHTML='<input type="checkbox" '+(settings.shake?'checked':'')+'> Тряска экрана';check.querySelector('input').onchange=e=>{settings.shake=e.target.checked;save()};panel.append(check);btn('Проверить звук',()=>sfx('preview'));btn('Проверить музыку',()=>sfx('musicPreview'));btn('Проверить тему босса',()=>sfx('bossMusicPreview'));btn('Сбросить настройки',()=>{settings={...defaults};save();options(from)});btn('Назад',()=>back(from));}
 function back(from){if(from==='paused')pause();else menu()}
-function start(runMode){useShipWorld(runMode==='ship');if(!shipWorld)setDeck(0);game={seamless:!!shipWorld,deck:0,mission:shipWorld?newEscapeMission():null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};
- mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
-function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+escapeHud(game)+'<br>'+escapeHint(game)+'</p>':'')+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
+function start(runMode,starter='rifle'){const progress=readLabProgress();useShipWorld(runMode==='ship',runMode==='ship'&&progress.unlocked);if(!shipWorld)setDeck(0);game={seamless:!!shipWorld,deck:0,mission:shipWorld?newEscapeMission():null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};
+ game.secretLabUnlocked=!!(shipWorld&&progress.unlocked);game.secretCard=false;game.secretLabDefeated=false;game.secretStarter=!!(shipWorld&&progress.cleared&&starter==='shotgun');if(game.secretStarter){game.rifle=0;game.shotgun=1} mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
+function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+missionObjective(game)+'<br>'+(labHint(game)||escapeHint(game))+'</p>':'')+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
 function resume(){mode='playing';clearInput();visibleGame(true)}
 function fmt(t){const n=Math.floor(t);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 // Prototype timings; the provisional 3:00 combat ramp is a minimum, not a deadline.
@@ -142,6 +181,7 @@ function escapeHud(g){
  const cargo=m.cargo?'Питание ✓':m.carryingCell?'Ячейка → шлюз':'Грузовой'+(central?' →':'')+' ячейка';
  return reactor+' · '+med+' · '+cargo
 }
+function missionObjective(g){return escapeHud(g)+(g.secretLabDefeated?' · архив V-07':g.secretCard?' · пропуск V-07':'')}
 function missionNotice(g,text){g.mission.notice={text,until:g.t+4}}
 function escapeHint(g){
  const m=g.mission;if(!m)return '';
@@ -167,7 +207,7 @@ function escapeHint(g){
 // Marked enemies cannot be removed to make room for a miniboss or spawned twice.
 function spawnPodWave(g){
  const m=g.mission;if(g.deck!==1||!m.podQueue.length)return;
- const count=g.enemies.filter(e=>e.hp>0&&!e.elder).length;
+ const count=g.enemies.filter(e=>e.hp>0&&!e.elder&&!e.secretBoss&&!e.archonNode).length;
  if(count>=spawnLimit(g))return;
  const task=m.podQueue[0],origin=escapePoint(task.pod),stats=enemyStats(task.kind,g.t);
  const nav=navField(g.p);if(!nav)return;
@@ -219,7 +259,7 @@ function finish(win){
  if(!game)return;
  if(game.mission&&win&&!game.mission.escaped)return;
  if(!game.resultRecord){
-  endEncounter(game,false);
+  game.secretBank=bankLabProgress(game,win);endEncounter(game,false);
   expireEncounter(game,false);
   game.resultRecord={playerId:ranking.playerId,nickname:game.nickname,seconds:Math.floor(game.t),kills:game.kills,level:game.level,won:win};
   ranking.result=game.resultRecord;
@@ -237,8 +277,8 @@ function showResult(){
  }
  if(ownedArtifacts(game).length){const d=document.createElement('p');d.className='statNote';d.textContent='Артефакты: '+ownedArtifacts(game).map(a=>a.name).join(', ');panel.append(d)}
  if(game.encounters?.history.length){const d=document.createElement('p');d.className='statNote';d.textContent='События: '+game.encounters.history.filter(e=>e.status==='complete').length+' завершено · '+game.encounters.history.filter(e=>e.status==='failed').length+' не выполнено';panel.append(d)}
- renderScoreSave(record);
- btn('Повторить забег',()=>start(game?.seamless?'ship':undefined),true);
+ const secretText=secretResultText(game);if(secretText){const d=document.createElement('p');d.className='statNote';d.textContent=secretText;panel.append(d)} if(game.secretStarter){const d=document.createElement('p');d.className='statNote';const score=ranking.score(record.seconds,record.kills,record.won);let best=score;try{best=Math.max(score,Number(localStorage.getItem(LAB_ALT_SCORE))||0);localStorage.setItem(LAB_ALT_SCORE,String(best))}catch{}d.textContent='Абордаж · очки '+score+' · отдельный личный рекорд '+best;panel.append(d)}else renderScoreSave(record);
+ btn('Повторить забег',()=>start(game?.seamless?'ship':undefined,game?.secretStarter?'shotgun':'rifle'),true);
  btn('Локальный рейтинг',()=>leaderboard('result'));
  btn('Главное меню',menu)
 }
@@ -289,9 +329,9 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEve
 const CELL=25;let navX=0,navY=0,COLS=Math.ceil(W/CELL),ROWS=Math.ceil(H/CELL),N=COLS*ROWS,shipEdges=null;
 const center=i=>({x:navX+(i%COLS+.5)*CELL,y:navY+(Math.floor(i/COLS)+.5)*CELL});
 let passable=Array.from({length:N},(_,i)=>{const p=center(i);return !blocked(p.x,p.y,17)});
-function useShipWorld(active){
- if(active===!!shipWorld){if(!active)return;layoutIndex=0;return}
- shipWorld=active?(cachedShipWorld??=createShipWorld(decks)):null;
+function useShipWorld(active,unlocked=false){
+ if(active===!!shipWorld&&(!active||!!shipWorld.labUnlocked===!!unlocked)){if(!active)return;layoutIndex=0;return}
+ shipWorld=active?(unlocked?(cachedUnlockedShipWorld??=createShipWorld(decks,true)):(cachedShipWorld??=createShipWorld(decks,false))):null;
  const b=shipWorld?.bounds??{left:0,top:0,right:W,bottom:H};
  navX=b.left;navY=b.top;COLS=Math.ceil((b.right-navX)/CELL);ROWS=Math.ceil((b.bottom-navY)/CELL);N=COLS*ROWS;
  layoutIndex=0;deckOutline=centralOutline;fixtures=shipWorld?.fixtures??centralFixtures;clearance=clearanceCache[0];
@@ -375,7 +415,7 @@ function choosePower(g,id){
 function attackCooldown(g){return g.cooldownMult*(g.power==='weapon'?.72:1)*(overchargeActive(g)?.85:1)}
 function powerStep(g){
  if(g.power!=='discharge'||g.t<(g.powerReady||0))return;
- const targets=g.enemies.filter(e=>e.hp>0&&dist(g.p,e)<=270&&clearPath(g.p,e,2));
+ const targets=g.enemies.filter(e=>canTargetEnemy(g,e)&&dist(g.p,e)<=270&&clearPath(g.p,e,2));
  if(!targets.length)return;
  g.powerReady=g.t+20;
  g.rings.push({x:g.p.x,y:g.p.y,life:.45,r:270,power:true});
@@ -553,7 +593,7 @@ function navField(p){let target=nearestCell(p,15);if(target<0)return null;let d=
 function chase(e,p,dt){let target=p;if(!clearPath(e,p,e.r)){const f=game.nav?.d;if(f){let i=nearestCell(e,e.r,f);if(i>=0){let c=center(i),next=i;for(let j of neighbors(i))if(f[j]>=0&&f[j]<f[next]&&clearPath(e,center(j),e.r))next=j;target=next===i?c:center(next)}}}const a=Math.atan2(target.y-e.y,target.x-e.x);e.dir=a;const speed=Math.min(e.speed*dt,dist(e,target));move(e,Math.cos(a)*speed,Math.sin(a)*speed,e.r)}
 // Collision-aware impulses, with resistance and a brief stun immunity window.
 function combatReaction(e,kind,angle,blast){
- const g=game;if(e.hp<=0||e.elder||e.mini)return;
+ const g=game;if(e.hp<=0||e.elder||e.mini||e.secretBoss||e.archonNode)return;
  if(kind==='shotgun'&&blast!=null&&e.lastBlast===blast)return;
  if(kind==='shotgun')e.lastBlast=blast;
  const force=({rifle:45,shotgun:300,pulse:230,disc:100,blades:55,abyss:90,lash:45})[kind]||0;
@@ -600,21 +640,28 @@ function acidPoolStep(g){
   if(hurt(ACID_POOL.damage)){g.acidNextHitAt=q.next=g.t+ACID_POOL.interval;break}
  }
 }
-function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){if(e.hp<=0)return;const g=game,raw=Math.round(amount*g.damageMult*sanityDamageFactor(g,kind));
+function canTargetEnemy(g,e){return e.hp>0&&(!(e.secretBoss||e.archonNode)||(typeof archonTargetable==='function'&&archonTargetable(g,e)))}
+function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){
+ if(e.hp<=0)return;
+ const g=game;
+ if(!canTargetEnemy(g,e))return;
+ const raw=Math.round(amount*baseDamageMultiplier(g)*sanityDamageFactor(g,kind));
+ if(e.archonNode){damageArchonNode(g,e,raw);return;}
  // Chitin absorbs part of a heavy hit. Small hits keep their full value.
  const incoming=angle??Math.atan2(e.y-g.p.y,e.x-g.p.x);
  const armored=e.kind==='shellback'&&['rifle','shotgun','disc','blades','lash'].includes(kind)&&Math.cos(incoming-(e.dir||0))<-.34&&!(e.stunUntil>g.t);
  if(armored)e.guardUntil=g.t+.22;
  const rearBonus=e.kind==='shellback'&&e.state==='recover'&&Math.cos(incoming-(e.dir||0))>.34?1.35:1;
  const bossDmg=raw>35?Math.round(35+15*(1-Math.exp(-(raw-35)/38))):raw;
- const dmg=Math.min(e.hp,e.elder?Math.round(bossDmg*(e.recoverUntil>g.t?1.3:1)):e.mini?Math.max(1,Math.min(65,Math.round(raw*(e.recoverUntil>g.t?1.4:.66)))):armored?Math.max(1,Math.round(raw*.32)):Math.round(raw*rearBonus));
+ const dmg=Math.min(e.hp,e.secretBoss?secretBossDamage(e,raw,g.t):e.elder?Math.round(bossDmg*(e.recoverUntil>g.t?1.3:1)):e.mini?Math.max(1,Math.min(65,Math.round(raw*(e.recoverUntil>g.t?1.4:.66)))):armored?Math.max(1,Math.round(raw*.32)):Math.round(raw*rearBonus));
+ if(dmg<=0)return;
  e.hp-=dmg;g.dealt+=dmg;e.hit=.14;e.healthUntil=g.t+1.6;
  angle=angle??Math.atan2(e.y-g.p.y,e.x-g.p.x);
  combatReaction(e,kind,angle,blast);
  const color=armored?'#a4c6d6':({shotgun:'#e5ad68',coil:'#8eeaf0',pulse:'#a3ede0',flame:'#ff9355',abyss:'#c3a3db',lash:'#dab0e7',disc:'#9ce3cf',blades:'#dbdec2'})[kind]||'#d0e9d8';
  if(g.impacts.length<128)g.impacts.push({x:e.x,y:e.y-(e.elder?5:10),angle,kind,color,at:g.t,life:.19});
  if(e.lastImpactSound==null||g.t-e.lastImpactSound>.06){sfx('impact');e.lastImpactSound=g.t}
- burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){g.kills++;mutantDashRefund(g,kind);if(e.missionPod){if(g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:e.xp??(e.elder?60:e.special?32:e.fast?18:24)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);sfx('kill')}}
+ burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(e.secretBoss){defeatSecretBoss(g,e);return}g.kills++;mutantDashRefund(g,kind);if(e.missionPod){if(g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:e.xp??(e.elder?60:e.special?32:e.fast?18:24)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
 const upgrades=[
 {id:'rifle',name:'Рельсовая винтовка',desc:g=>'Базовый урон выстрела +5',apply:g=>g.rifle++},
 {id:'speed',name:'Сапоги контрабандиста',desc:g=>'Скорость передвижения +15',apply:g=>g.speed+=15},
@@ -624,9 +671,13 @@ const upgrades=[
 {id:'focus',name:'Якорь сознания',desc:g=>'Восстановить до 40 очков рассудка',apply:g=>applySanityChoice(g,'focus')},
 {id:'heal',name:'Настойка смотрителя',desc:g=>'Лечит до 30 HP',apply:g=>g.p.hp=Math.min(g.maxHp,g.p.hp+30)}
 ];
-const THIRD_EYE_DAMAGE_PERCENT=20;
+const THIRD_EYE_DAMAGE_PERCENT=10,THIRD_EYE_CRITICAL_DAMAGE_PERCENT=20;
+function thirdEyeDamagePercent(g){return sanityPoints(g)<10?THIRD_EYE_CRITICAL_DAMAGE_PERCENT:THIRD_EYE_DAMAGE_PERCENT}
+function thirdEyeBonus(g){return (g.mutations.eye||0)*thirdEyeDamagePercent(g)}
+// Static bonuses stay in damageMult; compute the Eye stacks from current sanity on every hit.
+function baseDamageMultiplier(g){return g.damageMult+thirdEyeBonus(g)/100}
 const mutations=[
-{id:'eye',name:'Третий глаз',desc:g=>`Бонус к базовому урону +${THIRD_EYE_DAMAGE_PERCENT}% · рассудок −20`,apply:g=>{g.damageMult+=THIRD_EYE_DAMAGE_PERCENT/100;applySanityChoice(g,'eye')}},
+{id:'eye',name:'Третий глаз',desc:g=>`Бонус к базовому урону +${THIRD_EYE_DAMAGE_PERCENT}% при рассудке ≥10 / +${THIRD_EYE_CRITICAL_DAMAGE_PERCENT}% ниже 10 (за каждый выбор) · рассудок −20`,apply:g=>applySanityChoice(g,'eye')},
 {id:'flesh',name:'Чужая плоть',desc:g=>'Макс. HP +35 · лечит 35 HP · скорость −15 (мин. 90)',apply:g=>{g.maxHp+=35;g.p.hp=Math.min(g.maxHp,g.p.hp+35);g.speed=Math.max(90,g.speed-15)}},
 {id:'parasite',name:'Паразит реактора',desc:g=>'Перезарядка автоатак −12% базовой (мин. 50%) · макс. рассудок −10 (мин. 50)',apply:g=>{g.cooldownMult=Math.max(.5,g.cooldownMult-.12);applySanityChoice(g,'parasite')}}
 ];
@@ -659,7 +710,7 @@ function takeArtifact(g,a){
  if(!artifacts.includes(a)||hasArtifact(g,a.id)||ownedArtifacts(g).length>=2)return false;
  g.artifacts??={};g.artifacts[a.id]=true;a.apply(g);return true
 }
-function mutationSummary(g){return (g.accepted?"Принятие Бездны · щупальца лечат 2 HP каждые 3 с при попадании. ":"")+(mutations.filter(m=>g.mutations[m.id]).map(m=>m.name+' ×'+g.mutations[m.id]).join(', ')||(g.accepted?'':'нет'))}
+function mutationSummary(g){return (g.accepted?"Принятие Бездны · щупальца лечат 2 HP каждые 3 с при попадании. ":"")+(mutations.filter(m=>g.mutations[m.id]).map(m=>m.name+' ×'+g.mutations[m.id]+(m.id==='eye'?' (+'+thirdEyeBonus(g)+'% баз. урона)':'')).join(', ')||(g.accepted?'':'нет'))}
 function sanityPoints(g){return g.sanity}
 function sanityDisplay(g){
  const v=g.sanity;
@@ -873,7 +924,7 @@ function updateAnomaly(g,dt){
  if(g.t>=g.nextAnomaly){spawnAnomaly(g);g.nextAnomaly=g.t+(g.boss?12:g.t>120?11:15)*(g.power==='weapon'?.8:1)}
  const a=g.anomaly,p=g.p;
  g.zoneSlow=1;
- const crowd=g.enemies.filter(e=>e.hp>0&&dist(e,p)<145).length;
+ const crowd=g.enemies.filter(e=>e.hp>0&&!e.archonNode&&dist(e,p)<145).length;
  setSanity(g,g.sanity-dt*((g.boss?.hp>0?1.2:.65)+Math.min(3,crowd)*.85)*(g.power==='anchor'?.4:1)*(hasArtifact(g,'quietSeal')?.8:1)*backgroundSanityFactor(g)*(overchargeActive(g)?1.5:1));
  if(a&&g.t>=a.arm&&!a.open){a.open=true;sfx(a.type==='rift'?'split':'pull')}
  if(a&&g.t>=a.arm&&!g.dashActive){
@@ -1014,7 +1065,7 @@ function offer(g,previous=[]){
  btn('Пропустить',()=>take(null)).className='skip';
 }
 function targets(g,origin,range){
- return g.enemies.filter(e=>e.hp>0&&dist(origin,e)<=range&&clearPath(origin,e,2)).sort((a,b)=>dist(origin,a)-dist(origin,b))
+ return g.enemies.filter(e=>canTargetEnemy(g,e)&&dist(origin,e)<=range&&clearPath(origin,e,2)).sort((a,b)=>dist(origin,a)-dist(origin,b))
 }
 function orbit(g){
  const blades=[],n=evolved(g,'blades')?4:g.blades>=3?3:2;
@@ -1029,15 +1080,16 @@ function fireExtras(g,dt){
  const p=g.p;
  g.effects=g.effects.filter(f=>f.until>g.t);
  for(const e of g.enemies){
-  if(e.burnUntil>=g.t&&g.t>=e.burnNext){
+  if(canTargetEnemy(g,e)&&e.burnUntil>=g.t&&g.t>=e.burnNext){
    damageEnemy(e,(3+g.flame)*(evolved(g,'flame')?2:1),'flame');e.burnNext=g.t+.48;burst(e.x,e.y,'#ff9f1f',3)
   }
  }
  if(g.blades){
   const blades=orbit(g);
   for(const e of g.enemies){
+   if(!canTargetEnemy(g,e))continue;
    const d=dist(p,e);
-   if(evolved(g,'blades')&&!e.elder&&d>90&&d<168&&e.state!=='charge'){
+   if(evolved(g,'blades')&&!e.elder&&!e.secretBoss&&!e.archonNode&&d>90&&d<168&&e.state!=='charge'){
     move(e,(p.x-e.x)/d*58*dt,(p.y-e.y)/d*58*dt,e.r)
    }
    if(!(e.cutUntil>g.t)&&blades.some(q=>dist(q,e)<e.r+13)){
@@ -1079,7 +1131,7 @@ function fireExtras(g,dt){
   }
  }
  for(const d of g.discs){
-  if(d.target.hp<=0||!clearPath(d,d.target,2)){d.left=0;continue}
+  if(!canTargetEnemy(g,d.target)||!clearPath(d,d.target,2)){d.left=0;continue}
   const len=dist(d,d.target),t=Math.min(1,780*dt/Math.max(1,len));
   d.x+=(d.target.x-d.x)*t;d.y+=(d.target.y-d.y)*t;
   if(len<=780*dt+d.target.r){
@@ -1142,7 +1194,7 @@ function broodBurst(e,g){
 function hatchBrood(g){
  for(const q of g.broodQueue??[]){
   let n=0;
-  for(let i=0;i<12&&n<2&&g.enemies.filter(e=>e.hp>0&&!e.elder).length<spawnLimit(g);i++){
+  for(let i=0;i<12&&n<2&&g.enemies.filter(e=>e.hp>0&&!e.elder&&!e.secretBoss&&!e.archonNode).length<spawnLimit(g);i++){
    const a=i*Math.PI/6,rad=24+(i%2)*8,x=q.x+Math.cos(a)*rad,y=q.y+Math.sin(a)*rad;
    if(blocked(x,y,8)||dist({x,y},g.p)<R+10||g.enemies.some(e=>e.hp>0&&dist(e,{x,y})<e.r+8))continue;
    const stats=enemyStats('brood',0);g.enemies.push({x,y,...stats,kind:'brood',max:stats.hp,fast:true,dir:a,hit:0});n++;
@@ -1198,13 +1250,13 @@ function jammerArt(g){
 }
 function spawnWave(g,dt){
  g.spawn-=dt;
- const count=()=>g.enemies.filter(e=>e.hp>0&&!e.elder).length;
+ const count=()=>g.enemies.filter(e=>e.hp>0&&!e.elder&&!e.secretBoss&&!e.archonNode).length;
  if(g.labAttack||g.labBestiary||g.labShip||g.labBoss)return;
  if(!g.boss){
   g.miniSeen??={};
   if(!g.enemies.some(e=>e.mini&&e.hp>0)){
    for(const [id,time] of Object.entries(MINI_TIMES))if(g.t>=time&&!g.miniSeen[id]&&(id==='warden'||g.defeatedMinis?.warden)){
-    if(count()>=spawnLimit(g)){const away=g.enemies.filter(e=>e.hp>0&&!e.mini&&!e.elder&&!e.jammer&&!e.missionPod).sort((a,b)=>dist(b,g.p)-dist(a,g.p))[0];if(away)g.enemies.splice(g.enemies.indexOf(away),1)}
+    if(count()>=spawnLimit(g)){const away=g.enemies.filter(e=>e.hp>0&&!e.mini&&!e.elder&&!e.secretBoss&&!e.archonNode&&!e.jammer&&!e.missionPod).sort((a,b)=>dist(b,g.p)-dist(a,g.p))[0];if(away)g.enemies.splice(g.enemies.indexOf(away),1)}
     if(count()<spawnLimit(g)&&enemy(id)){g.miniSeen[id]=true;g.spawn=Math.max(g.spawn,2);g.evoNotice={text:id==='warden'?'Мини-босс · Страж':'Мини-босс · Хор',until:g.t+4};sfx('warning')}
     break;
    }
@@ -1350,11 +1402,12 @@ function burst(x,y,color,n=7){let count=settings.quality==='low'?3:settings.qual
 function updateHud(){const g=game;const dash=$('dash');$('dashStatus').textContent=g.dashCd>0?(Math.ceil(g.dashCd*10)/10).toFixed(1)+' с':'Готов';dash.className=g.dashCd>0?'':'dashReady';dash.setAttribute('aria-disabled',g.dashCd>0?'true':'false');$('dynamicDashCd').textContent=$('dashStatus').textContent;$('dynamicDashStatus').setAttribute('data-ready',g.dashCd>0?'no':'yes');$('app').style.setProperty('--infection',String(Math.max(0,(100-sanityPoints(g))/100)));$('app').setAttribute('data-corruption',sanityPoints(g)<=30?'critical':'stable');$('sanityLabel').textContent=stateName(g);$('sanityValue').textContent=sanityDisplay(g);$('sanityBar').style.width=g.sanity+'%';$('sanityHud').style.setProperty('--sanity-cap',g.maxSanity+'%');const a=g.anomaly;
  const anomalyWarning=a&&a.until>g.t?(a.type==='rift'?'Разлом':'Притяжение')+(a.arm>g.t?' · Уходи!':' · '+Math.ceil(a.until-g.t)+' с'):'';
  let warning='';
- if(g.boss)warning=(g.boss.hp>0?'Иш-Ваал '+Math.ceil(100*g.boss.hp/g.boss.max)+'%'+(' · Фаза '+bossPhase(g.boss)+'/3'):'Босс убит');
+ if(g.secretBoss?.hp>0)warning=archonStatus(g.secretBoss,g.t);
+ else if(g.boss)warning=(g.boss.hp>0?'Иш-Ваал '+Math.ceil(100*g.boss.hp/g.boss.max)+'%'+(' · Фаза '+bossPhase(g.boss)+'/3'):'Босс убит');
  else if(g.enemies.some(e=>e.mini&&e.hp>0)){const b=g.enemies.find(e=>e.mini&&e.hp>0);warning=(b.kind==='warden'?'Страж':'Хор')+' · '+Math.ceil(b.hp/b.max*100)+'%'+(b.hp<=b.max*.5?' · Фаза 2':'')+(b.recoverUntil>g.t?' · Уязвим':'')}
  else if(!g.labShip&&!g.labBoss&&!g.labAttack&&!g.labBestiary&&!g.labWeapon)warning=!g.defeatedMinis?.warden?'Страж через '+Math.max(0,Math.ceil(MINI_TIMES.warden-g.t))+' с':!g.defeatedMinis?.choir?'Хор через '+Math.max(0,Math.ceil(MINI_TIMES.choir-g.t))+' с':warning;
  const hint=g.jammedUntil>g.t?'Глушитель · скорость −35%':g.accepted?'✦ Принятие Бездны':sanityPoints(g)<=10?'−2 HP / 4 с':g.ghosts.length?'Рывок сквозь призрак':g.pool?'Зона с крестом + рассудок':'';
- $('anomalyStatus').textContent=[decks[layoutIndex].name,g.power?powerModes[g.power].name:null,g.shipEvent?(g.shipEvent.type==='arc'?'Перегрузка':g.shipEvent.type==='steam'?'Выброс пара':'Утечка хладагента')+(g.shipEvent.arm>g.t?' · Уходи!':''):null,anomalyWarning,warning,hint].filter(Boolean).join(' · ')||(g.sanity<=0?'Входящий урон +50%':sanityPoints(g)<=30?'Метки'+(sanityMoveFactor(g)<1?' · скорость −20%':''):'');
+ $('anomalyStatus').textContent=[shipWorld?.lab?.contains(g.p.x,g.p.y)?'Лаборатория V-07':decks[layoutIndex].name,g.power?powerModes[g.power].name:null,g.shipEvent?(g.shipEvent.type==='arc'?'Перегрузка':g.shipEvent.type==='steam'?'Выброс пара':'Утечка хладагента')+(g.shipEvent.arm>g.t?' · Уходи!':''):null,anomalyWarning,warning,hint].filter(Boolean).join(' · ')||(g.sanity<=0?'Входящий урон +50%':sanityPoints(g)<=30?'Метки'+(sanityMoveFactor(g)<1?' · скорость −20%':''):'');
  const build=activeBuild(g);
  const buildHud=$('activeBuild');
  if(buildHud.textContent!==build){
@@ -1364,9 +1417,9 @@ function updateHud(){const g=game;const dash=$('dash');$('dashStatus').textConte
   }
  }
  const missionHud=$('missionStatus');
- const objective=escapeHud(g);
+ const objective=missionObjective(g);
  if(missionHud.textContent!==objective)missionHud.textContent=objective;
- const missionHint=$('missionHint'),hintText=escapeHint(g);
+ const missionHint=$('missionHint'),hintText=labHint(g)||escapeHint(g);
  if(missionHint&&missionHint.textContent!==hintText)missionHint.textContent=hintText;
  $('hp').textContent=game.p.hp+' / '+game.maxHp;$('hpbar').style.width=(game.p.hp/game.maxHp*100)+'%';$('time').textContent=fmt(game.t);$('kills').textContent=game.kills;$('level').textContent='Ур. '+game.level;$('xp').textContent=game.xp+' / '+game.xpNeed+' XP';$('xpbar').style.width=Math.min(100,game.xp/game.xpNeed*100)+'%';inkSlots(g);$('loadout').textContent=encounterStatus(g)||(g.evoNotice?.until>g.t?'✦ '+g.evoNotice.text:arsenal(g).map(k=>(evolved(g,k)?'✦':'')+gear[k][0]+' '+g[k]).join(' · '))}
 function emerge(g){
@@ -1512,14 +1565,14 @@ function drawElder(b,t){
  ctx.restore();
 }
 
-function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=dt;spawnWave(g,dt);let {x,y}=inputDir(),m=Math.max(1,Math.hypot(x,y));g.dashCd=Math.max(0,g.dashCd-dt);g.moving=Math.hypot(x,y)>.1;if(g.moving){let len=Math.hypot(x,y);g.moveDir={x:x/len,y:y/len};p.dir=Math.atan2(y,x)}if(!dashMove(g,dt)){const speed=g.speed*dt*Math.min(g.zoneSlow,g.jammedUntil>g.t?JAMMER.slow:1)*sanityMoveFactor(g);move(p,x/m*speed,y/m*speed,R)}updateAnomaly(g,dt);shipStep(g,dt);if(mode!=='playing')return;mindStep(g,dt);powerStep(g);p.hit=Math.max(0,p.hit-dt);g.fire=Math.max(0,g.fire-dt);if(g.rifle>0&&g.fire<=0){let target=null,best=350;for(const e of g.enemies){let d=dist(p,e);if(e.hp>0&&d<=best&&clearPath(p,e,2)){target=e;best=d}}if(target){let a=Math.atan2(target.y-p.y,target.x-p.x);p.dir=a;g.shots.push({x:p.x+Math.cos(a)*17,y:p.y+Math.sin(a)*17,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:.7,pierce:evolved(g,"rifle")?new Set():null});g.fire=(evolved(g,"rifle")?.4:.5)*attackCooldown(g);muzzle(g,'rifle',a,evolved(g,'rifle'));sfx('rifle')}}
+function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=dt;spawnWave(g,dt);let {x,y}=inputDir(),m=Math.max(1,Math.hypot(x,y));g.dashCd=Math.max(0,g.dashCd-dt);g.moving=Math.hypot(x,y)>.1;if(g.moving){let len=Math.hypot(x,y);g.moveDir={x:x/len,y:y/len};p.dir=Math.atan2(y,x)}if(!dashMove(g,dt)){const speed=g.speed*dt*Math.min(g.zoneSlow,g.jammedUntil>g.t?JAMMER.slow:1)*sanityMoveFactor(g);move(p,x/m*speed,y/m*speed,R)}updateAnomaly(g,dt);shipStep(g,dt);if(mode!=='playing')return;labMissionStep(g,dt);mindStep(g,dt);powerStep(g);p.hit=Math.max(0,p.hit-dt);g.fire=Math.max(0,g.fire-dt);if(g.rifle>0&&g.fire<=0){let target=null,best=350;for(const e of g.enemies){let d=dist(p,e);if(canTargetEnemy(g,e)&&d<=best&&clearPath(p,e,2)){target=e;best=d}}if(target){let a=Math.atan2(target.y-p.y,target.x-p.x);p.dir=a;g.shots.push({x:p.x+Math.cos(a)*17,y:p.y+Math.sin(a)*17,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:.7,pierce:evolved(g,"rifle")?new Set():null});g.fire=(evolved(g,"rifle")?.4:.5)*attackCooldown(g);muzzle(g,'rifle',a,evolved(g,'rifle'));sfx('rifle')}}
 if(!g.nav||g.t>=g.nav.until)g.nav=navField(p);
-for(const e of g.enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);if(e.elder){elderStep(e,g,dt);continue}if(e.mini){miniStep(e,g,dt);continue}const reacting=reactionStep(e,g,dt);if(jammerStep(g,e,dt)||reacting)continue;if(e.special)specialEnemy(e,g,dt);else if(e.kind==='shellback')shellbackStep(e,p,dt);else if(e.kind==='carrier')carrierStep(e,p,dt);else if(e.fast)skitter(e,p,dt);else chase(e,p,dt);for(const other of g.enemies){if(e.state==='windup'||e.state==='charge'||other===e||other.hp<=0)continue;let d=dist(other,e),min=(other.r+e.r)*.75;if(d>0&&d<min)move(e,(e.x-other.x)/d*(min-d)*.15,(e.y-other.y)/d*(min-d)*.15,e.r)}}
-fireExtras(g,dt);if(g.pulse>0){g.pulseCd=Math.max(0,g.pulseCd-dt);if(g.pulseCd<=0&&g.enemies.some(e=>e.hp>0&&dist(p,e)<=115)){g.pulseCd=3*attackCooldown(g);g.rings.push({x:p.x,y:p.y,life:.45});for(const e of g.enemies)if(dist(p,e)<=115)damageEnemy(e,24+(g.pulse-1)*8,'pulse');sfx('pulse')}}
-if(g.coil>0){g.coilCd=Math.max(0,g.coilCd-dt);if(g.coilCd<=0){const targets=g.enemies.filter(e=>e.hp>0&&dist(p,e)<=220&&clearPath(p,e,2)).sort((a,b)=>dist(p,a)-dist(p,b)).slice(0,hasArtifact(g,'arcRelic')?4:3);if(targets.length){g.coilCd=2*attackCooldown(g);let from=p;for(const e of targets){g.arcs.push({x:from.x,y:from.y,tx:e.x,ty:e.y,sourceOffset:from===p?-24:from.elder?-5:-10,hitOffset:e.elder?-5:-10,duration:WEAPON_FX_LIFE.coil,life:WEAPON_FX_LIFE.coil});damageEnemy(e,18+(g.coil-1)*6,'coil');from=e}sfx('coil')}}}
-for(const b of g.shots){b.life-=dt;if(b.life<=0)continue;let dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/7));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,2)){b.life=0;sfx('wall');burst(b.x,b.y,'#83ced4',4);break}for(const e of g.enemies){if(e.hp>0&&!b.pierce?.has(e)&&dist(b,e)<e.r+3){damageEnemy(e,b.power??(20+(g.rifle-1)*5),b.pellet?'shotgun':'rifle',Math.atan2(b.vy,b.vx),b.blast);if(b.pierce)b.pierce.add(e);else{b.life=0;break}}}}}g.enemies=g.enemies.filter(e=>e.hp>0);hatchBrood(g);g.shots=g.shots.filter(b=>b.life>0);
+for(const e of g.enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);if(e.secretBoss||e.archonNode)continue;if(e.elder){elderStep(e,g,dt);continue}if(e.mini){miniStep(e,g,dt);continue}const reacting=reactionStep(e,g,dt);if(jammerStep(g,e,dt)||reacting)continue;if(e.special)specialEnemy(e,g,dt);else if(e.kind==='shellback')shellbackStep(e,p,dt);else if(e.kind==='carrier')carrierStep(e,p,dt);else if(e.fast)skitter(e,p,dt);else chase(e,p,dt);for(const other of g.enemies){if(e.state==='windup'||e.state==='charge'||other===e||other.hp<=0||other.archonNode)continue;let d=dist(other,e),min=(other.r+e.r)*.75;if(d>0&&d<min)move(e,(e.x-other.x)/d*(min-d)*.15,(e.y-other.y)/d*(min-d)*.15,e.r)}}
+fireExtras(g,dt);if(g.pulse>0){g.pulseCd=Math.max(0,g.pulseCd-dt);if(g.pulseCd<=0&&g.enemies.some(e=>canTargetEnemy(g,e)&&dist(p,e)<=115)){g.pulseCd=3*attackCooldown(g);g.rings.push({x:p.x,y:p.y,life:.45});for(const e of g.enemies)if(canTargetEnemy(g,e)&&dist(p,e)<=115)damageEnemy(e,24+(g.pulse-1)*8,'pulse');sfx('pulse')}}
+if(g.coil>0){g.coilCd=Math.max(0,g.coilCd-dt);if(g.coilCd<=0){const targets=g.enemies.filter(e=>canTargetEnemy(g,e)&&dist(p,e)<=220&&clearPath(p,e,2)).sort((a,b)=>dist(p,a)-dist(p,b)).slice(0,hasArtifact(g,'arcRelic')?4:3);if(targets.length){g.coilCd=2*attackCooldown(g);let from=p;for(const e of targets){g.arcs.push({x:from.x,y:from.y,tx:e.x,ty:e.y,sourceOffset:from===p?-24:from.elder?-5:-10,hitOffset:e.elder?-5:-10,duration:WEAPON_FX_LIFE.coil,life:WEAPON_FX_LIFE.coil});damageEnemy(e,18+(g.coil-1)*6,'coil');from=e}sfx('coil')}}}
+for(const b of g.shots){b.life-=dt;if(b.life<=0)continue;let dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/7));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,2)){b.life=0;sfx('wall');burst(b.x,b.y,'#83ced4',4);break}for(const e of g.enemies){if(canTargetEnemy(g,e)&&!b.pierce?.has(e)&&dist(b,e)<e.r+3){damageEnemy(e,b.power??(20+(g.rifle-1)*5),b.pellet?'shotgun':'rifle',Math.atan2(b.vy,b.vx),b.blast);if(b.pierce)b.pierce.add(e);else{b.life=0;break}}}}}g.enemies=g.enemies.filter(e=>e.hp>0);hatchBrood(g);g.shots=g.shots.filter(b=>b.life>0);
 for(const b of g.hostileShots){b.life-=dt;if(b.life<=0)continue;const dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/6));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,5)){b.life=0;burst(b.x,b.y,'#ecae72',4);break}if(dist(b,p)<R+5){b.life=0;if(!g.dashActive)hurt(b.damage);break}}}g.hostileShots=g.hostileShots.filter(b=>b.life>0);acidPoolStep(g);
-if(p.hit<=0&&!g.dashActive){let e=g.enemies.find(e=>!e.special&&e.kind!=='shellback'&&!(e.stunUntil>g.t)&&dist(p,e)<R+e.r);if(e)hurt(e.damage)}if(p.hp<=0){updateHud();finish(false);return}if(g.labBoss&&!g.enemies.length){updateHud();finish(true);return}
+if(p.hit<=0&&!g.dashActive){let e=g.enemies.find(e=>!e.archonNode&&!e.special&&e.kind!=='shellback'&&!(e.stunUntil>g.t)&&dist(p,e)<R+e.r);if(e)hurt(e.damage)}if(p.hp<=0){updateHud();finish(false);return}if(g.labBoss&&!g.enemies.length){updateHud();finish(true);return}
 tickEncounter(g,dt);
 for(const tr of g.trails)tr.life-=dt;g.trails=g.trails.filter(tr=>tr.life>0);
 for(const o of g.pickups){let d=dist(p,o);if(d<60&&d>20&&clearPath(o,p,2)){const m=Math.min(d-18,140*dt);o.x+=(p.x-o.x)/d*m;o.y+=(p.y-o.y)/d*m}if(dist(p,o)<=25){if(o.lucid)setSanity(g,g.sanity+4);g.xp+=o.value;o.value=0;sfx('xp')}}g.pickups=g.pickups.filter(o=>o.value>0);
@@ -1762,10 +1815,10 @@ function drawAcidPools(g){
 }
 function drawGround(){
  const p=game.p;
-drawShipFeatures(game);drawEscapeSites(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);for(const q of game.visions)drawVoidMark(q,game.t,false);
+drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);for(const q of game.visions)drawVoidMark(q,game.t,false);
 for(const o of game.pickups){if(o.lucid){ctx.strokeStyle='#efffff';ctx.lineWidth=2;ctx.strokeRect(o.x-8,o.y-8,16,16)}rect(o.x-5,o.y-5,10,10,'#0f231c');rect(o.x-3,o.y-4,6,8,'#acdcca');rect(o.x-1,o.y-3,2,5,'#ffffff')}drawPulseRings(game);
  for(const e of game.enemies){
-  if(e.elder){drawElder(e,game.t);continue}
+  if(e.secretBoss||e.archonNode)continue;if(e.elder){drawElder(e,game.t);continue}
   if(e.mini){drawBossCast(e,game.t);continue}
   if(e.state==='windup'){
    if(e.kind==='leech'||e.kind==='whisperer')drawBestiaryWarning(e,game);

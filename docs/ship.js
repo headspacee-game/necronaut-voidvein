@@ -231,8 +231,8 @@ class Ship extends Phaser.Scene {
   refreshGuideSprites();
   this.layer(-10010,()=>{this.floor()});
   this.layer(-10005,()=>{if(game)drawGround()});
-  this.layer(H+20,()=>{if(game)this.air()});
-  this.layer(H+30,()=>{if(game)screenEffects();else {ctx.fillStyle='#03090786';ctx.fillRect(0,0,vw,vh)}},true);
+  this.layer(1820,()=>{if(game)this.air()});
+  this.layer(1830,()=>{if(game)screenEffects();else {ctx.fillStyle='#03090786';ctx.fillRect(0,0,vw,vh)}},true);
   fit()
  }
  refreshProps(){
@@ -249,7 +249,7 @@ class Ship extends Phaser.Scene {
    let dt=Math.min(delta/1000,.1);
    while(dt>0&&mode==='playing'){const part=Math.min(dt,1/40);step(part);dt-=part}
   }
-  gameAudio.tick(mode==='artifact'?'upgrade':mode,!!game?.moving,!!(game?.boss?.hp>0));
+  gameAudio.tick(mode==='artifact'?'upgrade':mode,!!game?.moving,!!(game?.boss?.hp>0),!!(game?.secretBoss?.hp>0&&game?.p?.hp>0));
   if(this.current!==game){
    this.current=game;this.steps.length=0;this.lastStep=0;
    for(const s of this.units.values())s.destroy();
@@ -257,17 +257,22 @@ class Ship extends Phaser.Scene {
   }
   this.refreshProps();this.props.forEach(s=>s.setVisible(!shipWorld||visibleRect(s.x-130,s.y-210,s.x+130,s.y+40)));
   if(!game){this.cameras.main.setZoom(scale*canvas.width/vw).centerOn(W/2,H/2);return}
-  const p=game.p,cam=this.cameras.main,worldw=vw/scale,worldh=vh/scale;
+  const p=game.p,cam=this.cameras.main;
+  const archon=game.secretBoss||game.secretDeath?.boss;
+  const duel=archon&&archonCamera(archon,p,vw,vh,arenaScale());
+  const oldScale=scale;
+  scale=duel?duel.zoom:arenaScale();
+  const worldw=vw/scale,worldh=vh/scale;
   const b=shipWorld?.bounds??{left:0,top:0,right:W,bottom:H},width=b.right-b.left,height=b.bottom-b.top;
-  const tx=worldw>=width?b.left+(width-worldw)/2:clamp(p.x-worldw/2,b.left,b.right-worldw);
-  const ty=worldh>=height?b.top+(height-worldh)/2:clamp(p.y-worldh/2,b.top,b.bottom-worldh);
-  const ease=this.follow===p?1-Math.exp(-delta*.013):1;
+  const tx=duel?duel.x-worldw/2:worldw>=width?b.left+(width-worldw)/2:clamp(p.x-worldw/2,b.left,b.right-worldw);
+  const ty=duel?duel.y-worldh/2:worldh>=height?b.top+(height-worldh)/2:clamp(p.y-worldh/2,b.top,b.bottom-worldh);
+  const ease=this.follow===p&&oldScale===scale?1-Math.exp(-delta*(duel ? .025 : .013)):1;
   this.follow=p;cx+=(tx-cx)*ease;cy+=(ty-cy)*ease;
   const kick=settings.shake&&mode==='playing'?game.shake*12:0;
   cam.setZoom(scale*canvas.width/vw).centerOn(cx+worldw/2+kick*(Math.random()-.5),cy+worldh/2+kick*(Math.random()-.5));
   const all=new Set([p,...game.enemies]);
   for(const [o,s] of this.units)if(!all.has(o)){s.destroy();this.units.delete(o)}
-  for(const o of all)this.pose(o,o===p);
+  for(const o of all)if(!o.secretBoss&&!o.archonNode)this.pose(o,o===p);
   // Props remain opaque. Display-list depth uses their footprint coordinate.
   this.props.forEach(s=>s.setAlpha(1));
   if(game.moving&&!game.dashActive&&game.t>this.lastStep+.165){
@@ -354,16 +359,18 @@ class Ship extends Phaser.Scene {
  }
  air(){
   const p=game.p,t=game.t;
+  if(typeof drawSecretBoss==="function")drawSecretBoss(game);
   for(const [o] of this.units)if(o.hit>0)tileLight(o.x,o.y,39,'#cfa76a',.36);
   for(const f of game.flashes){const u=1-(t-f.at)/f.life;tileLight(f.x,f.y,f.kind==='shotgun'?94:64,f.evo?'#91e3c3':'#ffb460',u*.45)}
   projectiles();drawMissionCarrier(game);
   drawEncounterObject(game);drawArtifactContainers(game);jammerArt(game);
   for(const e of game.enemies){
+   if(e.secretBoss||e.archonNode)continue;
    if(e.mini||e.elder){if(!fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))bossBodyFx(e,t);}
    else enemyChargeBody(e,t)
   }
   for(const e of game.enemies){
-   if(e.elder||e.mini||e.hp<=0||e.hp>=e.max||!(e.healthUntil>t)||fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))continue;
+   if(e.secretBoss||e.archonNode||e.elder||e.mini||e.hp<=0||e.hp>=e.max||!(e.healthUntil>t)||fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))continue;
    const w=e.jammer||e.special||e.kind==='shellback'||e.kind==='carrier'?40:29,y=e.y-({jammer:98,leech:32,shellback:48,whisperer:70,carrier:46,brood:20}[e.kind]??(e.special?44:34)),ratio=e.hp/e.max;
    ctx.save();ctx.globalAlpha=Math.min(1,(e.healthUntil-t)*3);
    rect(e.x-w/2-1,y-1,w+2,5,'#08100f');rect(e.x-w/2,y,w,3,'#3b2f2b');rect(e.x-w/2,y,w*ratio,3,e.stunUntil>t?'#8fe5df':'#c6a775');ctx.restore()

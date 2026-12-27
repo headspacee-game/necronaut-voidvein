@@ -4,9 +4,11 @@ class AudioMixer {
   constructor(){this.ctx=null;this.ready=false;this.scene='menu';this.settings={master:100,music:70,effects:80};this.lastStep=0;this.drones=[];this.tracks={};this.theme=null;this.previewUntil=0;this.previewTheme=null;this.gameVoices=new Set();this.cueUntil={}}
   init(settings){this.settings=settings;if(!this.ctx){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=this.ctx=new C();this.master=c.createGain();this.music=c.createGain();this.fx=c.createGain();this.gameFx=c.createGain();this.sceneMusic=c.createGain();if(c.createDynamicsCompressor){this.limiter=c.createDynamicsCompressor();this.limiter.threshold.value=-7;this.limiter.knee.value=8;this.limiter.ratio.value=8;this.limiter.attack.value=.006;this.limiter.release.value=.18;this.master.connect(this.limiter).connect(c.destination)}else this.master.connect(c.destination);this.music.connect(this.master);this.sceneMusic.connect(this.music);this.fx.connect(this.master);this.gameFx.connect(this.fx);this.gameFx.gain.value=0;this.sceneMusic.gain.value=.8;
     const len=Math.floor(c.sampleRate*.65);this.noise=c.createBuffer(1,len,c.sampleRate);const a=this.noise.getChannelData(0);for(let i=0;i<len;i++)a[i]=Math.random()*2-1;
-    // Two original instrumental scores; no stochastic noise in either track.
+    // Original instrumental scores; no stochastic noise in music, only game SFX.
     this.tracks.ambient=this.compose(false);this.tracks.boss=this.compose(true);
     this.setTheme('ambient');
+    // Build the longer Archon score during a non-combat idle turn, or lazily on entry.
+    this.prepareArchon();
 
   }catch{this.ctx=null;return}}this.update(settings);try{this.ctx.resume().catch(()=>{})}catch{}}
   compose(boss){
@@ -68,8 +70,103 @@ class AudioMixer {
     for(let i=0;i<N;i++)track[i]*=gain;
     return buffer;
   }
+  composeArchon(){const task=this.archonScore();let r;do{r=task.next()}while(!r.done);return r.value}
+  prepareArchon(){
+    const c=this.ctx;if(!c||this.tracks.archon||this.archonFailed||this.archonWork)return;
+    const schedule=typeof window.requestIdleCallback==='function'?fn=>window.requestIdleCallback(fn,{timeout:50}):typeof window.setTimeout==='function'?fn=>window.setTimeout(fn,16):null;
+    if(!schedule)return;
+    const work=this.archonWork=this.archonScore();
+    const advance=()=>{if(this.ctx!==c||this.archonWork!==work)return;try{const next=work.next();if(next.done){this.tracks.archon=next.value;this.archonWork=null}else schedule(advance)}catch{this.archonWork=null;this.archonFailed=true}};
+    schedule(advance)
+  }
+  finishArchon(){
+    const work=this.archonWork||this.archonScore();this.archonWork=null;let r;do{r=work.next()}while(!r.done);return r.value
+  }
+  *archonScore(){
+    // V-07 / The Weight of Silence. Ten two-bar phrases in 4/4, one breath per chord.
+    // F#–G–C#–A returns inverted, then opens into a higher answer at the crest.
+    const c=this.ctx,sr=Math.min(24000,c.sampleRate),beat=60/68,N=Math.round(80*beat*sr);
+    const buffer=c.createBuffer(1,N,sr),out=buffer.getChannelData(0),tau=Math.PI*2;
+    const smooth=x=>x>=1?1:x*x*(3-2*x);
+    // Each voice includes its release. The last suspended fifth carries across beat zero.
+    function* voice(b,len,m,amp,kind){
+      const start=Math.round(b*beat*sr),n=Math.round(len*beat*sr),f=440*2**((m-69)/12);
+      for(let i=0;i<n;i++){
+        const t=i/sr,left=(n-1-i)/sr,p=tau*f*t;
+        let v;
+        if(kind==='skin'){
+          // A short damped low tom tuned to the bass/chord pitch. Mostly integer
+          // harmonics, no metallic rim or large pitch leap against the melody.
+          const q=p+tau*.46*(1-Math.exp(-9*t));
+          const body=.78*Math.sin(q)+.19*Math.sin(2*q)+.05*Math.sin(3*q);
+          const felt=.045*Math.sin(4*q)*Math.exp(-14*t);
+          v=smooth(t/.023)*smooth(left/.13)*(body*Math.exp(-4.3*t)+felt)
+        }else if(kind==='foot'){
+          // Short bass answers, no sustained sub oscillator.
+          v=smooth(t/.095)*smooth(left/.36)*Math.exp(-1.32*t)*
+            (.44*Math.sin(p)+.42*Math.sin(2*p)+.19*Math.sin(3*p))
+        }else if(kind==='bow'){
+          const swell=smooth(t/.39)*smooth(left/.55);
+          const q=p-.68*(1-Math.exp(-7*t))+.075*Math.sin(tau*4.1*t)*smooth(t/.9);
+          v=swell*(.67*Math.sin(q)+.18*Math.sin(q*1.003)+.24*Math.sin(2*q)+
+            .105*swell*Math.sin(3*q)+.052*Math.sin(4*q))*(.74+.26*smooth(left/2))
+        }else if(kind==='bell'){
+          v=smooth(t/.12)*smooth(left/.8)*Math.exp(-.79*t)*
+            (.77*Math.sin(p)+.18*Math.sin(2.007*p)+.05*Math.sin(2.73*p))
+        }else{
+          v=smooth(t/1.65)*smooth(left/1.9)*(.68*Math.sin(p+.14*Math.sin(tau*.21*t))+
+            .24*Math.sin(p*1.0019)+.08*Math.sin(2*p))
+        }
+        out[(start+i)%N]+=amp*v;
+        if((i&65535)===65535)yield
+      }
+    }
+    // Chord, intensity, bowed line [offset, beats, pitch], bass [offset, pitch].
+    // Descent / response / empty vault / ascent / crest / unresolved return.
+    const phrases=[
+      [[49,57,64],.72,[[.5,2.9,42],[3.5,1.8,43],[5.5,2.6,49]],[[1,42]]],
+      [[50,55,61],.81,[[.25,3.8,45],[5,2.6,43]],[[.75,43],[5.5,38]]],
+      [[49,54,57],.88,[[.5,2.4,42],[3,2,49],[5,2.9,48]],[[1,42],[6,40]]],
+      [[48,55,63],.96,[[.25,3,51],[3.5,1.8,50],[5.5,2.4,45]],[[.75,36],[4,43]]],
+      [[52,58],.55,[[1,4.6,47]],[]],
+      [[50,57,61],.76,[[.5,3.1,43],[4,3.6,42]],[[1,38]]],
+      [[48,54,57],.98,[[.25,2.7,42],[3,1.9,43],[5,2.8,48]],[[.75,36],[5.5,43]]],
+      [[49,55,64],1.18,[[.5,3.4,54],[4,1.8,55],[6,2.1,61]],[[1,42],[4.5,37]]],
+      [[50,57,61],1.10,[[.25,2.8,57],[3,2.4,51],[5.5,2.5,50]],[[.75,38],[4,45]]],
+      [[49,56],.68,[[.5,3.6,49],[4.5,2.8,43]],[[1,37]]]
+    ];
+    for(const [j,[ch,d,line,bass]] of phrases.entries()){
+      const b=j*8;
+      for(const [k,m] of ch.entries())yield* voice(b+k*.24,j===4?6.4:9.25,m,.043*d,'veil');
+      for(const [at,len,m] of line)yield* voice(b+at,len,m,.088*d,'bow');
+      for(const [at,m] of bass)yield* voice(b+at,1.55,m,.103*d,'foot');
+      yield
+    }
+    for(const [b,m,a] of [[6,73,.039],[15,67,.046],[26,72,.054],[34,70,.056],
+      [40,69,.037],[52,72,.052],[58,76,.064],[64,74,.067],[70,69,.044],[76,67,.031]]){
+      yield* voice(b,4.3,m,a,'bell')
+    }
+    // Three complete bars (10.59 s) without percussion, including the loop boundary.
+    // Enter softly at bar four, accent only downbeats, leave the central two-bar breath.
+    // Pitches follow the existing bass phrase (or its chord if the bass rests).
+    const hits=[[12,.155],[16,.183],[20,.168],[24,.193],[28,.173],
+      [40,.156],[48,.187],[52,.180],[56,.218],[60,.200],[64,.210],[68,.186],[72,.157]];
+    for(const [b,a] of hits){
+      const phrase=phrases[Math.floor(b/8)],m=phrase[3][0]?.[1]??phrase[0][0]-12;
+      const start=Math.round(b*beat*sr);
+      for(let i=-Math.floor(sr*.07);i<sr*.34;i++){
+        const t=i/sr;
+        out[(start+i+N)%N]*=.76+.24*smooth(Math.abs(t)/(t<0?.07:.34))
+      }
+      yield* voice(b,1.08,m,a,'skin')
+    }
+    return buffer
+  }
   setTheme(theme){
-    if(!this.ctx||this.theme===theme||!this.tracks[theme])return;
+    if(!this.ctx||this.theme===theme)return;
+    if(theme==='archon'&&!this.tracks.archon){if(!this.archonFailed){try{this.tracks.archon=this.finishArchon()}catch{this.archonFailed=true}}if(this.archonFailed)theme='boss'}
+    if(this.theme===theme)return;
+    if(!this.tracks[theme])return;
     const c=this.ctx,t=c.currentTime,old=this.activeTrack,source=c.createBufferSource(),gain=c.createGain();
     source.buffer=this.tracks[theme];source.loop=true;gain.gain.value=0;source.connect(gain).connect(this.sceneMusic);
     source.onended=()=>{source.disconnect();gain.disconnect();this.drones=this.drones.filter(q=>q!==source)};
@@ -141,10 +238,11 @@ class AudioMixer {
     case 'bossMusicPreview':this.preview('boss');break;
     case 'preview':h({len:.1,vol:.05,f:1600,bus:'ui'});t({f:220,to:66,len:.16,vol:.10,type:'triangle',bus:'ui'});t({f:620,to:930,len:.15,vol:.04,delay:.18,bus:'ui'});break;
   }}
-  tick(scene,moving,boss=false){if(!this.ctx||this.ctx.state!=='running')return;this.setScene(scene);const now=this.ctx.currentTime;
+  tick(scene,moving,boss=false,archon=false){if(!this.ctx||this.ctx.state!=='running')return;this.setScene(scene);const now=this.ctx.currentTime;
     const preview=scene==='settings'&&now<this.previewUntil;
     const combat=boss&&!['menu','result','settings'].includes(scene);
-    this.setTheme(preview?this.previewTheme:combat?'boss':'ambient');
+    const secret=archon&&['playing','paused','upgrade','confirm','controls'].includes(scene);
+    this.setTheme(preview?this.previewTheme:secret?'archon':combat?'boss':'ambient');
     if(scene==='playing'&&moving&&now>=this.lastStep){this.play('footstep');this.lastStep=now+.34}
   }
 }
