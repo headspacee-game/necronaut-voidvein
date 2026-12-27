@@ -43,8 +43,38 @@ function pixelRing(x,y,r,c,alpha=1,thick=3,phase=0,pen=ctx){
  }
  pen.restore()
 }
+// Approved generated pixel-art sprites: each cell is cropped to its alpha bounds.
+const rangedWeaponArt=typeof Image==='function'?new Image():null;
+if(rangedWeaponArt)rangedWeaponArt.src='ranged-weapon-vfx.png';
+const rangedCrops=[[23,35,114,111],[18,27,125,124],[22,67,122,61],[7,56,146,60],[7,70,146,42],[10,71,142,40]];
+function rangedStamp(i,x,y,a,w,h,alpha){
+ if(!rangedWeaponArt?.complete||!rangedWeaponArt.naturalWidth)return false;
+ const [sx,sy,sw,sh]=rangedCrops[i];ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a);
+ ctx.drawImage(rangedWeaponArt,sx+(i%3)*160,sy+Math.floor(i/3)*160,sw,sh,-w/2,-h/2,w,h);ctx.restore();return true
+}
+function drawTidalWave(q,g){
+ const c=RANGED_WEAPONS,rad=q.rad,fade=rad>=c.waveRange?Math.max(0,Math.min(1,q.life/c.waveTail)):1;
+ if(rad<2||fade<=0)return;const n=Math.max(8,Math.ceil(2*Math.PI*rad/28));
+ // Native-scale fragments tile the moving leading edge; no enlarged bitmap ring.
+ ctx.save();ctx.beginPath();ctx.arc(q.x,q.y,rad+2,0,Math.PI*2);ctx.arc(q.x,q.y,Math.max(0,rad-24),0,Math.PI*2,true);ctx.clip();
+ for(let j=0;j<n;j++){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-9),y=q.y+Math.sin(a)*(rad-9);
+  if(!clearPath(q,{x:q.x+Math.cos(a)*rad,y:q.y+Math.sin(a)*rad},2))continue;
+  if(!rangedStamp(j%3===0?4:3,x,y,a+Math.PI/2,43,j%3===0?16:21,fade))fxSprite('shard',x,y,1.3,a+Math.PI/2,'arc',fade*.85);
+ }
+ ctx.restore();
+ if(rad>=c.waveRange)for(let j=0;j<n;j+=3){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-7),y=q.y+Math.sin(a)*(rad-7);if(clearPath(q,{x,y},2))rangedStamp(5,x,y,a+Math.PI/2,25,8,fade*.45)}
+}
+function drawRangedBlades(g){
+ const f=g.bladeFlight;if(!f)return;
+ for(const q of f.blades){const a=f.phase==='return'?Math.atan2(g.p.y-q.y,g.p.x-q.x):f.phase==='out'?Math.atan2(f.y-q.y,f.x-q.x):q.a+Math.PI/2;
+  const tail={x:q.x-Math.cos(a)*15,y:q.y-Math.sin(a)*15};
+  if(clearPath(q,tail,3))rangedStamp(2,tail.x,tail.y-3,a,32,15,f.phase==='orbit'?.58:.35);
+  if(!rangedStamp(f.evo?1:0,q.x,q.y-3,a,36,36,1))fxSprite('blade',q.x,q.y-3,3,a,f.evo?'voidrail':'blade');
+ }
+}
 function drawPulseRings(g){
  for(const r of g.rings){
+  if(r.tidal){drawTidalWave(r,g);continue}
   const f=1-r.life/.45,rad=(r.r||115)*f;
   pixelRing(r.x,r.y,rad,'#529488',1-f,6);
   pixelRing(r.x,r.y,rad-5,'#b5e7d7',1-f,3);
@@ -103,8 +133,7 @@ function arcPixels(a,b,width,alpha,color){
 }
 
 function drawExtras(g){
- for(const q of orbit(g)){fxSprite('blade',q.x,q.y-11,3,q.a+Math.PI/2,evolved(g,'blades')?'voidrail':'blade');
-  fxSprite('blade',g.p.x+84*Math.cos(q.a-.23),g.p.y+84*Math.sin(q.a-.23)-11,2,q.a+1.3,'disc',.28)}
+ drawRangedBlades(g);
  for(const d of g.discs){fxSprite('disc',d.x,d.y-17,3,g.t*14);fxSprite('disc',d.x,d.y-17,1.3,-g.t*12,'voidrail')}
  for(const a of g.arcs)drawElectricalArc(a,g.t);
  for(const f of g.effects){

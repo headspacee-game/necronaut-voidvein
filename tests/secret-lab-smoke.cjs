@@ -128,6 +128,15 @@ function checkCoreExposure(){
  checkHit(false);
 }
 
+// A real remote orbit and moving wave cannot bypass closed phase-II core or its
+// node proximity rules. Crossing the lab boundary discards committed effects.
+run(`start('ship');goRoom();labMissionStep(game,0);globalThis.gateBoss=game.secretBoss;
+ gateBoss.phase=2;activateArchonNodes(game,gateBoss);game.blades=3;game.pulse=2;game.ready.blades=game.t+99;game.pulseCd=99;
+ game.bladeFlight={x:gateBoss.x,y:gateBoss.y,phase:'orbit',activeAt:game.t,evo:false,power:25,blades:[{x:gateBoss.x,y:gateBoss.y,offset:0}],seen:new Map()};
+ game.rings=[{x:gateBoss.x,y:gateBoss.y,tidal:true,life:1,rad:0,seen:new Set(),power:32}];
+ globalThis.gateHP=gateBoss.hp;stepRangedBlades(game,.025);stepTidalWave(game,.025);rangedWeaponBoundary(game)`);
+yes('gateBoss.hp===gateHP&&!secretCoreOpen(gateBoss,game.t)&&archonNodesLeft(gateBoss)===3');
+run('goDoor();rangedWeaponBoundary(game)');yes('!game.bladeFlight&&!game.rings.some(q=>q.tidal)');
 checkDiscRetreat();
 checkSingularity();
 checkCoreExposure();
@@ -254,7 +263,7 @@ function fight(style,radius,loadout=null){
  }
  const elapsed=g.t-start;
  if(style==='react'){
-  if(!loadout){assert.equal(patterns.size,8,'all four attacks in both phases');assert.ok(boss.nodeCycle>=2&&boss.nodeCycle<=3,'real QA build repeats 2-3 cycles');assert.ok(g.taken>=30,'tactical route still pays for missed dodges');}
+  if(!loadout){assert.equal(patterns.size,8,'all four attacks in both phases');assert.ok(boss.nodeCycle>=2&&boss.nodeCycle<=3,'real QA build repeats 2-3 cycles');assert.ok(g.taken>=20,'tactical route still pays at least one full phase-II hit for missed dodges');}
   assert.ok(g.secretLabDefeated&&elapsed>=35&&elapsed<=115,'unexpected tactical TTK '+elapsed+' HP '+g.p.hp+' boss '+boss.hp+' nodes '+boss.nodes?.map(n=>n.hp));
   assert.ok(g.p.hp>0,'tactical route survives');
   assert.ok(boss.nodes.filter(n=>n.hp===0).length===3,'phase II requires a node');

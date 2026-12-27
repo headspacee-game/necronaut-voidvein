@@ -258,6 +258,7 @@ function stepEscape(g,dt){
 function finish(win){
  if(!game)return;
  if(game.mission&&win&&!game.mission.escaped)return;
+ resetRangedWeapons(game);
  if(!game.resultRecord){
   game.secretBank=bankLabProgress(game,win);endEncounter(game,false);
   expireEncounter(game,false);
@@ -370,7 +371,7 @@ function changeDeck(g,id,gate){
  setDeck(id);g.deck=id;const state=deckState(g,id),inward=gateInward[gate],entry=gates[gate];
  g.p.x=entry.x+inward.x*100;g.p.y=entry.y+inward.y*100;
  g.pickups=state.pickups;g.deckReady=g.t+3.5;g.stationHold=0;
- g.hostileShots=[];g.ishShotFx=[];if(typeof resetCombatFeedback==='function')resetCombatFeedback(g);g.acidPools=[];g.shots=[];g.arcs=[];g.effects=[];g.rings=[];g.discs=[];g.particles=[];g.impacts=[];g.trails=[];g.flashes=[];g.visions=[];g.ghosts=[];g.pool=null;g.hunter=null;g.anomaly=null;g.nav=null;g.shipEvent=null;
+ g.hostileShots=[];g.ishShotFx=[];if(typeof resetCombatFeedback==='function')resetCombatFeedback(g);g.acidPools=[];g.shots=[];g.arcs=[];g.effects=[];g.rings=[];g.discs=[];g.bladeFlight=null;g.particles=[];g.impacts=[];g.trails=[];g.flashes=[];g.visions=[];g.ghosts=[];g.pool=null;g.hunter=null;g.anomaly=null;g.nav=null;g.shipEvent=null;
  g.dashLeft=0;g.dashActive=false;g.dashEnd=g.t;g.zoneSlow=1;
  // The pack follows; stagger the spawn positions away from the arrival hatch.
  const arrived=[];
@@ -593,7 +594,7 @@ function navField(p){let target=nearestCell(p,15);if(target<0)return null;let d=
 function chase(e,p,dt){let target=p;if(!clearPath(e,p,e.r)){const f=game.nav?.d;if(f){let i=nearestCell(e,e.r,f);if(i>=0){let c=center(i),next=i;for(let j of neighbors(i))if(f[j]>=0&&f[j]<f[next]&&clearPath(e,center(j),e.r))next=j;target=next===i?c:center(next)}}}const a=Math.atan2(target.y-e.y,target.x-e.x);e.dir=a;const speed=Math.min(e.speed*dt,dist(e,target));move(e,Math.cos(a)*speed,Math.sin(a)*speed,e.r)}
 // Collision-aware impulses, with resistance and a brief stun immunity window.
 function combatReaction(e,kind,angle,blast){
- const g=game;if(e.hp<=0||e.elder||e.mini||e.secretBoss||e.archonNode)return;
+ const g=game;if(e.hp<=0||e.elder||e.mini||e.secretBoss||e.archonNode||(kind==='pulse'&&e.state==='charge'))return;
  if(kind==='shotgun'&&blast!=null&&e.lastBlast===blast)return;
  if(kind==='shotgun')e.lastBlast=blast;
  const force=({rifle:45,shotgun:300,pulse:230,disc:100,blades:55,abyss:90,lash:45})[kind]||0;
@@ -666,7 +667,7 @@ const upgrades=[
 {id:'rifle',name:'Рельсовая винтовка',desc:g=>'Базовый урон выстрела +5',apply:g=>g.rifle++},
 {id:'speed',name:'Сапоги контрабандиста',desc:g=>'Скорость передвижения +15',apply:g=>g.speed+=15},
 {id:'hp',name:'Броня абордажника',desc:g=>'Макс. здоровье +20 · лечит 20 HP',apply:g=>{g.maxHp+=20;g.p.hp=Math.min(g.maxHp,g.p.hp+20)}},
-{id:'pulse',name:'Приливная волна',desc:g=>g.pulse?'Урон импульса +8 · отталкивает врагов':'Круговой удар каждые 3 с (базово) · отталкивает врагов',apply:g=>{g.pulse++;g.pulseCd=0}},
+{id:'pulse',name:'Приливная волна',desc:g=>g.pulse?'Урон волны +8 · отталкивает врагов':'Расходящаяся волна до 230 ед. · отталкивает врагов · 3,8 с',apply:g=>{g.pulse++;g.pulseCd=0}},
 {id:'coil',name:'Дуговой разряд',desc:g=>g.coil?'Урон разряда +6 · оглушение':'До '+(hasArtifact(g,'arcRelic')?4:3)+' целей каждые 2 с (базово) · оглушает',apply:g=>{g.coil++;g.coilCd=0}},
 {id:'focus',name:'Якорь сознания',desc:g=>'Восстановить до 40 очков рассудка',apply:g=>applySanityChoice(g,'focus')},
 {id:'heal',name:'Настойка смотрителя',desc:g=>'Лечит до 30 HP',apply:g=>g.p.hp=Math.min(g.maxHp,g.p.hp+30)}
@@ -973,11 +974,11 @@ function updateAnomaly(g,dt){
 }
 const gear={
  rifle:['Винтовка','Рельсовая винтовка','Стреляет в ближайшую цель · базовый интервал 0,5 с'],
- pulse:['Импульс','Приливная волна','Круговой удар · отталкивает врагов'],
+ pulse:['Импульс','Приливная волна','Расходится до 230 ед. · отталкивает врагов'],
  coil:['Разряд','Дуговой разряд','Цепная атака · оглушает врагов'],
  shotgun:['Дробовик','Дробовик','Веер из 5 дробин · отталкивает врагов'],
  disc:['Диск','Диск сингулярности','Отскакивает между врагами, не повторяя цели'],
- blades:['Клинки','Орбитальные клинки','Вращаются вокруг вас и режут врагов'],
+ blades:['Клинки','Орбитальные клинки','Вылетают к видимой группе врагов и вращаются вокруг неё'],
  flame:['Огнемёт','Огнемёт','Поджигает врагов в конусе на 2 секунды'],
  abyss:['Око','Око Бездны','Биооружие · до 3 целей · цена атаки: 2 рассудка']
 };
@@ -985,7 +986,7 @@ const recipes={
  rifle:['eye','Взгляд Бездны','Пробивает врагов · базовый интервал 0,4 с'],
  shotgun:['flesh','Костемёт','7 пробивающих костяных осколков'],
  flame:['parasite','Адское пламя','Горение наносит двойной урон · дальность +55'],
- blades:['pulse','Сингулярность','Четыре клинка притягивают врагов к орбите']
+ blades:['pulse','Сингулярность','Четыре клинка притягивают обычных врагов к удалённой орбите']
 };
 function arsenal(g){return Object.keys(gear).filter(k=>g[k]>0)}
 function evolved(g,k){return !!(recipes[k]&&g[k]===5&&(g.mutations[recipes[k][0]]||g[recipes[k][0]]))}
@@ -1002,7 +1003,7 @@ function equipment(g){
 const weaponUpgradeText={
  shotgun:g=>g.shotgun?'Урон каждой дробины +2':'5 дробин по 8 базового урона · отталкивает',
  disc:g=>g.disc?'Урон +5 · ещё 1 возможное попадание':'19 базового урона · до 3 разных целей',
- blades:g=>g.blades?'Урон +5'+(g.blades===2?' · третий клинок':''):'2 вращающихся клинка · 15 базового урона',
+ blades:g=>g.blades?'Урон +5'+(g.blades===2?' · третий клинок':''):'2 клинка · вылет до 285 ед. · 15 базового урона',
  flame:g=>g.flame?'Урон пламени и горения +1':'4 базового урона · поджигает на 2 с',
  abyss:g=>g.abyss?'Урон каждой цели +12':'46 базового урона · до 3 целей · цена: 2 рассудка'
 };
@@ -1088,14 +1089,71 @@ function offer(g,previous=[]){
 function targets(g,origin,range){
  return g.enemies.filter(e=>canTargetEnemy(g,e)&&dist(origin,e)<=range&&clearPath(origin,e,2)).sort((a,b)=>dist(origin,a)-dist(origin,b))
 }
-function orbit(g){
- const blades=[],n=evolved(g,'blades')?4:g.blades>=3?3:2;
- if(g.blades)for(let i=0;i<n;i++){
-  const a=g.t*3.9+2*Math.PI*i/n;
-  const q={x:g.p.x+84*Math.cos(a),y:g.p.y+84*Math.sin(a),a};
-  if(clearPath(g.p,q,3))blades.push(q)
+const RANGED_WEAPONS={bladeRange:285,bladeOrbit:24,bladeDuration:2.3,bladeCooldown:3.2,bladeSpeed:480,bladeReach:13,bladeHitCooldown:.45,waveRange:230,waveDuration:.56,waveCooldown:3.8,waveTail:.22};
+function orbit(g){return g.bladeFlight?.blades||[]}
+function bladeTarget(g){
+ const list=targets(g,g.p,RANGED_WEAPONS.bladeRange);let best=null,score=Infinity;
+ for(const e of list){const neighbors=list.filter(q=>q!==e&&dist(e,q)<82&&clearPath(e,q,2)).length;
+  const rank=dist(g.p,e)-Math.min(3,neighbors)*25;if(rank<score){score=rank;best=e}}
+ return best
+}
+function bladeAdvance(q,to,speed,dt){
+ const d=dist(q,to),f=d?Math.min(1,speed*dt/d):0,next={x:q.x+(to.x-q.x)*f,y:q.y+(to.y-q.y)*f};
+ if(!clearPath(q,next,3))return false;q.x=next.x;q.y=next.y;return true
+}
+function resetRangedWeapons(g){g.bladeFlight=null;g.rings=g.rings.filter(q=>!q.tidal)}
+function rangedWeaponBoundary(g){
+ const lab=!!(shipWorld?.labUnlocked&&typeof secretLabRoom==='function'&&secretLabRoom(shipWorld,g.p));
+ if(g.rangedLab!==undefined&&g.rangedLab!==lab)resetRangedWeapons(g);g.rangedLab=lab
+}
+function stepRangedBlades(g,dt){
+ const c=RANGED_WEAPONS,p=g.p;let f=g.bladeFlight;
+ if(!g.blades){g.bladeFlight=null;return}
+ if(!f&&!(g.ready.blades>g.t)){
+  const target=bladeTarget(g);if(!target)return;const evo=evolved(g,'blades'),n=evo?4:g.blades>=3?3:2;
+  f=g.bladeFlight={x:p.x,y:p.y,target,at:g.t,phase:'out',evo,power:10+5*g.blades,blades:Array.from({length:n},(_,i)=>({x:p.x,y:p.y,a:0,offset:i*2*Math.PI/n})),seen:new Map()};
+  g.ready.blades=g.t+c.bladeCooldown*attackCooldown(g);sfx('coil')
  }
- return blades
+ if(!f)return;
+ const target=f.target,live=target&&g.enemies.includes(target)&&canTargetEnemy(g,target)&&dist(p,target)<=c.bladeRange+70&&clearPath(f,target,3);
+ if(f.phase==='out'){
+  if(!live||g.t-f.at>1.1||!bladeAdvance(f,target,c.bladeSpeed,dt))f.phase='return';
+  else if(dist(f,target)<=9){f.phase='orbit';f.activeAt=g.t;f.target=null;f.anchor=target}
+ }
+ if(f.phase==='orbit'){
+  if(g.t-f.activeAt>=c.bladeDuration||dist(f,p)>c.bladeRange+100)f.phase='return';
+  else if(f.anchor&&g.enemies.includes(f.anchor)&&canTargetEnemy(g,f.anchor)&&dist(f,f.anchor)<65&&clearPath(f,f.anchor,3))bladeAdvance(f,f.anchor,115,dt);
+  else f.anchor=null;
+ }
+ if(f.phase==='return'){
+  f.returnAt??=g.t;f.blades=f.blades.filter(q=>bladeAdvance(q,p,c.bladeSpeed,dt)&&dist(q,p)>12);
+  if(!f.blades.length||g.t-f.returnAt>1.2)g.bladeFlight=null;return
+ }
+ const age=f.phase==='orbit'?g.t-f.activeAt:0,r=f.phase==='orbit'?c.bladeOrbit*Math.min(1,age/.14):4;
+ let blockedBlade=false;
+ for(const q of f.blades){q.a=g.t*6.4+q.offset;const to={x:f.x+r*Math.cos(q.a),y:f.y+r*Math.sin(q.a)};
+  if(!bladeAdvance(q,to,c.bladeSpeed,dt)){blockedBlade=true;break}}
+ if(blockedBlade){f.phase='return';return}
+ if(f.phase!=='orbit')return;
+ for(const e of g.enemies){
+  if(!canTargetEnemy(g,e))continue;const d=dist(f,e);
+  if(f.evo&&d>30&&d<95&&!e.elder&&!e.mini&&!e.secretBoss&&!e.archonNode&&e.state!=='charge'&&clearPath(f,e,e.r))move(e,(f.x-e.x)/d*48*dt,(f.y-e.y)/d*48*dt,e.r);
+  if((f.seen.get(e)||0)>g.t)continue;
+  const q=f.blades.find(q=>dist(q,e)<e.r+c.bladeReach&&clearPath(q,e,2));
+  if(q){damageEnemy(e,f.power,'blades',Math.atan2(e.y-q.y,e.x-q.x));f.seen.set(e,g.t+c.bladeHitCooldown)}
+ }
+}
+function stepTidalWave(g,dt){
+ const c=RANGED_WEAPONS,p=g.p;
+ if(g.pulse){g.pulseCd=Math.max(0,g.pulseCd-dt);if(g.pulseCd<=0&&targets(g,p,c.waveRange).length){
+  g.pulseCd=c.waveCooldown*attackCooldown(g);g.rings.push({x:p.x,y:p.y,tidal:true,at:g.t,life:c.waveDuration+c.waveTail+dt,rad:0,seen:new Set(),power:24+(g.pulse-1)*8});sfx('pulse')
+ }}
+ for(const q of g.rings){if(!q.tidal||q.rad>=c.waveRange)continue;
+  const prev=q.rad;q.rad=Math.min(c.waveRange,q.rad+c.waveRange/c.waveDuration*dt);
+  for(const e of g.enemies){const d=dist(q,e);if(!canTargetEnemy(g,e)||q.seen.has(e)||d>q.rad||d<Math.max(0,prev-10)||!clearPath(q,e,2))continue;
+   q.seen.add(e);damageEnemy(e,q.power,'pulse',Math.atan2(e.y-q.y,e.x-q.x));
+  }
+ }
 }
 function fireExtras(g,dt){
  const p=g.p;
@@ -1105,19 +1163,7 @@ function fireExtras(g,dt){
    damageEnemy(e,(3+g.flame)*(evolved(g,'flame')?2:1),'flame');e.burnNext=g.t+.48;burst(e.x,e.y,'#ff9f1f',3)
   }
  }
- if(g.blades){
-  const blades=orbit(g);
-  for(const e of g.enemies){
-   if(!canTargetEnemy(g,e))continue;
-   const d=dist(p,e);
-   if(evolved(g,'blades')&&!e.elder&&!e.secretBoss&&!e.archonNode&&d>90&&d<168&&e.state!=='charge'){
-    move(e,(p.x-e.x)/d*58*dt,(p.y-e.y)/d*58*dt,e.r)
-   }
-   if(!(e.cutUntil>g.t)&&blades.some(q=>dist(q,e)<e.r+13)){
-    damageEnemy(e,10+5*g.blades,'blades');e.cutUntil=g.t+.38
-   }
-  }
- }
+ stepRangedBlades(g,dt);
  for(const [k,range,interval] of [['shotgun',215,1.4],['disc',315,1.7],['flame',evolved(g,'flame')?225:170,.32],['abyss',300,2.6]]){
   if(!g[k]||g.ready[k]>g.t)continue;
   const list=targets(g,p,range),first=list[0];
@@ -1590,7 +1636,7 @@ function drawElder(b,t){
 function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=dt;spawnWave(g,dt);let {x,y}=inputDir(),m=Math.max(1,Math.hypot(x,y));g.dashCd=Math.max(0,g.dashCd-dt);g.moving=Math.hypot(x,y)>.1;if(g.moving){let len=Math.hypot(x,y);g.moveDir={x:x/len,y:y/len};p.dir=Math.atan2(y,x)}if(!dashMove(g,dt)){const speed=g.speed*dt*Math.min(g.zoneSlow,g.jammedUntil>g.t?JAMMER.slow:1)*sanityMoveFactor(g);move(p,x/m*speed,y/m*speed,R)}updateAnomaly(g,dt);shipStep(g,dt);if(mode!=='playing')return;labMissionStep(g,dt);mindStep(g,dt);powerStep(g);p.hit=Math.max(0,p.hit-dt);g.fire=Math.max(0,g.fire-dt);if(g.rifle>0&&g.fire<=0){let target=null,best=350;for(const e of g.enemies){let d=dist(p,e);if(canTargetEnemy(g,e)&&d<=best&&clearPath(p,e,2)){target=e;best=d}}if(target){let a=Math.atan2(target.y-p.y,target.x-p.x);p.dir=a;g.shots.push({x:p.x+Math.cos(a)*17,y:p.y+Math.sin(a)*17,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:.7,pierce:evolved(g,"rifle")?new Set():null});g.fire=(evolved(g,"rifle")?.4:.5)*attackCooldown(g);muzzle(g,'rifle',a,evolved(g,'rifle'));sfx('rifle')}}
 if(!g.nav||g.t>=g.nav.until)g.nav=navField(p);
 for(const e of g.enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);if(e.secretBoss||e.archonNode)continue;if(e.elder){elderStep(e,g,dt);continue}if(e.mini){miniStep(e,g,dt);continue}const reacting=reactionStep(e,g,dt);if(jammerStep(g,e,dt)||reacting)continue;if(e.special)specialEnemy(e,g,dt);else if(e.kind==='shellback')shellbackStep(e,p,dt);else if(e.kind==='carrier')carrierStep(e,p,dt);else if(e.fast)skitter(e,p,dt);else chase(e,p,dt);for(const other of g.enemies){if(e.state==='windup'||e.state==='charge'||other===e||other.hp<=0||other.archonNode)continue;let d=dist(other,e),min=(other.r+e.r)*.75;if(d>0&&d<min)move(e,(e.x-other.x)/d*(min-d)*.15,(e.y-other.y)/d*(min-d)*.15,e.r)}}
-fireExtras(g,dt);if(g.pulse>0){g.pulseCd=Math.max(0,g.pulseCd-dt);if(g.pulseCd<=0&&g.enemies.some(e=>canTargetEnemy(g,e)&&dist(p,e)<=115)){g.pulseCd=3*attackCooldown(g);g.rings.push({x:p.x,y:p.y,life:.45});for(const e of g.enemies)if(canTargetEnemy(g,e)&&dist(p,e)<=115)damageEnemy(e,24+(g.pulse-1)*8,'pulse');sfx('pulse')}}
+rangedWeaponBoundary(g);fireExtras(g,dt);stepTidalWave(g,dt);
 if(g.coil>0){g.coilCd=Math.max(0,g.coilCd-dt);if(g.coilCd<=0){const targets=g.enemies.filter(e=>canTargetEnemy(g,e)&&dist(p,e)<=220&&clearPath(p,e,2)).sort((a,b)=>dist(p,a)-dist(p,b)).slice(0,hasArtifact(g,'arcRelic')?4:3);if(targets.length){g.coilCd=2*attackCooldown(g);let from=p;for(const e of targets){g.arcs.push({x:from.x,y:from.y,tx:e.x,ty:e.y,sourceOffset:from===p?-24:from.elder?-5:-10,hitOffset:e.elder?-5:-10,duration:WEAPON_FX_LIFE.coil,life:WEAPON_FX_LIFE.coil});damageEnemy(e,18+(g.coil-1)*6,'coil');from=e}sfx('coil')}}}
 for(const b of g.shots){b.life-=dt;if(b.life<=0)continue;let dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/7));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,2)){b.life=0;sfx('wall');burst(b.x,b.y,'#83ced4',4);break}for(const e of g.enemies){if(canTargetEnemy(g,e)&&!b.pierce?.has(e)&&dist(b,e)<e.r+3){damageEnemy(e,b.power??(20+(g.rifle-1)*5),b.pellet?'shotgun':'rifle',Math.atan2(b.vy,b.vx),b.blast);if(b.pierce)b.pierce.add(e);else{b.life=0;break}}}}}g.enemies=g.enemies.filter(e=>e.hp>0);hatchBrood(g);g.shots=g.shots.filter(b=>b.life>0);
 for(const b of g.hostileShots){b.life-=dt;if(b.life<=0)continue;const dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/6));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,5)){b.life=0;if(b.ishBoss)(g.ishShotFx??=[]).push({x:b.x,y:b.y,a:Math.atan2(b.vy,b.vx),at:g.t});burst(b.x,b.y,'#ecae72',4);break}if(dist(b,p)<R+5){b.life=0;if(b.ishBoss)(g.ishShotFx??=[]).push({x:b.x,y:b.y,a:Math.atan2(b.vy,b.vx),at:g.t});if(!g.dashActive)hurt(b.damage);break}}}g.hostileShots=g.hostileShots.filter(b=>b.life>0);g.ishShotFx=(g.ishShotFx??[]).filter(q=>g.t-q.at<.28);acidPoolStep(g);
