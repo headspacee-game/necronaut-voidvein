@@ -484,7 +484,7 @@ function expireEncounter(g,notify=true){
 }
 function encounterPosition(g){
  const p=g.p,station=stationAt(layoutIndex);
- const valid=q=>!blocked(q.x,q.y,55)&&localGates().every(gate=>dist(gate,q)>115)&&(!station||dist(q,station)>110)&&
+ const valid=q=>!blocked(q.x,q.y,55)&&!labOverlap(q.x,q.y,55)&&localGates().every(gate=>dist(gate,q)>115)&&(!station||dist(q,station)>110)&&
   (!g.mission||Object.keys(escapeSites).every(id=>dist(q,escapePoint(id))>120))&&
   (!g.anomaly||dist(q,g.anomaly)>g.anomaly.r+64)&&(!g.pool||dist(q,g.pool)>110);
  // Deterministic geometry search; no combat RNG is consumed by a skipped event.
@@ -519,7 +519,7 @@ function offerEncounter(g,random=()=>encounterRandom(g)){
 function acceptEncounter(g,q,random=()=>encounterRandom(g)){
  const state=g.encounters,d=encounterDefs[q.id],entry=q.entry;
  if(!d||!state||state.pending!==q||entry.status!=='available'||state.active||!d.cost(g)||mode!=='playing'||
-    g.p.hp<=0||(!shipWorld&&q.deck!==layoutIndex)||g.t>=q.until||q.hold<encounterHold||g.dashActive||g.moving||dist(g.p,q)>encounterRadius||!clearPath(g.p,q,R))return false;
+    g.p.hp<=0||labProtected(g)||labOverlap(q.x,q.y,55)||(!shipWorld&&q.deck!==layoutIndex)||g.t>=q.until||q.hold<encounterHold||g.dashActive||g.moving||dist(g.p,q)>encounterRadius||!clearPath(g.p,q,R))return false;
  const id=q.id;
  state.pending=null;state.fx={x:q.x,y:q.y,id,deck:q.deck,until:g.t+.8};entry.status='complete';
  if(id==='distress'){
@@ -548,7 +548,8 @@ function tickEncounter(g,dt){
   }else if(g.t>=a.until)endEncounter(g,true)
  }
  const q=state.pending;if(!q)return;
- if(g.t>=q.until||g.boss){expireEncounter(g);return}
+ if(g.t>=q.until||g.boss||labOverlap(q.x,q.y,55)){expireEncounter(g);return}
+ if(labProtected(g)){q.hold=0;return}
  const ok=(shipWorld||q.deck===layoutIndex)&&!g.dashActive&&!g.moving&&dist(g.p,q)<=encounterRadius&&clearPath(g.p,q,R)&&encounterDefs[q.id].cost(g);
  q.hold=ok?Math.min(encounterHold,q.hold+dt):0;
  if(q.hold>=encounterHold)acceptEncounter(g,q)
@@ -1494,9 +1495,38 @@ function cancelEnemyMelee(e,g){
  if(!e.melee)return;
  e.melee=null;e.meleeReadyAt=Math.max(e.meleeReadyAt||0,g.t+.38)
 }
+// A committed outside windup is cancelled at the protected boundary. Frozen
+// enemies must begin a new visible warning after the player returns, never
+// resolve an old timer against the player on the first frame back outside.
+function cancelLabOrdinaryCasts(g){
+ for(const e of g.enemies){
+  if(e.secretBoss||e.archonNode||e.hp<=0)continue;
+  cancelEnemyMelee(e,g);
+  if(e.state==='windup'||e.state==='charge'){
+   e.state='chase';e.wind=0;e.chargeLeft=0;e.struck=false;e.attackAt=-Infinity;e.cd=Math.max(e.cd||0,.45);
+  }
+  if(e.mirages?.length)e.mirages=[];
+  if(e.jammer&&e.pulseAt){e.pulseAt=0;e.pulseReadyAt=Math.max(e.pulseReadyAt||0,g.t+.45);e.pulseFxAt=null;}
+  if(e.elder||e.mini){
+   if(e.marks?.length||e.lanes?.length||e.volley)e.cd=Math.max(e.cd||0,.45);
+   e.marks=[];e.lanes=[];e.volley=null;e.beamFx=[];
+   if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null;}
+  }
+ }
+ // Retain genuine outside-only residues; remove only sprites, radius effects,
+ // or contact trails that would cross the protected area.
+ const overlapsFx=q=>{
+  if(labOverlap(q.x,q.y,Math.max(28,q.r||0)))return true;
+  if(q.contact){const d=dist(q,q.contact),n=Math.max(1,Math.ceil(d/6));for(let i=1;i<=n;i++)if(labOverlap(q.x+(q.contact.x-q.x)*i/n,q.y+(q.contact.y-q.y)*i/n,24))return true}
+  return false;
+ };
+ if(g.specialEnemyFx)g.specialEnemyFx=g.specialEnemyFx.filter(q=>!overlapsFx(q));
+ if(g.ishShotFx)g.ishShotFx=g.ishShotFx.filter(q=>!overlapsFx(q));
+ if(g.encounters?.fx&&labOverlap(g.encounters.fx.x,g.encounters.fx.y,95))g.encounters.fx=null;
+}
 function enemyMeleeBoundary(g){
- const lab=!!(shipWorld?.labUnlocked&&typeof secretLabRoom==='function'&&secretLabRoom(shipWorld,g.p));
- if(g.meleeLab!==undefined&&g.meleeLab!==lab)for(const e of g.enemies)cancelEnemyMelee(e,g);
+ const lab=labProtected(g);
+ if(lab!==!!g.meleeLab)cancelLabOrdinaryCasts(g);
  g.meleeLab=lab;
 }
 function meleeAngleDelta(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b))}

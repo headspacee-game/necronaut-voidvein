@@ -57,5 +57,17 @@ run('game.anomaly={x:450,y:810,r:100,type:"gravity",arm:0,until:20,tick:0};game.
 run('game.anomaly={x:768,y:500,r:100,type:"rift",arm:0,until:20,tick:0};game.visions=[{x:768,y:500,r:72,left:1}];updateAnomaly(game,.1)');yes('!!game.anomaly&&game.visions.length===1&&game.p.hp===100');
 run('game.anomaly.until=game.t;game.visions[0].left=.01;updateAnomaly(game,.1)');yes('game.mindFx.some(q=>q.type==="riftFade")&&game.mindFx.some(q=>q.type==="markStrike")&&game.p.hp===100');
 run('game.ghostAt=0;setSanity(game,0);mindStep(game,0)');yes('game.ghosts.length===1&&!!game.hunter'); // psychic pursuers remain as designed
+// World encounters cannot be placed or activated inside the protected hall.
+run('prep();Object.assign(game.p,{x:390,y:780});game.t=40;globalThis.eventPoint=encounterPosition(game)');yes('!!eventPoint&&!labOverlap(eventPoint.x,eventPoint.y,55)');
+run('globalThis.badEntry={id:"cache",status:"available"};game.encounters.pending={x:390,y:995,id:"cache",entry:badEntry,deck:0,until:100,hold:99};tickEncounter(game,.025)');yes('!game.encounters.pending&&badEntry.status==="skipped"&&game.p.hp===100');
+run('globalThis.goodEntry={id:"cache",status:"available"};game.encounters.pending={x:768,y:500,id:"cache",entry:goodEntry,deck:0,until:100,hold:99};Object.assign(game.p,{x:450,y:1000});tickEncounter(game,.025)');yes('game.encounters.pending?.entry===goodEntry&&game.encounters.pending.hold===0&&goodEntry.status==="available"&&game.p.hp===100');
+// Freeze at the boundary cancels a committed outside attack; a stale absolute timer
+// cannot produce untelegraphed damage on the first frame back outside.
+run('prep();game.t=10;Object.assign(game.p,{x:450,y:920});globalThis.j=enemy("jammer",{x:450,y:890});Object.assign(j,{x:450,y:890,pulseReadyAt:0});jammerStep(game,j,.025)');yes('j.pulseAt===11.25&&game.p.hp===100');
+run('Object.assign(game.p,{x:450,y:1000});for(let i=0;i<80;i++)step(.025)');yes('j.pulseAt===0&&game.p.hp===100&&game.enemies.includes(j)');
+run('Object.assign(game.p,{x:450,y:920});step(.025)');yes('game.p.hp===100&&(!j.pulseAt||j.pulseAt-game.t>=JAMMER.wind-.001)');
+run('for(let i=0;i<22;i++)step(.025)');yes('game.p.hp===100&&j.pulseAt>game.t');
+// All committed outside attacks are reset but enemies, mandatory mission pods, and stats survive.
+run('prep();game.t=10;globalThis.mm=enemy("warden",{x:768,y:500});if(mm){mm.marks=[{x:450,y:1000,at:11,r:80}];mm.lanes=[{x:450,y:900,at:11}];mm.volley={at:11};mm.beamFx=[{x:450,y:900}];}globalThis.gg=enemy("grunt",{x:450,y:890});gg.missionPod=true;gg.melee={phase:"windup"};globalThis.cc=enemy("charger",{x:450,y:850});cc.state="charge";cc.chargeLeft=.6;game.specialEnemyFx=[{x:450,y:1020,r:40},{x:768,y:420,r:30}];Object.assign(game.p,{x:450,y:1000});enemyMeleeBoundary(game)');yes('(!mm||(!mm.marks.length&&!mm.lanes.length&&!mm.volley&&!mm.beamFx.length))&&game.enemies.includes(gg)&&gg.missionPod&&!gg.melee&&cc.state==="chase"&&cc.chargeLeft===0&&game.specialEnemyFx.length===1&&game.kills===0&&game.xp===0');
 run('prep();Object.assign(game.p,{x:450,y:1200});stepSecretBoss(game,0)');yes('shipWorld.lab.locked');run('game.p.hp=0;finish(false)');yes('!shipWorld.lab.locked');run('start("ship")');yes('!shipWorld.lab.locked&&!game.secretBoss');
 console.log('Lab isolation: actual doors, nav, dash/walk, defeat/reset, mob paths and exclusion without score, anomaly/mark overlap, outside resume and psychic preservation passed');
