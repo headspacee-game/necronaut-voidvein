@@ -259,6 +259,7 @@ function finish(win){
  if(!game)return;
  if(game.mission&&win&&!game.mission.escaped)return;
  resetRangedWeapons(game);
+ if(typeof specialEnemyFxReset==='function')specialEnemyFxReset(game);
  if(!game.resultRecord){
   game.secretBank=bankLabProgress(game,win);endEncounter(game,false);
   expireEncounter(game,false);
@@ -371,7 +372,7 @@ function changeDeck(g,id,gate){
  setDeck(id);g.deck=id;const state=deckState(g,id),inward=gateInward[gate],entry=gates[gate];
  g.p.x=entry.x+inward.x*100;g.p.y=entry.y+inward.y*100;
  g.pickups=state.pickups;g.deckReady=g.t+3.5;g.stationHold=0;
- g.hostileShots=[];g.ishShotFx=[];if(typeof resetCombatFeedback==='function')resetCombatFeedback(g);g.acidPools=[];g.shots=[];g.arcs=[];g.effects=[];g.rings=[];g.discs=[];g.bladeFlight=null;g.particles=[];g.impacts=[];g.trails=[];g.flashes=[];g.visions=[];g.ghosts=[];g.pool=null;g.hunter=null;g.anomaly=null;g.nav=null;g.shipEvent=null;
+ g.hostileShots=[];g.ishShotFx=[];if(typeof resetCombatFeedback==='function')resetCombatFeedback(g);g.acidPools=[];g.shots=[];g.arcs=[];g.effects=[];g.rings=[];g.discs=[];g.bladeFlight=null;g.particles=[];g.impacts=[];if(typeof specialEnemyFxReset==='function')specialEnemyFxReset(g);g.trails=[];g.flashes=[];g.visions=[];g.ghosts=[];g.pool=null;g.hunter=null;g.anomaly=null;g.nav=null;g.shipEvent=null;
  g.dashLeft=0;g.dashActive=false;g.dashEnd=g.t;g.zoneSlow=1;
  // The pack follows; stagger the spawn positions away from the arrival hatch.
  const arrived=[];
@@ -1307,10 +1308,11 @@ function jammerStep(g,e,dt){
  }
  if(g.t>=e.pulseAt){
   e.pulseAt=0;e.pulseReadyAt=g.t+JAMMER.cooldown;e.pulseFxAt=g.t;
-  sfx('pulse');
+  sfx('pulse');let contact=null;
   if(!g.dashActive&&dist(g.p,e)<=JAMMER.radius&&clearPath(e,g.p,R)){
-   g.jammedUntil=Math.max(g.jammedUntil||0,g.t+JAMMER.duration);hurt(JAMMER.damage)
+   g.jammedUntil=Math.max(g.jammedUntil||0,g.t+JAMMER.duration);if(hurt(JAMMER.damage))contact=g.p
   }
+  if(typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'jammer',{x:e.x,y:e.y,r:JAMMER.radius,los:R},contact);
  }
  return true
 }
@@ -1325,7 +1327,7 @@ function jammerArt(g){
    ctx.globalAlpha=1;ctx.strokeStyle='#e3a6fa';ctx.lineWidth=3;ctx.beginPath();ctx.arc(e.x,e.y,JAMMER.radius,0,Math.PI*2);ctx.stroke();
    ctx.strokeStyle='#f6deff';ctx.lineWidth=3+2*progress;ctx.beginPath();ctx.arc(e.x,e.y,JAMMER.radius*progress,0,Math.PI*2);ctx.stroke()
   }
-  if(e.pulseFxAt!=null&&g.t-e.pulseFxAt<.35){
+  if(e.pulseFxAt!=null&&g.t-e.pulseFxAt<.35&&!(typeof specialEnemyArtReady==='function'&&specialEnemyArtReady())){
    const phase=clamp((g.t-e.pulseFxAt)/.35,0,1);ctx.globalAlpha=1-phase;ctx.strokeStyle='#f6deff';ctx.lineWidth=7*(1-phase)+1;
    ctx.beginPath();ctx.arc(e.x,e.y,JAMMER.radius*(.78+.22*phase),0,Math.PI*2);ctx.stroke()
   }
@@ -1388,13 +1390,14 @@ function shellbackStep(e,p,dt){
   return;
  }
  if(e.state==='charge'){
-  const length=Math.min(dt,e.chargeLeft)*310,n=Math.max(1,Math.ceil(length/5));
+  const length=Math.min(dt,e.chargeLeft)*310,n=Math.max(1,Math.ceil(length/5)),ox=e.x,oy=e.y;
   for(let i=0;i<n;i++){
    const x=e.x+Math.cos(e.attackDir)*length/n,y=e.y+Math.sin(e.attackDir)*length/n;
-   if(blocked(x,y,e.r)){e.chargeLeft=0;break}
+   if(blocked(x,y,e.r)){e.chargeLeft=0;if(typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'shellImpact',{x:e.x,y:e.y,a:e.attackDir});break}
    e.x=x;e.y=y;
-   if(!e.struck&&dist(e,p)<R+e.r){e.struck=true;hurt(22)}
+   if(!e.struck&&dist(e,p)<R+e.r){e.struck=true;const hit=hurt(22);if(typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'shellImpact',{x:e.x,y:e.y,a:e.attackDir},hit?p:null)}
   }
+  if((e.x!==ox||e.y!==oy)&&typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'shellTrail',{x:ox,y:oy,a:e.attackDir});
   e.chargeLeft-=dt;
   if(e.chargeLeft<=0){e.state='recover';e.recoverUntil=g.t+2.05;e.attackAt=g.t;sfx('wall')}
   return;
@@ -1495,17 +1498,18 @@ function bestiaryAttack(e,g,dt){
  if(e.state==='windup'){
   e.wind-=dt;
   if(e.wind<=0){
-   if(leech){
+   if(leech){let contact=null;
     if(dist(e,p)<e.attackRadius+R&&clearPath(e,p,2)&&!g.dashActive){
-     if(hurt(8))setSanity(g,g.sanity-8);
+     if(hurt(8)){setSanity(g,g.sanity-8);contact=p}
     }
-    burst(e.x,e.y,'#90d9b5',8);
+    burst(e.x,e.y,'#90d9b5',8);if(typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'leech',{x:e.x,y:e.y,r:e.attackRadius+R,a:e.attackDir},contact);
    }else{
-    for(const q of e.mirages??[]){
+    for(const q of e.mirages??[]){let contact=null;
      burst(q.x,q.y,q.fake?'#60576c':'#c89fdd',q.fake?3:12);
      if(!q.fake&&dist(q,p)<q.r+R&&!g.dashActive&&clearPath(q,p,2)){
-      if(hurt(12))setSanity(g,g.sanity-6);
+      if(hurt(12)){setSanity(g,g.sanity-6);contact=p}
      }
+     if(typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,q.fake?'decoy':'whisperer',{x:q.x,y:q.y,r:q.r+R},contact);
     }
    }
    e.state='chase';e.attackAt=g.t;e.retreatUntil=g.t+(leech?.65:0);e.cd=leech?2.4:4.4;e.mirages=[];sfx(leech?'spit':'anomaly');
@@ -1599,7 +1603,7 @@ function resolveBossCast(b,g,dt,mini=false){
  if(b.elder){b.ishMarkFx=(b.ishMarkFx??[]).filter(q=>g.t-q.at<.40);b.ishBeamFx=(b.ishBeamFx??[]).filter(q=>g.t-q.at<.32);if(b.ishVolleyFx&&g.t-b.ishVolleyFx.at>=.30)b.ishVolleyFx=null}
  for(const q of b.marks??[]){
   q.left-=dt;
-  if(q.left<=0){if(b.elder)b.ishMarkFx.push({...q,at:g.t});burst(q.x,q.y,mini?'#c9a3de':'#ff8d71',18);if(dist(q,g.p)<q.r+R&&clearPath(q,g.p,2))hurt(q.damage??30);resolved=true}
+  if(q.left<=0){if(b.elder)b.ishMarkFx.push({...q,at:g.t});burst(q.x,q.y,mini?'#c9a3de':'#ff8d71',18);const hit=dist(q,g.p)<q.r+R&&clearPath(q,g.p,2)&&hurt(q.damage??30);if(mini&&(b.kind==='warden'||b.kind==='choir')&&typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,b.kind,{x:q.x,y:q.y,r:q.r+R},hit?g.p:null);resolved=true}
  }
  b.marks=(b.marks??[]).filter(q=>q.left>0);
  for(const q of b.lanes??[]){
@@ -1721,6 +1725,7 @@ if(p.hit<=0&&!g.dashActive){let e=g.enemies.find(e=>(e.elder||e.secretBoss)&&!e.
 tickEncounter(g,dt);
 for(const tr of g.trails)tr.life-=dt;g.trails=g.trails.filter(tr=>tr.life>0);
 for(const o of g.pickups){let d=dist(p,o);if(d<60&&d>20&&clearPath(o,p,2)){const m=Math.min(d-18,140*dt);o.x+=(p.x-o.x)/d*m;o.y+=(p.y-o.y)/d*m}if(dist(p,o)<=25){if(o.lucid)setSanity(g,g.sanity+4);g.xp+=o.value;if(typeof recordCrystalFeedback==='function')recordCrystalFeedback(g,o);else sfx('xp');o.value=0}}g.pickups=g.pickups.filter(o=>o.value>0);if(typeof tickCombatFeedback==='function')tickCombatFeedback(g);
+if(typeof specialEnemyFxTick==='function')specialEnemyFxTick(g);
 for(const r of g.rings)r.life-=dt;g.rings=g.rings.filter(r=>r.life>0);for(const a of g.arcs)a.life-=dt;g.arcs=g.arcs.filter(a=>a.life>0);
 for(const a of g.particles){a.life-=dt;a.x+=a.vx*dt;a.y+=a.vy*dt}g.particles=g.particles.filter(a=>a.life>0);g.flashes=g.flashes.filter(f=>g.t-f.at<f.life);g.impacts=g.impacts.filter(f=>g.t-f.at<f.life);g.shake=Math.max(0,g.shake-dt);g.flash=Math.max(0,g.flash-dt);offerEncounter(g);stepEscape(g,dt);if(mode!=='playing')return;updateHud();if(collectArtifactContainer(g))return;if(g.xp>=g.xpNeed)levelUp()}
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -1960,7 +1965,7 @@ function drawAcidPools(g){
 }
 function drawGround(){
  const p=game.p;
-drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);for(const q of game.visions)drawVoidMark(q,game.t,false);
+drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);if(typeof drawSpecialEnemyGround==='function')drawSpecialEnemyGround(game);for(const q of game.visions)drawVoidMark(q,game.t,false);
 for(const o of game.pickups){if(typeof drawFeedbackPickup==='function'){drawFeedbackPickup(o,game);continue}if(o.lucid){ctx.strokeStyle='#efffff';ctx.lineWidth=2;ctx.strokeRect(o.x-8,o.y-8,16,16)}rect(o.x-5,o.y-5,10,10,'#0f231c');rect(o.x-3,o.y-4,6,8,'#acdcca');rect(o.x-1,o.y-3,2,5,'#ffffff')}drawPulseRings(game);if(typeof drawEnemyMeleeGround==='function')drawEnemyMeleeGround(game);
  for(const e of game.enemies){
   if(e.secretBoss||e.archonNode)continue;if(e.elder){drawElder(e,game.t);continue}

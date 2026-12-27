@@ -389,7 +389,7 @@ class Ship extends Phaser.Scene {
   if(typeof drawSecretBoss==="function")drawSecretBoss(game);
   for(const [o] of this.units)if(o.hit>0)tileLight(o.x,o.y,39,'#cfa76a',.36);
   for(const f of game.flashes){const u=1-(t-f.at)/f.life;tileLight(f.x,f.y,f.kind==='shotgun'?94:64,f.evo?'#91e3c3':'#ffb460',u*.45)}
-  projectiles();if(typeof drawEnemyMeleeAir==='function')drawEnemyMeleeAir(game);if(typeof drawCombatFeedbackAir==='function')drawCombatFeedbackAir(game);drawMissionCarrier(game);
+  projectiles();if(typeof drawEnemyMeleeAir==='function')drawEnemyMeleeAir(game);if(typeof drawSpecialEnemyAir==='function')drawSpecialEnemyAir(game);if(typeof drawCombatFeedbackAir==='function')drawCombatFeedbackAir(game);drawMissionCarrier(game);
   drawEncounterObject(game);drawArtifactContainers(game);jammerArt(game);
   for(const e of game.enemies){
    if(e.secretBoss||e.archonNode)continue;

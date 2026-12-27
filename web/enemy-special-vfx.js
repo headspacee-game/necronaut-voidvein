@@ -1,0 +1,118 @@
+'use strict';
+// Art-only committed hostile attack snapshots. The engine is the sole source
+// of hits, LOS, radius and timing; this module never changes combat state.
+const specialEnemyAtlas=typeof Image==='function'?new Image():null;
+if(specialEnemyAtlas)specialEnemyAtlas.src='enemy-special-vfx.png?v=190d153special';
+const specialEnemyCrops=[
+ [6,18,116,91],[6,36,116,56],[6,32,116,64],
+ [12,47,105,73],[6,45,116,58],[6,33,116,63],
+ [6,56,94,50],[6,46,116,58],[6,39,116,50],
+ [6,40,74,50],[6,44,116,63],[6,35,116,58],
+ [6,45,116,39],[6,43,116,58],[38,42,84,42],
+ [6,39,116,49],[6,31,116,65],[6,34,116,59]
+];
+const SPECIAL_ENEMY_FX={leech:{row:0,life:.70},whisperer:{row:1,life:.78},decoy:{row:1,life:.36},shellTrail:{row:2,life:.39},shellImpact:{row:2,life:.55},jammer:{row:3,life:.72},warden:{row:4,life:.80},choir:{row:5,life:.80}};
+const specialSightCache=new WeakMap();
+function specialEnemyArtReady(){return !!(specialEnemyAtlas?.complete&&specialEnemyAtlas.naturalWidth===384&&specialEnemyAtlas.naturalHeight===768)}
+function specialEnemyFxRecord(g,kind,q,contact=null){
+ const config=SPECIAL_ENEMY_FX[kind];if(!config)return;
+ const list=g.specialEnemyFx??=[];
+ for(let i=list.length-1;i>=0;i--)if(g.t-list[i].at>=list[i].life)list.splice(i,1);
+ // Bound overlapping dust on weak mobile GPUs. Prefer retaining committed
+ // area attacks over cosmetic shell trails when the cap is reached.
+ if(list.length>=64){const dust=list.findIndex(e=>e.kind==='shellTrail');if(dust>=0)list.splice(dust,1);else list.shift()}
+ list.push({kind,x:q.x,y:q.y,r:q.r??0,a:q.a??0,los:q.los??2,at:g.t,life:config.life,row:config.row,contact:contact?{x:contact.x,y:contact.y}:null});
+}
+function specialEnemyFxReset(g){g.specialEnemyFx=[]}
+function specialEnemyFxTick(g){if(g.specialEnemyFx?.length)g.specialEnemyFx=g.specialEnemyFx.filter(q=>g.t-q.at<q.life)}
+function specialEnemyStamp(row,col,x,y,a,w,alpha){
+ if(alpha<=0)return;const [sx,sy,sw,sh]=specialEnemyCrops[row*3+col],h=w*sh/sw;
+ ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a);
+ ctx.drawImage(specialEnemyAtlas,sx+col*128,sy+row*128,sw,sh,-w/2,-h/2,w,h);ctx.restore()
+}
+// Jammer uses the player's physical radius in clearPath; reusing the radius-2
+// Ish mask would falsely show paths behind tight corners. The conservative
+// discrete-grid proof is the same, parameterized here without touching Ish.
+function specialBlockedBox(cx,cy,half,grid,los){
+ const {unit,x,y}=grid,eps=1e-7,x0=Math.floor((cx-half-eps-x)/unit),x1=Math.floor((cx+half+eps-x)/unit),y0=Math.floor((cy-half-eps-y)/unit),y1=Math.floor((cy+half+eps-y)/unit);
+ for(let iy=y0;iy<=y1;iy++)for(let ix=x0;ix<=x1;ix++)if(!blocked(x+(ix+.5)*unit,y+(iy+.5)*unit,los))return false;
+ return true
+}
+function specialCellPossible(q,cx,cy,half,grid){
+ const dx=cx-q.x,dy=cy-q.y,d=Math.hypot(dx,dy),delta=Math.SQRT2*half+1e-7,min=Math.max(1,Math.ceil(Math.max(0,d-delta)/8)),max=Math.max(1,Math.ceil((d+delta)/8)),mid=Math.max(1,Math.ceil(d/8));
+ const allBlocked=n=>{for(let j=1;j<=n;j++){const f=j/n,x=q.x+dx*f,y=q.y+dy*f;if(blocked(x,y,q.los)&&specialBlockedBox(x,y,half*f,grid,q.los))return true}return false};
+ if(!allBlocked(mid))return true;for(let n=min;n<=max;n++)if(n!==mid&&!allBlocked(n))return true;return false
+}
+function specialEnemySight(q){
+ if(q.los===2&&typeof ishSight==='function')return ishSight(q,q.r);
+ const cached=specialSightCache.get(q);if(cached)return cached;
+ const step=8,half=4,margin=Math.SQRT2*half,grid=typeof ishCollisionGrid==='function'?ishCollisionGrid():{unit:1,x:0,y:0},spans=[];
+ for(let y=Math.floor((q.y-q.r)/step)*step;y<q.y+q.r;y+=step){let start=null;
+  for(let x=Math.floor((q.x-q.r)/step)*step;x<q.x+q.r;x+=step){const keep=Math.hypot(x+half-q.x,y+half-q.y)<=q.r+margin&&specialCellPossible(q,x+half,y+half,half,grid);
+   if(keep){if(start===null)start=x}else if(start!==null){spans.push([start,y,x-start,step]);start=null}
+  }if(start!==null)spans.push([start,y,Math.ceil((q.x+q.r)/step)*step-start,step]);
+ }
+ specialSightCache.set(q,spans);return spans
+}
+function specialEnemyClip(q){ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.clip();const spans=specialEnemySight(q);if(spans){ctx.beginPath();for(const box of spans)ctx.rect(...box);ctx.clip()}}
+function specialEnemyReduced(){return typeof feedbackReducedMotion==='function'&&feedbackReducedMotion()}
+function drawSpecialArea(q,g){
+ const age=g.t-q.at,u=clamp(age/q.life,0,1),reduced=specialEnemyReduced(),low=typeof settings!=='undefined'&&settings.quality==='low';
+ const contact=age<.21,fade=contact?1:Math.max(0,1-(age-.21)/(q.life-.21));if(fade<=0)return;
+ ctx.save();specialEnemyClip(q);
+ if(contact&&q.kind==='leech')ctx.globalCompositeOperation='screen';
+ // Fixed-size overlapping generated lobes cover the real outer edge at the
+ // committed hit; no scaled full ring. Dimming fragments move inward after
+ // hit so the tail cannot imply a new expanding damaging zone.
+ const row=q.row,width=q.kind==='jammer'?42:q.kind==='warden'?48:q.kind==='choir'?47:44,edge=q.r-width*.24;
+ const r=contact||reduced?edge:edge*(1-.18*u),n=Math.max(8,Math.ceil(2*Math.PI*edge/(low?34:(q.kind==='jammer'?27:23)))),col=contact?1:2;
+ for(let i=0;i<n;i++){
+  const a=i*Math.PI*2/n,offset=reduced?0:Math.sin(i*12.7+u*5)*(contact?2:6),p=r+offset;
+  specialEnemyStamp(row,col,q.x+Math.cos(a)*p,q.y+Math.sin(a)*p,a+((q.kind==='jammer'||q.kind==='warden')?Math.PI/2:0),width,fade*(contact?.88:.58));
+ }
+ // An inner fragmented texture makes the whole instantaneous disc legible,
+ // but sparse enough to keep player and enemy silhouettes visible.
+ const innerCount=Math.max(4,Math.floor(n/(low?4:3)));
+ for(let i=0;i<innerCount;i++){
+  const a=i*Math.PI*2/innerCount+.45,p=q.r*(contact?.40+.12*Math.sin(i*2.7):.40);
+  specialEnemyStamp(row,contact?0:2,q.x+Math.cos(a)*p,q.y+Math.sin(a)*p,a,width*.88,fade*(contact?.48:.29));
+ }
+ specialEnemyStamp(row,col,q.x,q.y,q.kind==='leech'?q.a:0,q.kind==='jammer'?46:q.kind==='warden'?68:q.kind==='choir'?66:56,fade*(contact?.90:.48));ctx.restore()
+}
+function drawSpecialEnemyGround(g){
+ if(!specialEnemyArtReady())return;
+ for(const q of g.specialEnemyFx??[]){const age=g.t-q.at;if(age<0||age>=q.life)continue;
+  if(q.kind==='shellTrail'){
+   const f=1-age/q.life;specialEnemyStamp(2,2,q.x,q.y,q.a,42,f*.55);continue
+  }
+  if(q.kind==='shellImpact'){const f=1-age/q.life;specialEnemyStamp(2,age<.18?1:2,q.x,q.y,q.a,43,f*.87);continue}
+  if(q.kind==='decoy'){
+   // A false sign only dissolves, never receives the real strike sprite or
+   // a bright contact flash. Existing windup distinction is retained.
+   const f=1-age/q.life;specialEnemyStamp(1,2,q.x,q.y,0,35,f*.32);continue
+  }
+  if(q.kind==='jammer'&&g.boss)continue;
+  drawSpecialArea(q,g);
+ }
+}
+function drawSpecialEnemyAir(g){
+ if(!specialEnemyArtReady())return;
+ for(const e of g.enemies){if(e.hp<=0||e.kind!=='shellback'||e.state!=='charge')continue;
+  const a=e.attackDir??e.dir??0,x=e.x+Math.cos(a)*(e.r*.82),y=e.y+Math.sin(a)*(e.r*.82)-8;
+  // Chitin wave is attached to the committed front; rear and recover weakness
+  // remain untouched. Existing windup and guard rendering stay active.
+  specialEnemyStamp(2,1,x,y,a,50,.94);
+ }
+ for(const q of g.specialEnemyFx??[]){if(!q.contact)continue;const age=g.t-q.at;if(age<0||age>.35||q.kind==='decoy')continue;
+  const f=1-age/.35,a=Math.atan2(q.contact.y-q.y,q.contact.x-q.x);
+  if(q.kind==='leech'&&age<.30){
+   // A successful drain traces the actual committed contact, rather than a
+   // fabricated lunge at a decoy/dashing player. Modular tissue only.
+   const dx=q.contact.x-q.x,dy=q.contact.y-q.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/19));
+   ctx.save();ctx.globalCompositeOperation='screen';
+   for(let i=0;i<n;i++){const u=(i+.5)/n;specialEnemyStamp(0,age<.18?1:2,q.x+dx*u,q.y+dy*u-12,a,36,f*.9)}
+   ctx.restore()
+  }
+  specialEnemyStamp(q.row,age<.15?1:2,q.contact.x,q.contact.y-14,a,32,f*.85)
+ }
+}
