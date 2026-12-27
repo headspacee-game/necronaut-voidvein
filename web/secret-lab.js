@@ -299,8 +299,12 @@ function secretLabClip(){
   ctx.beginPath();ctx.rect(c.x-350,c.y-330,700,660);ctx.clip();
  }
 }
-// Render attack geometry from the combat's radius, width and locked angle.
-// Thin dark/bronze boundaries are constant; organic detail only fills the legal area.
+// Generated transparent 3×4 atlas: windup, strike, fade for each attack.
+// Geometry remains owned by the simulation; all generated pixels are clipped.
+const ARCHON_FX_CELL=160;
+let archonFxAtlas=typeof Image==='function'?new Image():null;
+if(archonFxAtlas)archonFxAtlas.src='archon-vfx.png?v=190d125bitmap';
+let archonFxFrames=null,archonRingCache=null;
 function archonAnnulus(x,y,inner,outer){
  ctx.beginPath();ctx.arc(x,y,outer,0,Math.PI*2);
  if(inner>0){ctx.moveTo(x+inner,y);ctx.arc(x,y,inner,0,Math.PI*2,true)}
@@ -310,159 +314,120 @@ function archonRim(x,y,r,color,thickness){
  ctx.beginPath();ctx.arc(x,y,Math.max(1,r),0,Math.PI*2);
  ctx.strokeStyle=color;ctx.lineWidth=thickness;ctx.stroke();
 }
-function archonRing(x,y,r,width,charge,live){
- const inner=Math.max(0,r-width),outer=r+width;
- ctx.save();archonAnnulus(x,y,inner,outer);
- for(const edge of [inner+2,outer-2]){
-  archonRim(x,y,edge,'#161c20',8);
-  archonRim(x,y,edge,live?'#dfc99d':'#b38b6f',3);
- }
- // Broken mineral/organic fissures, not a solid translucent disc.
- const n=Math.min(72,Math.max(24,Math.ceil(r/10)));
- if(live){
-  // A cracked continuous scar inside the annulus, broken by uneven chitin.
-  // Local edges and every shard remain clipped to the authoritative ring.
-  for(let i=0;i<n;i++){
-   const a=i/n*Math.PI*2,next=(i+.94)/n*Math.PI*2,spread=width*(.32+.22*Math.sin(i*17.3));
-   const aR=r+Math.sin(i*9.1)*width*.24,bR=r+Math.sin((i+1)*9.1)*width*.24;
-   const point=(angle,d)=>[Math.round(x+Math.cos(angle)*d),Math.round(y+Math.sin(angle)*d)];
-   secretPoly([point(a,aR-spread),point(next,bR-spread*.7),point(next,bR+spread),point(a,aR+spread*.8)],'#392934');
-   ctx.strokeStyle=i%4?'#b18a78':'#95b9b2';ctx.lineWidth=4;ctx.beginPath();
-   ctx.moveTo(...point(a,aR));ctx.lineTo(...point((a+next)/2,(aR+bR)/2+spread*.2));ctx.lineTo(...point(next,bR));ctx.stroke();
-   if(i%3===0){const tip=r+(i%2?1:-1)*width*.75;
-    secretPoly([point(a,aR),point(next,bR),point((a+next)/2,tip)],'#72535d');
-    const [px,py]=point((a+next)/2,tip);rect(px-3,py-3,6,6,'#ad8c78');
+function archonFxFrame(row,phase){
+ if(!archonFxFrames){
+  const image=archonFxAtlas,cell=ARCHON_FX_CELL;
+  if(!image?.complete||image.naturalWidth!==cell*3||image.naturalHeight!==cell*4||typeof document==='undefined')return null;
+  const frames=[];
+  for(let r=0;r<4;r++)for(let c=0;c<3;c++){
+   const src=document.createElement('canvas');src.width=src.height=cell;
+   const p=src.getContext('2d',{willReadFrequently:true});p.imageSmoothingEnabled=false;
+   p.drawImage(image,c*cell,r*cell,cell,cell,0,0,cell,cell);
+   const horizontal=r===0||r===2,lo=horizontal?25:0,hi=horizontal?140:cell;
+   const data=p.getImageData(0,0,cell,cell);let l=cell,t=cell,right=-1,bottom=-1;
+   for(let y=lo;y<hi;y++)for(let x=0;x<cell;x++){
+    if(data.data[(y*cell+x)*4+3]<28)continue;
+    l=Math.min(l,x);t=Math.min(t,y);right=Math.max(right,x);bottom=Math.max(bottom,y);
    }
+   if(right<l){frames.push(null);continue}
+   const crop=document.createElement('canvas');crop.width=right-l+1;crop.height=bottom-t+1;
+   const q=crop.getContext('2d',{willReadFrequently:true});q.imageSmoothingEnabled=false;
+   q.drawImage(src,l,t,crop.width,crop.height,0,0,crop.width,crop.height);
+   const pixels=q.getImageData(0,0,crop.width,crop.height).data;
+   const frame={image:crop,w:crop.width,h:crop.height,pixels,inner:.5};
+   if(r===1){
+    // Center on the alpha bounds. Estimate the hole independently per phase.
+    const holes=[];
+    for(let i=0;i<32;i++){
+     const a=i/32*Math.PI*2;
+     for(let v=.15;v<=.98;v+=.025){
+      const x=Math.floor(frame.w*.5*(1+Math.cos(a)*v)),y=Math.floor(frame.h*.5*(1+Math.sin(a)*v));
+      if(x>=0&&y>=0&&x<frame.w&&y<frame.h&&pixels[(y*frame.w+x)*4+3]>100){holes.push(v);break}
+     }
+    }
+    holes.sort((a,b)=>a-b);frame.inner=clamp(holes[Math.floor(holes.length/2)]??.5,.20,.82);
+   }
+   frames.push(frame);
   }
+  archonFxFrames=frames;
  }
- for(let i=0;i<n;i++){
-  const a=i/n*Math.PI*2,theta=a+.014*Math.sin(i*31),sign=i%2?1:-1;
-  const mid=r+Math.sin(i*47)*width*.36,tip=r+sign*width*(.36+.45*charge);
-  const x1=Math.round(x+Math.cos(a)*mid),y1=Math.round(y+Math.sin(a)*mid);
-  const x2=Math.round(x+Math.cos(theta)*tip),y2=Math.round(y+Math.sin(theta)*tip);
-  ctx.strokeStyle=live?'#3b242d':'#45323c';ctx.lineWidth=live?10:5;
-  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
-  ctx.strokeStyle=live?(i%4?'#b88972':'#a3d8ce'):'#795568';ctx.lineWidth=live?3:2;
-  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
-  if(live){rect(x2-3,y2-3,6,6,'#38252a');rect(x2-1,y2-2,3,3,i%4?'#d4a985':'#c3e3d3')}
-  else if(i%3===0){rect(x2-2,y2-2,4,4,'#aa7e68')}
+ return archonFxFrames[row*3+phase];
+}
+function archonVisualPhase(live,fade){return !live?0:fade>.5?1:2}
+function archonRemapRing(frame,r,width){
+ const outer=r+width,inner=Math.max(0,r-width),size=Math.max(1,Math.ceil(outer*2/3)),canvas=document.createElement('canvas');
+ canvas.width=canvas.height=size;
+ const p=canvas.getContext('2d'),out=p.createImageData(size,size),data=out.data,step=outer*2/size;
+ for(let iy=0;iy<size;iy++)for(let ix=0;ix<size;ix++){
+  const x=(ix+.5-size/2)*step,y=(iy+.5-size/2)*step,d=Math.hypot(x,y);
+  if(d<inner||d>outer||d<.01)continue;
+  const radial=frame.inner+clamp((d-inner)/(outer-inner),0,1)*(1-frame.inner);
+  const sx=clamp(Math.floor(frame.w*.5*(1+x/d*radial)),0,frame.w-1),sy=clamp(Math.floor(frame.h*.5*(1+y/d*radial)),0,frame.h-1);
+  const i=(iy*size+ix)*4,j=(sy*frame.w+sx)*4;
+  data[i]=frame.pixels[j];data[i+1]=frame.pixels[j+1];data[i+2]=frame.pixels[j+2];data[i+3]=frame.pixels[j+3];
  }
- // This thin inner progress arc is timing, never a shrinking safe/danger band.
- if(!live){
-  ctx.beginPath();ctx.arc(x,y,r,-Math.PI/2,Math.PI*2*charge-Math.PI/2);
-  ctx.strokeStyle='#c1a68d';ctx.lineWidth=3;ctx.stroke();
+ p.putImageData(out,0,0);return canvas;
+}
+function archonRingImage(r,width,phase){
+ const key=r+':'+width;
+ if(archonRingCache?.key!==key)archonRingCache={key,frames:[]};
+ const cache=archonRingCache.frames;
+ if(!cache[phase]){
+  const frame=archonFxFrame(1,phase);if(frame)cache[phase]=archonRemapRing(frame,r,width);
+ }else if(phase===0){
+  // Prewarm at most one later phase per render during the existing windup.
+  const next=cache[1]?2:1,frame=archonFxFrame(1,next);
+  if(!cache[next]&&frame)cache[next]=archonRemapRing(frame,r,width);
+ }
+ return cache[phase]??null;
+}
+function archonRing(x,y,r,width,charge,live,fade=1){
+ const inner=Math.max(0,r-width),outer=r+width,phase=archonVisualPhase(live,fade),art=archonRingImage(r,width,phase);
+ ctx.save();archonAnnulus(x,y,inner,outer);ctx.imageSmoothingEnabled=false;
+ if(art){ctx.save();if(!live)ctx.globalAlpha*=.54+.28*charge;ctx.drawImage(art,x-outer,y-outer,outer*2,outer*2);ctx.restore()}
+ // Exact continuous envelope, solely for reading the safe edge of the art.
+ for(const edge of [inner+2,outer-2]){
+  archonRim(x,y,edge,'#171c20',5);
+  archonRim(x,y,edge,live?'#a6c6bf':'#c3a78d',2);
  }
  ctx.restore();
 }
-function archonLaneFrame(width,charge,live,spoke){
- const edge=live?(spoke?'#b9e4dc':'#e0b897'):'#bb947b';
- ctx.fillStyle='#11191d';
- for(const y of [-width,width-7])ctx.fillRect(0,y,650,7);
- ctx.fillRect(0,-width,7,width*2);ctx.fillRect(643,-width,7,width*2);
- ctx.fillStyle=edge;
- for(const y of [-width+2,width-5])ctx.fillRect(0,y,650,3);
- ctx.fillRect(2,-width+1,3,width*2-2);ctx.fillRect(645,-width+1,3,width*2-2);
- if(!live){
-  for(let d=20;d<642;d+=40){
-   // Alternating bronze ribs mark whole envelope before contact.
-   const h=Math.min(width-5,spoke?7:13);
-   if(h>0){rect(d,-width+5,9,h,'#987560');rect(d,width-5-h,9,h,'#987560')}
-   rect(d-7,-2,7,4,d<650*charge?'#cfb596':'#55434a');
-  }
- }
-}
-function archonRay(origin,angle,width,charge,live,spoke=false,t=0){
+function archonRay(origin,angle,width,charge,live,spoke=false,t=0,fade=1){
+ const frame=archonFxFrame(spoke?2:0,archonVisualPhase(live,fade));
  ctx.save();ctx.translate(origin.x,origin.y);ctx.rotate(angle);
- ctx.beginPath();ctx.rect(0,-width,650,width*2);ctx.clip();
- archonLaneFrame(width,charge,live,spoke);
- if(live&&spoke){
-  // The core releases a narrow, jagged discharge. Full width still reads
-  // from the two boundaries. Geometry rotates only via archonAngle().
-  const phase=Math.floor(t*23),pts=[];
-  for(let i=0;i<=36;i++){
-   const x=i*650/36,y=i===0||i===36?0:Math.round(Math.sin(i*13.9+phase)*Math.min(10,width*.57)/3)*3;
-   pts.push([x,y]);
-  }
-  for(const [color,w] of [['#152b30',12],['#4d8e94',7],['#bde6dc',3]]){
-   ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();
-   pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
-  }
-  for(let i=3;i<pts.length;i+=7){const [x,y]=pts[i],side=i%2?-1:1;
-   rect(x-2,y-2,5,5,'#d0eee0');rect(x+5,y+side*7-1,4,3,'#77c3c4');
-  }
- }else if(live){
-  // Connected, visibly tapered cable-flesh from the exact committed claw.
-  // Overlapping pixel strips retain a broken silhouette without an opaque lane.
-  for(let d=0;d<650;d+=10){
-   const u=d/650,wr=Math.max(4,width*(.67-.48*u)+Math.sin(d*.18)*width*.14),
-    cy=Math.round(Math.sin(d*.027)*Math.sin(u*Math.PI*.85)*width*.44/3)*3;
-   const h=Math.round(wr/3)*3;
-   rect(d,cy-h-3,13,h*2+6,'#201923');
-   rect(d,cy-h,12,h*2,'#48333f');
-   rect(d,cy-h*.66,10,Math.max(3,h*.55),'#805964');
-   if(d%30===0)rect(d+2,cy-h*.45,3,Math.max(3,h*.95),'#ba8b77');
-   if(d%50===0)rect(d+4,cy-h*.58,4,3,'#a7c7bc');
-   if(d>20&&d%40===0){const side=(d/40)%2?1:-1,tip=cy+side*(h+11);
-    secretPoly([[d,cy+side*h*.4],[d+21,tip],[d+10,cy+side*h*.75]],'#44313e');
-    rect(d+16,tip-1,4,3,'#8e6e75');}
-  }
+ ctx.beginPath();ctx.rect(0,-width,650,width*2);ctx.clip();ctx.imageSmoothingEnabled=false;
+ if(frame){
+  ctx.save();if(!live)ctx.globalAlpha*=.55+.28*charge;
+  ctx.drawImage(frame.image,0,-width,650,width*2);ctx.restore();
  }
+ // No procedural dashed pattern/filled slab. Only a narrow geometry boundary.
+ const edge=live?'#a6c6bf':'#c3a78d';
+ ctx.fillStyle='#192024';ctx.fillRect(0,-width,650,4);ctx.fillRect(0,width-4,650,4);
+ ctx.fillStyle=edge;ctx.fillRect(0,-width+1,650,2);ctx.fillRect(0,width-3,650,2);
+ ctx.fillRect(1,-width,2,width*2);ctx.fillRect(647,-width,2,width*2);
  ctx.restore();
-}
-function archonSweepGuide(b,angle,end,sign){
- // Sparse arc arrows predict the movement; no filled wedge/false hit area.
- for(const radius of [170,320,500]){
-  ctx.beginPath();ctx.arc(b.x,b.y,radius,angle,end,sign<0);
-  ctx.strokeStyle='#675354';ctx.lineWidth=2;ctx.setLineDash?.([8,12]);ctx.stroke();ctx.setLineDash?.([]);
-  const a=angle+sign*.38,ax=b.x+Math.cos(a)*radius,ay=b.y+Math.sin(a)*radius;
-  ctx.save();ctx.translate(ax,ay);ctx.rotate(a+sign*Math.PI/2);
-  ctx.strokeStyle='#a18674';ctx.lineWidth=3;ctx.beginPath();
-  ctx.moveTo(-7,-6);ctx.lineTo(3,0);ctx.lineTo(-7,6);ctx.stroke();ctx.restore();
- }
 }
 function archonSeal(m){
- const progress=clamp(1-m.left/m.delay,0,1),live=m.left<=0,r=m.r;
- ctx.save();ctx.beginPath();ctx.arc(m.x,m.y,r,0,Math.PI*2);ctx.clip();
- archonRim(m.x,m.y,r-2,'#20202a',8);archonRim(m.x,m.y,r-2,live?'#e4bc96':'#b08d78',3);
- for(let i=0;i<8;i++){
-  const a=i*Math.PI/4,d=r-12;
-  const x=m.x+Math.cos(a)*d,y=m.y+Math.sin(a)*d;
-  ctx.save();ctx.translate(x,y);ctx.rotate(a);
-  rect(-7,-3,14,6,'#3b3038');rect(-3,-2,10,4,live?'#be9a85':'#977368');ctx.restore();
- }
- if(!live){
-  archonRim(m.x,m.y,Math.max(2,r*(1-progress)),'#ba9b85',3);
-  rect(m.x-7,m.y-2,14,4,'#8e7770');rect(m.x-2,m.y-7,4,14,'#8e7770');
- }else{
-  const age=clamp(-m.left/.24,0,1),radius=r*(.50+.45*age);
-  for(let i=0;i<8;i++){const a=i*Math.PI/4+.14*Math.sin(i*7),d=r*(.78+.12*age),dx=Math.cos(a),dy=Math.sin(a);
-   secretPoly([[m.x+dx*8-dy*7,m.y+dy*8+dx*7],[m.x+dx*d,m.y+dy*d],[m.x+dx*8+dy*7,m.y+dy*8-dx*7]],'#674653');
-  }
-  for(let i=0;i<15;i++){
-   const a=i*2.39,dist=radius*(.37+(i%5)*.135),x=m.x+Math.cos(a)*dist,y=m.y+Math.sin(a)*dist;
-   const size=Math.round((7-3*age)/2)*2;
-   rect(x-size/2-2,y-size/2-2,size+4,size+4,'#36242d');
-   rect(x-size/2,y-size/2,size,size,i%3?'#a16d72':'#b8d2c2');
-  }
-  archonRim(m.x,m.y,Math.min(r-5,radius),'#986872',4);
-  rect(m.x-6,m.y-6,12,12,'#52343e');rect(m.x-3,m.y-3,6,6,'#dab8a2');
- }
+ const progress=clamp(1-m.left/m.delay,0,1),live=m.left<=0,r=m.r,fade=clamp(1+m.left/.24,0,1);
+ const frame=archonFxFrame(3,archonVisualPhase(live,fade));
+ ctx.save();ctx.beginPath();ctx.arc(m.x,m.y,r,0,Math.PI*2);ctx.clip();ctx.imageSmoothingEnabled=false;
+ if(frame){ctx.save();if(!live)ctx.globalAlpha*=.54+.30*progress;ctx.drawImage(frame.image,m.x-r,m.y-r,2*r,2*r);ctx.restore()}
+ archonRim(m.x,m.y,r-2,'#192024',5);archonRim(m.x,m.y,r-2,live?'#c5d5c9':'#c3a78d',2);
  ctx.restore();
 }
 function drawSecretLabEffects(g){
  const b=g.secretBoss,q=b?.cast;
  drawArchonNodeLinks(g,b);
- if(!q)return;
- const charge=clamp(1-q.left/q.total,0,1),live=q.left<=0;
+ if(!q){archonRingCache=null;return}
+ const charge=clamp(1-q.left/q.total,0,1),live=q.left<=0,fade=q.fired?clamp(q.flash/.24,0,1):1;
  ctx.save();secretLabClip();
- if(q.fired)ctx.globalAlpha=clamp(q.flash/.24,0,1);
- if(q.kind==='pressure')archonRing(b.x,b.y,q.radius,q.width,charge,live);
- if(q.kind==='rake')archonRay(q.origin,q.angle,q.width,charge,live,false,g.t);
+ if(q.fired)ctx.globalAlpha=fade;
+ if(q.kind==='pressure')archonRing(b.x,b.y,q.radius,q.width,charge,live,fade);
+ if(q.kind==='rake')archonRay(q.origin,q.angle,q.width,charge,live,false,g.t,fade);
  if(q.kind==='spokes'){
   for(let i=0;i<3;i++){
-   const angle=archonAngle(q)+i*ARCHON_ARC,end=q.angle+i*ARCHON_ARC+q.sign*q.travel;
-   if(!q.fired&&!live)archonSweepGuide(b,angle,end,q.sign);
-   archonRay(b,angle,q.width,charge,live,true,g.t);
+   const angle=archonAngle(q)+i*ARCHON_ARC;
+   archonRay(b,angle,q.width,charge,live,true,g.t,fade);
   }
  }
  if(q.kind==='hunt'){
@@ -641,19 +606,7 @@ function drawSecretBoss(g){
  if(q?.hand){
   const tip=archonClaw(b,q.hand,q.hand<0?pose.left:pose.right);
   drawArchonPulse(tip.x-b.x,tip.y-b.y,q.fired?pose.release:pose.wind,'#ffb17a');
- }else if(q?.kind==='hunt'){
-  for(const m of q.marks){
-   if(m.left<-.15||m.left>.23)continue;
-   const dx=m.x-b.x,dy=m.y-b.y;
-   const reach=clamp(1-m.left/.23,0,1);
-   const root=dx<0?-18:42;
-   for(let i=0;i<=reach*32;i++){
-    const u=i/32;
-    const x=root+(dx-root)*u+Math.sin(u*6.28)*18;
-    const y=65+(dy-65)*u;
-    rect(x-3,y-3,6,6,'#342931');if(i%3===0)rect(x-1,y-1,2,2,'#95796e');
-   }
-  }
+
  }
  if(open||pose.shift||q&&!q.hand){
   const power=open ? .8+.18*Math.sin(t*21) : Math.max(pose.shift,pose.wind);
