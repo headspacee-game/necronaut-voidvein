@@ -7,7 +7,7 @@ const ORGANIC_WARN={
  grunt:{atlas:'melee',row:0,dark:'#271d19',mid:'#865734',light:'#d7aa72'},fast:{atlas:'melee',row:1,dark:'#2b201a',mid:'#82563e',light:'#d9b78e'},
  carrier:{atlas:'melee',row:2,dark:'#171a1c',mid:'#a87945',light:'#f0d7a4'},brood:{atlas:'melee',row:3,dark:'#20261b',mid:'#536747',light:'#b2c784'},
  'jammer-melee':{atlas:'melee',row:4,dark:'#241b2f',mid:'#73517f',light:'#cba6e3'},
- charger:{row:2,dark:'#281c15',mid:'#8f5a37',light:'#e5b075'},shellback:{row:2,dark:'#271e17',mid:'#8e6239',light:'#d8ad75'},
+ charger:{row:2,dark:'#211a31',mid:'#626d9a',light:'#dce4ef'},shellback:{row:2,dark:'#271e17',mid:'#8e6239',light:'#d8ad75'},
  spitter:{row:0,dark:'#182419',mid:'#779447',light:'#d1ed91'},leech:{row:0,dark:'#192821',mid:'#52764c',light:'#a1c77f'},
  whisperer:{row:1,dark:'#231c2b',mid:'#74547d',light:'#c8a9d8'},jammer:{row:3,dark:'#1f1b30',mid:'#645386',light:'#c5a5ec'},
  warden:{row:4,dark:'#2a2018',mid:'#87623b',light:'#d8aa6d'},choir:{row:5,dark:'#241b2d',mid:'#795383',light:'#d4addb'}
@@ -40,6 +40,7 @@ function organicWarningTerrain(kind,x,y,w,h,f,local=false){
 }
 function organicCue(kind,x,y,a,extent,alpha){
  const cfg=organicWarningKind(kind);
+ if(kind==='charger'&&typeof clarityStamp==='function'&&clarityStamp(0,x,y,a,extent,alpha))return;
  if(cfg.atlas==='melee'&&typeof meleeStamp==='function'&&meleeStamp(cfg.row,0,x,y,a,extent,alpha)){ctx.save();ctx.globalCompositeOperation='screen';meleeStamp(cfg.row,0,x,y,a,extent,alpha*.50);ctx.restore();return}
  if(typeof specialEnemyArtReady==='function'&&specialEnemyArtReady()){ctx.save();if(kind==='spitter'||kind==='leech')ctx.globalCompositeOperation='screen';specialEnemyStamp(cfg.row,0,x,y,a,extent,alpha);ctx.restore();return}
  // Missing image still leaves a readable textured exact footprint.
@@ -84,7 +85,8 @@ function organicWarningLanePattern(reach,r,f,kind){
   organicCue(kind,d+8,-side*(r-10),-.20*variant,32,.53+.40*progress);
   if(d%Math.round(spacing*2)<spacing+8)organicCue(kind,d+2,0,0,40,.46+.43*progress)
  }
- organicCue(kind,Math.min(reach-5,17),0,0,39,.52+.40*progress)
+ organicCue(kind,Math.min(reach-5,17),0,0,39,.52+.40*progress);
+ if(kind==='charger'&&reach>12)organicCue(kind,reach-7,0,0,42,.80+.18*progress)
 }
 function drawOrganicEnemyLane(reach,r,f,kind,swept=false){
  if(!organicWarningReady()||reach<0||(!swept&&reach===0))return false;
@@ -127,7 +129,7 @@ function drawOrganicMiniLane(b,q,t){
  if(!organicWarningReady())return false;ctx.save();if(typeof ishClipSight==='function')ishClipSight(q,q.r+R,true);ctx.translate(q.x,q.y);ctx.rotate(q.a);drawOrganicEnemyLane(q.length,q.r+R,clamp(1-q.left/q.total,0,1),b.kind);ctx.restore();return true
 }
 function drawOrganicMiniVolley(b,v,f){
- if(!organicWarningReady())return false;for(let i=0;i<6;i++){const a=i*Math.PI/3,rad=38+f*10;organicCue(b.kind,b.x+Math.cos(a)*rad,b.y+Math.sin(a)*rad,a,31,.35+.50*f)}return true
+ if(!organicWarningReady())return false;for(let j=0;j<v.count;j++){if(v.gaps&&j%4===2)continue;const a=v.a+(v.fan?(j-(v.count-1)/2)*.23:j*2*Math.PI/v.count),rad=48+f*12;organicCue(b.kind,b.x+Math.cos(a)*rad,b.y+Math.sin(a)*rad,a,31,.45+.48*f)}return true
 }
 function drawOrganicShellGuard(e,g){
  if(!organicWarningReady())return false;

@@ -36,6 +36,7 @@ function drawEnemyMeleeLayer(g,air){
  for(const e of g.enemies){
   const m=e.melee,q=meleeProfile(e);if(!q||!m||e.hp<=0)continue;
   const wind=m.phase==='windup',strike=m.phase==='strike',age=g.t-(m.contactAt??m.strikeAt);
+  if(air&&wind){if(typeof drawClearMeleeAccent==='function')drawClearMeleeAccent(e,m,q,g);continue}
   if(air===wind||(!wind&&!strike&&age>.40))continue;
   const f=wind?clamp((g.t-m.at)/q.wind,0,1):1,alpha=wind?.45+f*.42:strike?1:Math.max(0,1-age/.40)*.58;
   if(wind&&typeof drawOrganicMeleeWarning==='function'&&drawOrganicMeleeWarning(e,m,q,f))continue;

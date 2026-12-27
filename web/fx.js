@@ -104,6 +104,7 @@ function drawRangedBlades(g){
 function drawPulseRings(g){
  for(const r of g.rings){
   if(r.tidal){drawTidalWave(r,g);continue}
+  if(r.power)continue; // Instant committed contacts are rendered in the air layer, not a delayed expanding wave.
   const f=1-r.life/.45,rad=(r.r||115)*f;
   pixelRing(r.x,r.y,rad,'#529488',1-f,6);
   pixelRing(r.x,r.y,rad-5,'#b5e7d7',1-f,3);
@@ -166,6 +167,7 @@ function drawExtras(g){
  drawRangedBlades(g);
  for(const d of g.discs){if(typeof drawNewDisc==='function'&&drawNewDisc(d,g))continue;fxSprite('disc',d.x,d.y-17,3,g.t*14);fxSprite('disc',d.x,d.y-17,1.3,-g.t*12,'voidrail')}
  for(const a of g.arcs)drawElectricalArc(a,g.t);
+ for(const r of g.rings)if(r.power&&r.hits)for(const h of r.hits)drawElectricalArc({x:r.x,y:r.y,tx:h.x,ty:h.y,sourceOffset:-24,hitOffset:h.hitOffset,duration:.45,life:r.life},g.t);
  for(const f of g.effects){
   if(f.k==='lash'||f.k==='abyss'){drawOrganicLash(f,g.t);continue}
   if(f.k==='flame'){
@@ -364,6 +366,7 @@ function drawBossCast(b,t){
   ctx.restore()
  }
  for(const q of b.beamFx??[]){
+  if(!b.elder&&typeof drawClearMiniBeam==='function'&&drawClearMiniBeam(q,t))continue;
   const u=clamp(1-(t-q.at)/.23,0,1);
   ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.a);ctx.globalAlpha=u*.52;
   ctx.fillStyle='#c084e3';ctx.fillRect(0,-q.r*u,q.length,2*q.r*u);ctx.restore();
@@ -371,7 +374,9 @@ function drawBossCast(b,t){
  }
  if(b.volley){
   const v=b.volley,f=clamp(1-v.left/v.total,0,1);
-  if(!(!b.elder&&typeof drawOrganicMiniVolley==='function'&&drawOrganicMiniVolley(b,v,f)))pixelRing(b.x,b.y,65+18*f,'#dcb9f2',.65+f*.3,4);
+  const organic=!b.elder&&typeof drawOrganicMiniVolley==='function'&&drawOrganicMiniVolley(b,v,f);
+  if(organic)return;
+  pixelRing(b.x,b.y,65+18*f,'#dcb9f2',.65+f*.3,4);
   for(let j=0;j<v.count;j++){
    if(v.gaps&&j%4===2)continue;
    const a=v.a+(v.fan?(j-(v.count-1)/2)*.23:j*2*Math.PI/v.count);

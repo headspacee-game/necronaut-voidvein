@@ -587,11 +587,12 @@ function drawArchonNodeLinks(g,b){
  for(const n of b.nodes){
   if(n.hp<=0)continue;
   const near=secretRange(n,g.p)<=ARCHON_NODE_REACH;
-  if(live){ctx.beginPath();ctx.arc(n.x,n.y,ARCHON_NODE_REACH,0,Math.PI*2);ctx.strokeStyle=near?'#a2ffe5':'#63b8b8a0';ctx.lineWidth=near?3:2;ctx.setLineDash?.([9,9]);ctx.stroke();ctx.setLineDash?.([])}
+  if(live&&!(typeof drawClearNodeRange==='function'&&drawClearNodeRange(n,near))) {ctx.beginPath();ctx.arc(n.x,n.y,ARCHON_NODE_REACH,0,Math.PI*2);ctx.strokeStyle=near?'#a2ffe5':'#63b8b8a0';ctx.lineWidth=near?3:2;ctx.stroke()}
   const dx=n.x-b.x,dy=n.y-b.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
   for(let i=0;i<=24;i++){
    const u=i/24,curve=10*Math.sin(u*Math.PI*2)*(1-Math.abs(2*u-1));
    const x=b.x+dx*u+nx*curve,y=b.y+dy*u+ny*curve;
+   if(typeof clarityStamp==='function'&&clarityStamp(3,x,y,Math.atan2(dy,dx),22,live?.67:.30))continue;
    rect(x-5,y-5,10,10,'#2d172b');rect(x-3,y-3,6,6,live?'#784359':'#444047');
    if(live&&((Math.floor(t*13+i)%9)<2))rect(x-2,y-2,4,4,'#a4f5dc');
   }
