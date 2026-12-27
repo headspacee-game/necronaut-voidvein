@@ -166,7 +166,7 @@ const hallTrim=[
  {ink:'#a38b62',dim:'#756043',metal:'#44413a',mark:'C R 05'}
 ];
 // Five-by-five pixels, deliberately stencilled rather than anti-aliased text.
-const hallGlyph={M:[17,27,21,17,17],E:[31,16,30,16,31],D:[30,17,17,17,30],C:[15,16,16,16,15],A:[14,17,31,17,17],R:[30,17,30,18,17],G:[15,16,19,17,15],O:[14,17,17,17,14],0:[14,19,21,25,14],1:[4,12,4,4,14],2:[14,17,2,4,31],3:[30,1,14,1,30],4:[18,18,31,2,2],5:[31,16,30,1,30]};
+const hallGlyph={M:[17,27,21,17,17],E:[31,16,30,16,31],D:[30,17,17,17,30],C:[15,16,16,16,15],A:[14,17,31,17,17],R:[30,17,30,18,17],G:[15,16,19,17,15],O:[14,17,17,17,14],0:[14,19,21,25,14],1:[4,12,4,4,14],2:[14,17,2,4,31],3:[30,1,14,1,30],4:[18,18,31,2,2],5:[31,16,30,1,30],7:[31,1,2,4,8],V:[17,17,17,10,4],'-':[0,0,14,0,0]};
 function hallStencil(p,text,x,y,color){
  p.fillStyle=color;
  for(const ch of text){
@@ -278,6 +278,46 @@ function shipHallTile(h){
 // Static lab branch at native 3-unit pixel resolution. No decorative collider:
 // the open containment floor is intentionally a dodge arena.
 const labTiles=new Map();
+// The generated prop sheet is 3x2 transparent 128px cells. Bounds are the
+// measured alpha trims, in cell coordinates; keep the original proportions.
+const LAB_PROP_CELL=128,LAB_PROP_SRC=[[13,15,116,115],[21,24,110,109],[25,24,104,108],[13,42,113,96],[8,37,117,96],[13,26,115,100]];
+const LAB_PROP_LAYOUT=[
+ // Floor plate under subject; the opening faces the entrance. The rest are
+ // edge dressing only, recessed into the wall band, not traversable hazards.
+ [0,450,1401,282,0,.68],
+ [1,222,1128,132,0,.94],[2,684,1125,108,0,.9],
+ [3,309,1101,105,0,.78],[3,615,1140,99,180,.72],
+ [4,102,1128,105,90,.8],[5,801,1110,93,0,.9],
+ [3,84,1353,135,90,.77],[4,87,1509,132,90,.72],
+ [5,99,1650,126,90,.87],[3,129,1692,108,0,.64],
+ [2,225,1716,111,180,.84],[4,330,1734,138,180,.68],
+ [1,735,1710,132,180,.90],[3,663,1734,105,0,.75],
+ [4,813,1578,126,270,.80],[5,816,1494,117,90,.86],
+ [3,810,1248,114,90,.70]
+];
+let labPropsAtlas=typeof Image==='function'?new Image():null;
+if(labPropsAtlas){
+ labPropsAtlas.onload=()=>labTiles.delete(true);
+ labPropsAtlas.src='v07-props.png?v=190d134labprops'
+}
+function labPropsReady(){return !!(labPropsAtlas?.complete&&labPropsAtlas.naturalWidth===384&&labPropsAtlas.naturalHeight===256)}
+function paintLabProp(p,[id,x,y,w,rotation,alpha]){
+ const [l,t,r,b]=LAB_PROP_SRC[id],sw=r-l,sh=b-t,sx=id%3*LAB_PROP_CELL+l,sy=Math.floor(id/3)*LAB_PROP_CELL+t;
+ const h=Math.max(3,Math.round(w*sh/sw/3)*3);
+ p.save();p.imageSmoothingEnabled=false;p.globalAlpha*=alpha;p.translate(x,y);
+ if(rotation)p.rotate(rotation*Math.PI/180);
+ p.drawImage(labPropsAtlas,sx,sy,sw,sh,-Math.floor(w/6)*3,-Math.floor(h/6)*3,w,h);p.restore()
+}
+function paintLabProps(p,box){
+ // Tone the floor down under the containment plate, keeping attack telegraphs
+ // and the live node sprites brighter than every environmental texture.
+ box('rgba(42,27,32,.16)',66,1080,768,660);
+ for(const q of LAB_PROP_LAYOUT)paintLabProp(p,q);
+ box('#263032',408,1116,84,24);box('#384342',411,1119,78,3);
+ hallStencil(p,'V-07',414,1122,'#8b8171');
+ box('#545b52',414,1137,66,3)
+}
+
 function labTile(open){
  if(labTiles.has(open))return labTiles.get(open);
  const left=54,top=795,right=846,bottom=open?1752:960;
@@ -300,33 +340,36 @@ function labTile(open){
   box('#809075',351,y,6,6);box('#809075',543,y,6,6)
  }
  if(open){
-  const center=shipWorld.lab.center;
-  for(let i=0;i<120;i++){
-   const a=i*Math.PI/60;
-   for(const radius of [108,207,285]){
-    if(radius===285&&i%3===0)continue;
-    const x=Math.round((center.x+radius*Math.cos(a))/3)*3;
-    const y=Math.round((center.y+radius*Math.sin(a))/3)*3;
-    box(radius===108?'#546c67':'#3b5559',x,y,6,3)
+  if(labPropsReady())paintLabProps(p,box);
+  else{
+   const center=shipWorld.lab.center;
+   for(let i=0;i<120;i++){
+    const a=i*Math.PI/60;
+    for(const radius of [108,207,285]){
+     if(radius===285&&i%3===0)continue;
+     const x=Math.round((center.x+radius*Math.cos(a))/3)*3;
+     const y=Math.round((center.y+radius*Math.sin(a))/3)*3;
+     box(radius===108?'#546c67':'#3b5559',x,y,6,3)
+    }
    }
-  }
-  // Flat floor circuits run to edge-mounted containment rails.
-  for(const x of [126,738]){
-   box('#0e2026',x,1110,36,588);box('#384d50',x+3,1110,30,588);
-   for(let y=1116;y<1695;y+=18){
-    box('#101e25',x+6,y,24,9);box('#426260',x+9,y,18,3);
-    if(y%54===18)box('#82b4a0',x+15,y+3,9,3)
+   // Flat floor circuits run to edge-mounted containment rails.
+   for(const x of [126,738]){
+    box('#0e2026',x,1110,36,588);box('#384d50',x+3,1110,30,588);
+    for(let y=1116;y<1695;y+=18){
+     box('#101e25',x+6,y,24,9);box('#426260',x+9,y,18,3);
+     if(y%54===18)box('#82b4a0',x+15,y+3,9,3)
+    }
    }
-  }
-  for(const x of [204,636])for(const y of [1140,1668]){
-   box('#15252a',x-24,y-18,48,36);box('#425b5c',x-21,y-15,42,30);
-   box('#1c3038',x-15,y-9,30,18);box('#547f7a',x-9,y-6,18,6);
-   box('#84978b',x-18,y+12,3,3);box('#84978b',x+15,y+12,3,3);
-  }
-  // Irregular worn biological stains, not bright attack warning marks.
-  for(let i=0;i<24;i++){
-   const x=90+(i*137)%708,y=1101+(i*83)%600;
-   box('#26302e',x,y,18+i%4*6,3);box('#283d38',x+3,y+3,9,6)
+   for(const x of [204,636])for(const y of [1140,1668]){
+    box('#15252a',x-24,y-18,48,36);box('#425b5c',x-21,y-15,42,30);
+    box('#1c3038',x-15,y-9,30,18);box('#547f7a',x-9,y-6,18,6);
+    box('#84978b',x-18,y+12,3,3);box('#84978b',x+15,y+12,3,3);
+   }
+   // Irregular worn biological stains, not bright attack warning marks.
+   for(let i=0;i<24;i++){
+    const x=90+(i*137)%708,y=1101+(i*83)%600;
+    box('#26302e',x,y,18+i%4*6,3);box('#283d38',x+3,y+3,9,6)
+   }
   }
  }
  p.restore();
@@ -342,6 +385,7 @@ function drawLabFloor(t){
  const lab=shipWorld.lab;if(!lab||!visibleRect(54,795,846,1752))return;
  const open=shipWorld.labUnlocked,q=labTile(open),d=lab.door;
  ctx.drawImage(q.canvas,q.left,q.top,q.canvas.width*3,q.canvas.height*3);
+ if(open&&labPropsReady()&&settings.quality!=='low'){tileLight(222,1104,96,'#756853',.14);tileLight(684,1104,108,'#6a7865',.12);tileLight(225,1725,84,'#76604b',.09)}
  const box=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
  // Bright, segmented bulkhead and service-panel latch. The lamp changes state.
  box('#142329',d.left-9,d.top-9,18,42);box('#142329',d.right-9,d.top-9,18,42);
