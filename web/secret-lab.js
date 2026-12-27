@@ -224,6 +224,8 @@ function stepArchonCast(b,g,dt){
  if(q.fired){
   q.flash-=dt;
   if(q.flash<=0){
+   // Keep a faint, non-damaging residual after the committed cast expires.
+   b.archonAfter={q,until:g.t+.17};
    b.cast=null;
    if(b.follow){
     b.cast=secretBossCast(b,g,b.follow,true);
@@ -280,6 +282,7 @@ function stepSecretBoss(g,dt){
   sfx('warning');
  }
  if(b.hp<=0)return;
+ if(b.archonAfter&&g.t>=b.archonAfter.until)b.archonAfter=null;
  if(!g.enemies.includes(b))g.enemies.push(b);
  b.dir=Math.atan2(g.p.y-b.y,g.p.x-b.x);
  // The core timer is independent of the current attack animation.
@@ -391,63 +394,131 @@ function archonRingImage(r,width,phase){
  }
  return cache[phase]??null;
 }
-function archonRing(x,y,r,width,charge,live,fade=1){
+// Charge, contact and residual are separate visual envelopes. No effect alters
+// q.left, q.flash, damage or any target geometry.
+const archonEase=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
+function archonRing(x,y,r,width,charge,live,fade=1,tail=false){
  const inner=Math.max(0,r-width),outer=r+width,phase=archonVisualPhase(live,fade),art=archonRingImage(r,width,phase);
  ctx.save();archonAnnulus(x,y,inner,outer);ctx.imageSmoothingEnabled=false;
- if(art){ctx.save();if(!live)ctx.globalAlpha*=.54+.28*charge;ctx.drawImage(art,x-outer,y-outer,outer*2,outer*2);ctx.restore()}
- // Exact continuous envelope, solely for reading the safe edge of the art.
- for(const edge of [inner+2,outer-2]){
-  archonRim(x,y,edge,'#171c20',5);
-  archonRim(x,y,edge,live?'#a6c6bf':'#c3a78d',2);
+ if(art){
+  ctx.save();
+  if(!live){
+   // Energy blooms from the inner seam until the entire band is armed.
+   const edge=inner+(outer-inner)*(.12+.88*archonEase(charge));
+   archonAnnulus(x,y,inner,edge);
+   ctx.globalAlpha*=.25+.46*charge;
+  }else if(fade<.72){
+   // Strike occupied the full annulus; the residual travels outward and thins.
+   const u=1-fade,edge=inner+(outer-inner)*u*.82;
+   archonAnnulus(x,y,edge,outer);
+   ctx.globalAlpha*=tail?.22*fade:.30+.70*fade;
+  }
+  ctx.drawImage(art,x-outer,y-outer,outer*2,outer*2);ctx.restore();
+ }
+ if(!live||!art){
+  for(const edge of [inner+2,outer-2]){
+   archonRim(x,y,edge,'#171c20',4);archonRim(x,y,edge,'#b59d89',1.5);
+  }
  }
  ctx.restore();
 }
-function archonRay(origin,angle,width,charge,live,spoke=false,t=0,fade=1){
+function archonRay(origin,angle,width,charge,live,spoke=false,t=0,fade=1,tail=false){
  const frame=archonFxFrame(spoke?2:0,archonVisualPhase(live,fade));
  ctx.save();ctx.translate(origin.x,origin.y);ctx.rotate(angle);
  ctx.beginPath();ctx.rect(0,-width,650,width*2);ctx.clip();ctx.imageSmoothingEnabled=false;
  if(frame){
-  ctx.save();if(!live)ctx.globalAlpha*=.55+.28*charge;
-  ctx.drawImage(frame.image,0,-width,650,width*2);ctx.restore();
+  ctx.save();
+  const grow=archonEase(charge),release=archonEase(1-fade);
+  // Warning art sweeps out from the joint, but the full safe edge is marked.
+  // At contact, every strip covers the full attack length. Only the harmless
+  // residual shrinks, with successively lagged bends toward the anchored root.
+  const length=!live?650*(.08+.92*grow):spoke?(tail?650*(.7+.3*fade):650):650*(tail?.18*fade/.34:1-.82*archonEase((1-fade-.14)/.86));
+  const slices=Math.min(frame.w,spoke?8:16),pulse=spoke?Math.sin(t*21):Math.sin(t*16);
+  ctx.globalAlpha*=!live?.38+.38*charge:tail?.20*fade:fade<.7?.35+.65*fade:1;
+  for(let i=0;i<slices;i++){
+   const u=i/slices,v=(i+1)/slices,sx=Math.floor(u*frame.w),ex=Math.floor(v*frame.w);
+   const bending=spoke?(live?0:2+1.5*pulse):width*(!live?.32*(1-grow):.48*release);
+   const y=Math.sin(u*6-t*14)*u*bending;
+   const bulk=!live?.48+.52*grow:spoke?1:1-.26*release*u;
+   const h=width*2*bulk;
+   ctx.save();if(spoke&&live&&!tail)ctx.globalAlpha*=.82+.18*Math.sin(t*23-u*9)**2;
+   ctx.drawImage(frame.image,sx,0,ex-sx,frame.h,Math.floor(length*u),Math.round(y-h/2),
+    Math.ceil(length*v)-Math.floor(length*u)+1,Math.ceil(h));ctx.restore();
+  }
+  ctx.restore();
  }
- // No procedural dashed pattern/filled slab. Only a narrow geometry boundary.
- const edge=live?'#a6c6bf':'#c3a78d';
- ctx.fillStyle='#192024';ctx.fillRect(0,-width,650,4);ctx.fillRect(0,width-4,650,4);
- ctx.fillStyle=edge;ctx.fillRect(0,-width+1,650,2);ctx.fillRect(0,width-3,650,2);
- ctx.fillRect(1,-width,2,width*2);ctx.fillRect(647,-width,2,width*2);
+ if(!live||!frame){
+  ctx.fillStyle='#192024';ctx.fillRect(0,-width,650,3);ctx.fillRect(0,width-3,650,3);
+  ctx.fillStyle='#b59d89';ctx.fillRect(0,-width+1,650,1.5);ctx.fillRect(0,width-2,650,1.5);
+  ctx.fillRect(647,-width,2,width*2);
+ }
  ctx.restore();
 }
-function archonSeal(m){
- const progress=clamp(1-m.left/m.delay,0,1),live=m.left<=0,r=m.r,fade=clamp(1+m.left/.24,0,1);
- const frame=archonFxFrame(3,archonVisualPhase(live,fade));
+function archonSeal(m,tail=false){
+ const progress=clamp(1-m.left/m.delay,0,1),live=m.left<=0,r=m.r,fade=clamp(1+m.left/.40,0,1);
+ const contact=live&&m.left>=-.072;
+ const frame=archonFxFrame(3,archonVisualPhase(live,contact?1:fade*.65));
  ctx.save();ctx.beginPath();ctx.arc(m.x,m.y,r,0,Math.PI*2);ctx.clip();ctx.imageSmoothingEnabled=false;
- if(frame){ctx.save();if(!live)ctx.globalAlpha*=.54+.30*progress;ctx.drawImage(frame.image,m.x-r,m.y-r,2*r,2*r);ctx.restore()}
- archonRim(m.x,m.y,r-2,'#192024',5);archonRim(m.x,m.y,r-2,live?'#c5d5c9':'#c3a78d',2);
+ if(frame){
+  ctx.save();
+  if(!live||contact){
+   const radius=live?r:r*(.48+.52*archonEase(progress));
+   ctx.globalAlpha*=live?1:.32+.42*progress;
+   ctx.drawImage(frame.image,m.x-radius,m.y-radius,radius*2,radius*2);
+  }else{
+   // Distribute the generated collapse into outward-moving organic fragments.
+   const u=1-fade,n=3;
+   ctx.globalAlpha*=tail?.24*fade:.85*fade;
+   for(let iy=0;iy<n;iy++)for(let ix=0;ix<n;ix++){
+    const sx=Math.floor(ix*frame.w/n),sy=Math.floor(iy*frame.h/n),ex=Math.floor((ix+1)*frame.w/n),ey=Math.floor((iy+1)*frame.h/n);
+    const dx=(ix-1)*r*u*.26,dy=(iy-1)*r*u*.26,w=2*r/n;
+    ctx.drawImage(frame.image,sx,sy,ex-sx,ey-sy,m.x-r+ix*w+dx,m.y-r+iy*w+dy,w,w);
+   }
+  }
+  ctx.restore();
+ }
+ if(!live||!frame){archonRim(m.x,m.y,r-2,'#192024',4);archonRim(m.x,m.y,r-2,'#b59d89',1.5)}
+ ctx.restore();
+}
+function drawArchonCast(g,b,q,after=0){
+ const charge=clamp(1-q.left/q.total,0,1),live=q.left<=0,
+  fade=after?clamp(after/.17,0,1)*.34:q.fired?clamp(q.flash/.24,0,1):1;
+ ctx.save();secretLabClip();
+ if(q.kind==='pressure')archonRing(b.x,b.y,q.radius,q.width,charge,live,fade,!!after);
+ if(q.kind==='rake'){
+  if(!live&&q.hand){
+   const pose=archonPose(b,g.t),root=archonClaw(b,q.hand,q.hand<0?pose.left:pose.right);
+   const d=secretRange(root,q.origin),frame=archonFxFrame(0,0);
+   if(frame&&d>0){
+    // Visible connector only, no hitbox. The origin locks to the extended claw.
+    ctx.save();ctx.translate(root.x,root.y);ctx.rotate(Math.atan2(q.origin.y-root.y,q.origin.x-root.x));
+    ctx.globalAlpha*=.45+.32*charge;ctx.drawImage(frame.image,0,-12,d,24);ctx.restore();
+   }
+  }
+  archonRay(q.origin,q.angle,q.width,charge,live,false,g.t,fade,!!after);
+ }
+ if(q.kind==='spokes'){
+  for(let i=0;i<3;i++){
+   const angle=archonAngle(q)+i*ARCHON_ARC;
+   archonRay(b,angle,q.width,charge,live,true,g.t,fade,!!after);
+  }
+ }
+ if(q.kind==='hunt'){
+  for(const m of q.marks){
+   const left=m.left-(q.fired?clamp(.24-(q.flash??.24),0,.24):0)-(after?.17-after:0);
+   if(left<-.40)continue;
+   archonSeal(left===m.left?m:{...m,left},!!after);
+  }
+ }
  ctx.restore();
 }
 function drawSecretLabEffects(g){
  const b=g.secretBoss,q=b?.cast;
  drawArchonNodeLinks(g,b);
- if(!q){archonRingCache=null;return}
- const charge=clamp(1-q.left/q.total,0,1),live=q.left<=0,fade=q.fired?clamp(q.flash/.24,0,1):1;
- ctx.save();secretLabClip();
- if(q.fired)ctx.globalAlpha=fade;
- if(q.kind==='pressure')archonRing(b.x,b.y,q.radius,q.width,charge,live,fade);
- if(q.kind==='rake')archonRay(q.origin,q.angle,q.width,charge,live,false,g.t,fade);
- if(q.kind==='spokes'){
-  for(let i=0;i<3;i++){
-   const angle=archonAngle(q)+i*ARCHON_ARC;
-   archonRay(b,angle,q.width,charge,live,true,g.t,fade);
-  }
- }
- if(q.kind==='hunt'){
-  for(const m of q.marks){
-   if(m.left<-.24)continue;
-   ctx.save();if(!q.fired&&m.left<=0)ctx.globalAlpha*=clamp(1+m.left/.24,0,1);
-   archonSeal(m);ctx.restore();
-  }
- }
- ctx.restore();
+ const after=b?.archonAfter;
+ if(after&&after.until>g.t)drawArchonCast(g,b,after.q,after.until-g.t);
+ if(q)drawArchonCast(g,b,q);
+ else if(!after)archonRingCache=null;
 }
 
 function drawArchonNodeLinks(g,b){
