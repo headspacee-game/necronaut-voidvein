@@ -28,6 +28,6 @@ i.vv.scale=1;i.events.pageshow();i.flush();assert.equal(i.props['--visible-heigh
 const fallback=fixture('iPhone','iPhone',false);assert.equal(fallback.props['--visible-height'],'390px');
 const android=fixture('Android Chrome','Linux');assert.equal(android.attrs['data-ios-viewport'],undefined);
 const ipad=fixture('Macintosh','MacIntel');assert.equal(ipad.attrs['data-ios-viewport'],'true');
-const main=fs.readFileSync('web/style.css','utf8');assert.equal(main,fs.readFileSync('web/pixel/style.css','utf8'));
+const main=fs.readFileSync('web/style.css','utf8');const archive=fs.readFileSync('web/pixel/style.css','utf8');assert.ok(main.startsWith(archive),'historical viewport rules unchanged; current build appends compact HUD only');assert.match(main.slice(archive.length),/DEV1.34/);assert.match(main,/data-compact-hud=true/);
 assert.match(main,/height:var\(--visible-height,100dvh\)/);assert.match(main,/padding-left:env\(safe-area-inset-left,0px\)/);
 console.log('iOS viewport smoke: visible bounds, resize, rotation, scroll, zoom, PWA return, iPad, fallback and Android isolation passed');

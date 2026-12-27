@@ -93,7 +93,8 @@ let clearance=clearanceCache[0]=makeClearance();
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 let runtime;
 function arenaScale(){return clamp(Math.min(vw/W,vh/H),.64,1.5)}
-function fit(){const d=settings.quality==='low'?.8:Math.min(settings.quality==='high'?2:1.5,Math.max(1,window.devicePixelRatio||1));vw=canvas.clientWidth;vh=canvas.clientHeight;if(runtime)runtime.scale.resize(Math.round(vw*d),Math.round(vh*d));else{canvas.width=Math.round(vw*d);canvas.height=Math.round(vh*d)}ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=false;scale=arenaScale();}
+function compactViewport(w,h){return w>h&&h<=520}
+function fit(){const app=$('app');app.setAttribute('data-compact-hud',String(compactViewport(app.clientWidth,app.clientHeight)));const d=settings.quality==='low'?.8:Math.min(settings.quality==='high'?2:1.5,Math.max(1,window.devicePixelRatio||1));vw=canvas.clientWidth;vh=canvas.clientHeight;if(runtime)runtime.scale.resize(Math.round(vw*d),Math.round(vh*d));else{canvas.width=Math.round(vw*d);canvas.height=Math.round(vh*d)}ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=false;scale=arenaScale();}
 window.addEventListener('resize',fit);fit();
 function blocked(x,y,r){if(shipWorld)return shipWorld.blocked(x,y,r);return x<0||x>=W||y<0||y>=H||clearance[Math.floor(y)*W+Math.floor(x)]<3*r+2}
 function labProtected(g){return !!(shipWorld?.labUnlocked&&shipWorld.lab.area?.(g.p?.x,g.p?.y))}
@@ -121,7 +122,7 @@ let lastTap=null;function clearInput(){lastTap=null;$('dashMarker').hidden=true;
 function visibleGame(on){gameAudio.setScene(mode==='artifact'?'upgrade':mode);$('app').setAttribute('data-mode',mode);hud.hidden=!on;stick.hidden=true;$('xpHud').hidden=!on;$('sanityHud').hidden=!on;const dynamic=touch()&&settings.dashMode==='dynamic';$('dash').hidden=dynamic;$('dynamicDashStatus').hidden=!dynamic;overlay.hidden=mode==='playing';fit();}
 function btn(label,action,primary=false){const b=document.createElement('button');b.textContent=label;if(primary)b.className='primary';b.addEventListener('click',()=>{unlock();sfx('click');action()});panel.append(b);return b}
 function html(s){panel.innerHTML=s}
-function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Будет виден в общей таблице рекордов.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Таблица лидеров',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.33　·　СЕКТОР 07</div>')}
+function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Будет виден в общей таблице рекордов.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Таблица лидеров',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">v0.19.0 DEV 1.34　·　СЕКТОР 07</div>')}
 function clearBriefingPanel(){panel.classList.remove('briefingPanel');panel.removeAttribute?.('role');panel.removeAttribute?.('aria-modal');panel.removeAttribute?.('aria-labelledby')}
 function requestRun(){
  if(briefingSeen){start('ship');return}
@@ -140,7 +141,7 @@ const check=document.createElement('label');check.innerHTML='<input type="checkb
 function back(from){if(from==='paused')pause();else menu()}
 function start(runMode,starter='rifle'){const progress=readLabProgress();useShipWorld(runMode==='ship',runMode==='ship'&&progress.unlocked);if(!shipWorld)setDeck(0);game={seamless:!!shipWorld,deck:0,mission:shipWorld?newEscapeMission():null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],ishShotFx:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};
  game.secretLabUnlocked=!!(shipWorld&&progress.unlocked);game.secretCard=false;game.secretLabDefeated=false;game.secretStarter=!!(shipWorld&&progress.cleared&&starter==='shotgun');if(game.secretStarter){game.rifle=0;game.shotgun=1} mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
-function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+missionObjective(game)+'<br>'+(labHint(game)||escapeHint(game))+'</p>':'')+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
+function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+missionObjective(game)+'<br>'+(labHint(game)||escapeHint(game))+'</p>':'')+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+(game.power?'<br>Реактор: '+powerModes[game.power].name+' · '+powerModes[game.power].desc:'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
 function resume(){mode='playing';clearInput();visibleGame(true)}
 function fmt(t){const n=Math.floor(t);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 // Prototype timings; the provisional 3:00 combat ramp is a minimum, not a deadline.
@@ -200,7 +201,38 @@ function escapeHud(g){
  const cargo=m.cargo?'Питание ✓':m.carryingCell?'Ячейка → шлюз':'Грузовой'+(central?' →':'')+' ячейка';
  return reactor+' · '+med+' · '+cargo
 }
-function missionObjective(g){return escapeHud(g)+(g.secretLabDefeated?' · архив V-07':g.secretCard?' · пропуск V-07':'')}
+function missionObjective(g){if(g.secretBoss?.hp>0&&typeof archonObjective==='function')return archonObjective(g,g.secretBoss);return escapeHud(g)+(g.secretLabDefeated?' · архив V-07':g.secretCard?' · пропуск V-07':'')}
+function compactMission(g){
+ if(g.secretBoss?.hp>0&&typeof archonObjective==='function')return archonObjective(g,g.secretBoss,true)+' · шлюзы закрыты';
+ const m=g.mission;if(!m)return '';const phase=escapePhase(g);
+ if(phase==='extract')return m.holding==='exit'?'Эвакуация '+Math.max(0,Math.ceil(ESCAPE.extractHold-m.hold))+' с · оставайтесь в шлюзе':'Шлюз открыт · южный шлюз в Центре';
+ if(phase==='breach')return 'Системы готовы · прорыв в Центре';
+ if(phase==='charging')return 'Системы готовы · прорыв через '+Math.ceil(ESCAPE.bossEarliest-g.t)+' с';
+ if(phase==='boss')return 'Иш-Ваал · уклоняйтесь, бейте ядро';
+ if(phase!=='systems')return missionObjective(g);
+ const s=escapeSystems(g),central=g.deck===0,pods=Object.keys(m.pods).length,relays=Object.keys(m.relays).length;
+ const reactor=s.reactor?'Реактор ✓':m.reactorAt!==null?'Реактор '+Math.ceil(m.reactorAt-g.t)+' с':'Реле '+relays+'/3'+(central?' ↑':'');
+ const med=m.med?'Мед ✓':medWaveReady(m)?'Мед: коды':pods<2?'Капсулы '+pods+'/2'+(central?' ←':''):'Мед: враги '+(3-m.podDefeated)+(m.podQueue.length?' (очередь '+m.podQueue.length+')':'');
+ const cargo=m.cargo?'Питание ✓':m.carryingCell?'Ячейка → шлюз':'Ячейка'+(central?' →':'');
+ return [reactor,med,cargo,g.secretLabDefeated?'Архив V-07':g.secretCard?'Пропуск V-07':''].filter(Boolean).join(' · ')
+}
+function compactMissionHint(g){
+ if(g.secretBoss?.hp>0)return '';
+ const m=g.mission;if(!m)return '';if(g.secretCard&&m.holding!=='exit')return 'Вывезите пропуск через шлюз';
+ if(g.secretLabDefeated&&g.evoNotice?.until>g.t)return 'Вывезите архив V-07';
+ if(g.secretLabUnlocked&&shipWorld?.lab&&dist(g.p,shipWorld.lab.entrance)<160)return 'V-07: шлюзы запрутся при пробуждении';
+ if(!g.secretLabUnlocked&&shipWorld?.lab&&dist(g.p,shipWorld.lab.entrance)<160)return 'V-07: нужен пропуск';
+ if(m.notice?.until>g.t&&escapePhase(g)==='systems')return '✓ '+m.notice.text;
+ if(escapePhase(g)==='systems'&&g.deck===1&&!m.med)return medWaveReady(m)?'Заберите коды в консоли':Object.keys(m.pods).length<2?'Подойдите к капсулам':'Уничтожьте отмеченных врагов';
+ if(escapePhase(g)==='systems'&&g.deck===2&&!escapeSystems(g).reactor)return m.reactorAt!==null?'Разогрев идёт в фоне':'Подойдите к реле';
+ if(escapePhase(g)==='systems'&&g.deck===3&&!m.cargo)return m.carryingCell?'Несите ячейку к южному шлюзу':'Подберите ячейку';
+ return ''
+}
+function compactCombatStatus(g,anomalyWarning,warning,hint){
+ const n=sanityPoints(g),b=g.secretBoss,archon=b?.hp>0&&typeof archonCompactStatus==='function'?archonCompactStatus(b,g.t):warning;
+ const ship=g.shipEvent?(g.shipEvent.type==='arc'?'Перегрузка':g.shipEvent.type==='steam'?'Пар':'Хладагент')+(g.shipEvent.arm>g.t?'!':''):'';
+ return [archon,ship,anomalyWarning,g.jammedUntil>g.t?'Замедление −35%':'',n===0?'Метки · Охотник · урон +50%':n<=30?'Метки · призраки':n<=50?'Призраки':'',n<=10&&!g.accepted?'−2 HP/4с':'',sanityMoveFactor(g)<1?'Ход −20%':'',g.pool?'Зона +рассудок':''].filter(Boolean).join(' · ')
+}
 function missionNotice(g,text){g.mission.notice={text,until:g.t+4}}
 function escapeHint(g){
  const m=g.mission;if(!m)return '';
@@ -1652,6 +1684,7 @@ function updateHud(){const g=game;const dash=$('dash');$('dashStatus').textConte
  if(missionHud.textContent!==objective)missionHud.textContent=objective;
  const missionHint=$('missionHint'),hintText=labHint(g)||escapeHint(g);
  if(missionHint&&missionHint.textContent!==hintText)missionHint.textContent=hintText;
+ for(const [id,value] of [['compactAlert',compactCombatStatus(g,anomalyWarning,warning,hint)],['compactMission',compactMission(g)],['compactAction',compactMissionHint(g)]]){const e=$(id);if(e&&e.textContent!==value)e.textContent=value}
  $('hp').textContent=game.p.hp+' / '+game.maxHp;$('hpbar').style.width=(game.p.hp/game.maxHp*100)+'%';$('time').textContent=fmt(game.t);$('kills').textContent=game.kills;$('level').textContent='Ур. '+game.level;$('xp').textContent=game.xp+' / '+game.xpNeed+' XP';$('xpbar').style.width=Math.min(100,game.xp/game.xpNeed*100)+'%';if(typeof updateCombatFeedbackHud==='function')updateCombatFeedbackHud(g);inkSlots(g);$('loadout').textContent=encounterStatus(g)||(g.evoNotice?.until>g.t?'✦ '+g.evoNotice.text:arsenal(g).map(k=>(evolved(g,k)?'✦':'')+gear[k][0]+' '+g[k]).join(' · '))}
 function emerge(g){
  const p=g.p, b=g.boss;

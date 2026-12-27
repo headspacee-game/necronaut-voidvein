@@ -632,9 +632,12 @@ function drawArchonNodes(g,b){
   body([[-7,-8],[-2,-13],[5,-10],[10,-2],[5,7],[-2,11],[-8,4]],active?(pulse>.5?'#84f4dc':'#53bdaf'):'#526267');
   rect(-3,-8,5,13,active?'#d3fff2':'#819293');
   for(const [x,y] of [[-16,6],[12,8],[-9,-22],[20,-6],[-20,-1]])rect(x,y,3,3,'#c38b80');
-  const label=active?'УЗЕЛ '+(n.index+1)+(near?' · БЕЙ':' · ПОДОЙДИ'):'ФОРМИРУЕТСЯ';
-  rect(-23,-40,46,6,'#10181b');rect(-22,-39,44*n.hp/n.max,4,active?'#8ce8ce':'#6d8184');
-  ctx.font='bold 11px monospace';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle=active?'#c3fff1':'#a3b2b0';ctx.fillText(label,0,-43);
+  const z=typeof scale==='number'?Math.max(.15,scale):1,small=z<.9,sz=Math.max(11,Math.ceil(12/z)),bar=Math.max(46,Math.ceil(24/z)),barH=Math.max(6,Math.ceil(3/z));
+  const label=small?String(n.index+1)+(active&&near?'!':''):active?'УЗЕЛ '+(n.index+1)+(near?' · БЕЙ':' · ПОДОЙДИ'):'ФОРМИРУЕТСЯ';
+  const by=-40,plate=small?sz*(label.length>1?1.7:1.15):0;
+  if(small){rect(-plate/2,by-sz-7,plate,sz+4,'#0e2426');rect(-plate/2,by-sz-7,plate,Math.max(2,Math.ceil(1/z)),active&&near?'#c3fff1':'#6a8e8c')}
+  rect(-bar/2,by,bar,barH,'#10181b');rect(-bar/2+1,by+1,(bar-2)*n.hp/n.max,barH-2,active?'#8ce8ce':'#6d8184');
+  ctx.font='bold '+sz+'px monospace';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle=active?'#c3fff1':'#a3b2b0';ctx.fillText(label,0,by-4);
   if(active){for(const x of [-32,26]){rect(x,-15,6,2,'#83dec8');rect(x,16,6,2,'#83dec8')}}
   ctx.restore();
  }
@@ -655,6 +658,19 @@ function archonCamera(b,p,width,height,zoom){
  if(live.length){for(const n of live){left=Math.min(left,n.x-43);right=Math.max(right,n.x+43);top=Math.min(top,n.y-58);bottom=Math.max(bottom,n.y+38)}
   return {x:(left+right)/2,y:(top+bottom)/2,zoom:Math.min(zoom,width/635,height/555,width/(right-left+26),height/(bottom-top+26))};}
  return {x:(p.x+b.x)/2,y:(top+bottom)/2,zoom:Math.min(zoom,width/635,height/555)};
+}
+function archonObjective(g,b,compact=false){
+ if(b.phase!==2||!b.nodes)return 'V-07: победите Архонта';
+ const left=archonNodesLeft(b);
+ if(secretCoreOpen(b,g.t))return 'Ядро открыто '+Math.max(0,Math.ceil(b.nodeWindowUntil-g.t))+' с · атакуйте';
+ if(g.t<b.nodeReadyAt)return 'Узлы формируются · приготовьтесь';
+ const next=b.nodes.filter(n=>n.hp>0).sort((a,c)=>secretRange(a,g.p)-secretRange(c,g.p))[0];
+ const task=next?(secretRange(next,g.p)<=ARCHON_NODE_REACH?'бейте узел ':'подойдите к узлу ')+(next.index+1):'';
+ return 'Узлы '+(3-left)+'/3 · '+task;
+}
+function archonCompactStatus(b,t){
+ const title='Архонт '+(b.phase===2?'II':'I')+' '+Math.ceil(100*b.hp/b.max)+'%';
+ return title+(b.cast?' · '+ARCHON_TELLS[b.cast.kind]:t-b.transitionAt<1.12?' · Перегрузка':'');
 }
 function archonStatus(b,t){
  const title='Архонт '+(b.phase===2?'II':'I')+' · '+Math.ceil(100*b.hp/b.max)+'%';
