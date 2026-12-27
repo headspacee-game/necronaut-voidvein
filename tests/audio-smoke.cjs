@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const param=()=>({value:1,setTargetAtTime(v){this.value=v},setValueAtTime(v){this.value=v},exponentialRampToValueAtTime(v){this.value=v},linearRampToValueAtTime(v){this.value=v}});
 class Node {constructor(){this.gain=param();this.frequency=param();this.Q=param();this.connections=[];this.stopped=false}connect(n){this.connections.push(n);return n}disconnect(){}start(){}stop(){this.stopped=true}}
-class Context {constructor(){this.state='running';this.currentTime=1;this.sampleRate=8000;this.destination=new Node()}createGain(){return new Node()}createOscillator(){return new Node()}createBufferSource(){return new Node()}createBiquadFilter(){return new Node()}createBuffer(c,n){const data=new Float32Array(n);return{getChannelData(){return data}}}resume(){this.state='running';return Promise.resolve()}suspend(){this.state='suspended';return Promise.resolve()}}
+class Context {constructor(){this.state='running';this.currentTime=1;this.sampleRate=8000;this.destination=new Node()}createGain(){return new Node()}createOscillator(){return new Node()}createBufferSource(){return new Node()}createBiquadFilter(){return new Node()}createBuffer(c,n,sr){const data=new Float32Array(n);return{sampleRate:sr,getChannelData(){return data}}}resume(){this.state='running';return Promise.resolve()}suspend(){this.state='suspended';return Promise.resolve()}}
 const env={window:{AudioContext:Context},Math,Set,Float32Array};vm.createContext(env);vm.runInContext(fs.readFileSync('web/audio.js','utf8'),env);const run=s=>vm.runInContext(s,env);
 run('gameAudio.init({master:100,music:70,effects:80});gameAudio.setScene("playing")');
 assert.equal(run('gameAudio.master.gain.value'),1);assert.equal(run('gameAudio.music.gain.value'),.7);assert.equal(run('gameAudio.fx.gain.value'),.8);
@@ -52,7 +52,31 @@ run('gameAudio.visible(false)');
 assert.equal(run('gameAudio.attackCue("charge",100)'),true,'new playing scene resets the warning limiter');
 run('gameAudio.setScene("paused")');
 assert.equal(run('new AudioMixer().attackCue("spit",0)'),false,'unavailable audio is harmless');
-assert.equal(fs.readFileSync('web/audio.js','utf8'),fs.readFileSync('docs/audio.js','utf8'));
+// Secret laboratory is local-only; public Pages copy is intentionally unchanged.
+const docsSource=fs.readFileSync('docs/audio.js','utf8');
+if(docsSource.includes('composeArchon()'))assert.equal(fs.readFileSync('web/audio.js','utf8'),docsSource);
+else{
+ const published={window:{AudioContext:Context},Math,Set,Float32Array};vm.createContext(published);vm.runInContext(docsSource,published);
+ vm.runInContext('gameAudio.init({master:100,music:70,effects:80})',published);
+ for(const key of ['ambient','boss'])assert.deepEqual(run('gameAudio.tracks.'+key+'.getChannelData(0)'),vm.runInContext('gameAudio.tracks.'+key+'.getChannelData(0)',published))
+}
+run('gameAudio.tick("playing",false,false,true)');
+assert.equal(run('gameAudio.theme'),'archon');
+const archon=run('gameAudio.tracks.archon.getChannelData(0)'),duration=archon.length/run('gameAudio.tracks.archon.sampleRate');
+assert.ok(duration>=60&&duration<=80);
+let peak=0,energy=0;for(const x of archon){assert.ok(Number.isFinite(x));peak=Math.max(peak,Math.abs(x));energy+=x*x}
+assert.ok(peak>.25&&peak<.45);assert.ok(Math.sqrt(energy/archon.length)>.045);
+assert.equal(Math.abs(archon[0]-archon.at(-1)),0);
+assert.deepEqual(archon,run('gameAudio.composeArchon().getChannelData(0)'));
+run('globalThis.archonSource=gameAudio.activeTrack.source;gameAudio.tick("playing",false,true,true)');assert.equal(run('gameAudio.theme'),'archon');
+run('gameAudio.tick("paused",false,false,true)');assert.ok(run('gameAudio.activeTrack.source===archonSource'));assert.equal(run('gameAudio.sceneMusic.gain.value'),.55);
+run('gameAudio.tick("upgrade",false,false,true)');assert.ok(run('gameAudio.activeTrack.source===archonSource'));
+run('gameAudio.visible(true)');assert.equal(run('gameAudio.ctx.state'),'suspended');run('gameAudio.visible(false)');
+run('gameAudio.update({master:0,music:0,effects:80})');assert.equal(run('gameAudio.music.gain.value'),0);
+run('gameAudio.tick("playing",false,true,false)');assert.equal(run('gameAudio.theme'),'boss');assert.ok(run('archonSource.stopped'));
+run('gameAudio.tick("playing",false,false,false)');assert.equal(run('gameAudio.theme'),'ambient');
+run('gameAudio.tick("playing",false,false,true);gameAudio.tick("result",false,false,true)');assert.equal(run('gameAudio.theme'),'ambient');
+console.log('Archon original 32-bar score, deterministic loop, bounded peak, pause/visibility/retreat/result and ordinary theme compatibility passed');
 assert.ok(!fs.readFileSync('web/pixel/audio.js','utf8').includes('attackCue(kind'),'historical laboratory is unchanged');
 
 console.log('Clean deterministic scores, bounded peak levels, final-boss crossfade, pause, preview and return to ambient passed');
