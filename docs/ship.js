@@ -80,6 +80,7 @@ class Ship extends Phaser.Scene {
 
   this.load.image('walk','walk.webp');
   this.load.spritesheet('jammer','jammer.webp',{frameWidth:128,frameHeight:128});
+  this.load.spritesheet('enemyMeleePoses','enemy-melee-poses.png?v=190d154dev129',{frameWidth:160,frameHeight:160});
   this.load.image('mutant','mutant.webp');
   this.load.image('motion','motion.webp');
   this.load.image('basicEnemies','basic-enemies.png');
@@ -331,6 +332,13 @@ class Ship extends Phaser.Scene {
    this.units.set(o,s)
   }
   if(hero){this.heroPose(o,s);return}
+  const melee=o.melee,mp=typeof meleeProfile==='function'&&meleeProfile(o);
+  if(melee&&mp&&this.textures?.exists?.('enemyMeleePoses')){
+   const phase=melee.phase==='windup'?0:melee.phase==='strike'?1:2,frame=mp.row*3+phase,size=[85,76,117,48,104][mp.row],foot=o.jammer?o.y:o.y+size*(142/160-.5);
+   s.stop().setTexture('enemyMeleePoses',frame).setDisplaySize(size,size).setOrigin(.5,142/160)
+    .setFlipX(Math.cos(melee.a)<0).setPosition(o.x,foot).setDepth(o.y).setRotation(0);return
+  }
+  if(!o.jammer&&s.originY!==.5)s.setOrigin(.5,.5);
   if(o.jammer){
    const charging=!game.boss&&o.pulseAt>0&&!(o.stunUntil>game.t),fired=o.pulseFxAt!=null&&game.t-o.pulseFxAt<.18;
    const frame=fired?5:charging?(o.pulseAt-game.t<JAMMER.wind*.45?5:4):o.stunUntil>game.t||o.recoilUntil>game.t?1:Math.floor(game.t*7)%4;
@@ -381,7 +389,7 @@ class Ship extends Phaser.Scene {
   if(typeof drawSecretBoss==="function")drawSecretBoss(game);
   for(const [o] of this.units)if(o.hit>0)tileLight(o.x,o.y,39,'#cfa76a',.36);
   for(const f of game.flashes){const u=1-(t-f.at)/f.life;tileLight(f.x,f.y,f.kind==='shotgun'?94:64,f.evo?'#91e3c3':'#ffb460',u*.45)}
-  projectiles();if(typeof drawCombatFeedbackAir==='function')drawCombatFeedbackAir(game);drawMissionCarrier(game);
+  projectiles();if(typeof drawMindAir==='function')drawMindAir(game);if(typeof drawEnemyMeleeAir==='function')drawEnemyMeleeAir(game);if(typeof drawSpecialEnemyAir==='function')drawSpecialEnemyAir(game);if(typeof drawCombatFeedbackAir==='function')drawCombatFeedbackAir(game);drawMissionCarrier(game);
   drawEncounterObject(game);drawArtifactContainers(game);jammerArt(game);
   for(const e of game.enemies){
    if(e.secretBoss||e.archonNode)continue;
