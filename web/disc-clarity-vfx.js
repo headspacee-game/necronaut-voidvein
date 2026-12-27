@@ -28,8 +28,8 @@ function clearDiscStamp(i,x,y,a,extent,alpha){
 function clearDiscSegments(d,g){
  let pts=clearDiscTracks.get(d);
  if(!pts){pts=[];clearDiscTracks.set(d,pts)}
- const prev=pts.at(-1),q={x:d.x,y:d.y,t:g.t};
- if(!prev||g.t!==prev.t||d.x!==prev.x||d.y!==prev.y){
+ const prev=pts.at(-1),q={x:d.x,y:d.y,t:g.t,target:d.target,seen:d.seen?.size};
+ if(!prev||g.t!==prev.t||d.x!==prev.x||d.y!==prev.y||q.target!==prev.target||q.seen!==prev.seen){
   if(prev&&(g.t<prev.t||g.t-prev.t>.12||Math.hypot(d.x-prev.x,d.y-prev.y)>90))pts.length=0;
   pts.push(q)
  }
@@ -44,7 +44,7 @@ function drawClearDisc(d,g){
  if(!reduce&&settings.quality!=='low'){
   for(let i=Math.max(1,pts.length-3);i<pts.length;i++){
    const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),x=(a.x+b.x)/2,y=(a.y+b.y)/2;
-   if(len<1||Math.hypot(x-d.x,y-d.y)>49||!clearPath(a,b,2))continue;
+   if(a.target!==b.target||a.seen!==b.seen||len<1||Math.hypot(x-d.x,y-d.y)>49||!clearPath(a,b,2))continue;
    const alpha=(1-Math.max(0,g.t-b.t)/.085)*.70;
    clearDiscStamp(1,x,y-17,Math.atan2(dy,dx),Math.min(26,len),alpha)
   }
