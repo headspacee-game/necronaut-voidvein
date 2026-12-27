@@ -70,7 +70,7 @@ function drawTidalWave(q,g){
 // and its rendering remain untouched). A brief local manifestation precedes
 // each actual sweep; no projected disc, crescent, or orbital return trail.
 const bladeDistinctionArt=typeof Image==='function'?new Image():null;
-if(bladeDistinctionArt)bladeDistinctionArt.src='blade-distinction.png?v=190d146blades';
+if(bladeDistinctionArt)bladeDistinctionArt.src='blade-distinction.png?v=190d147bladearea';
 const bladeCrops=[[8,65,139,34],[3,58,153,45],[9,67,143,28]];
 function bladeStamp(i,x,y,a,w,alpha){
  if(!bladeDistinctionArt?.complete||!bladeDistinctionArt.naturalWidth)return false;
