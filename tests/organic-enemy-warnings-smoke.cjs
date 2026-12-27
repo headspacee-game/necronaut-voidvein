@@ -12,5 +12,5 @@ marks.length=0;run('drawOrganicMeleeWarning({kind:"fast",r:14},{x:100,y:120,a:0,
 marks.length=0;run('drawOrganicMiniLane({kind:"warden"},{x:100,y:120,a:0,r:39,length:140,left:.4,total:1},.4)');assert.ok(masks.at(-1)[1]===54&&masks.at(-1)[2]===true);assert.ok(marks.some(q=>q[0]==='rectClip'&&q[3]===140&&q[4]===108));
 marks.length=0;run('drawOrganicShellGuard({x:100,y:120,r:20,dir:0},{t:1})');assert.ok(marks.every(q=>q[0]==='special'&&q[3]>100),'rear stays open');
 const beforeTiles=tileCount;run('drawOrganicEnemyLane(105,20,.8,"charger")');assert.equal(tileCount,beforeTiles,'terrain cached');
-const sw=fs.readFileSync('web/sw.js','utf8'),html=fs.readFileSync('web/index.html','utf8');assert.ok(sw.includes('/organic-enemy-warnings.js?v=190d155warnings')&&html.includes('organic-enemy-warnings.js?v=190d155warnings'));
+const sw=fs.readFileSync('web/sw.js','utf8'),html=fs.readFileSync('web/index.html','utf8');assert.ok(sw.includes('/organic-enemy-warnings.js?v=190d156dev130')&&html.includes('organic-enemy-warnings.js?v=190d156dev130'));
 console.log('Organic warning geometry: no outline strokes, exact lane/area masks, distinct cue frames and contrast ramp, dim decoy, melee/mini/pounce, shellback rear, cached terrain and PWA verified');
