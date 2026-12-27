@@ -12,10 +12,10 @@ const SHIP_PROP_TRIM=[[10,31,121,114],[16,10,111,118],[15,34,112,117],[15,13,113
 // Wall fixtures are clipped into shallow visual niches only. The actual
 // collision-bearing props are separately mapped to existing machine footprints.
 const SHIP_EDGE_ART=[
- [[1,234,201,87,.66],[2,1302,201,90,.72],[2,228,831,84,.58]],
- [[5,222,204,87,.66],[4,1314,204,90,.68],[4,222,831,84,.58]],
- [[7,279,204,87,.64],[8,1254,204,93,.7],[7,282,783,84,.6]],
- [[11,198,252,117,.66],[11,1290,252,108,.64],[9,1308,807,96,.58],[11,954,789,108,.62]]
+ [[1,234,156,60,.88],[2,1302,156,72,.90],[2,420,156,66,.84]],
+ [[5,222,156,72,.90],[4,935,156,63,.90],[4,525,156,63,.84]],
+ [[7,279,156,75,.88],[8,1254,156,75,.91],[7,1080,156,72,.84]],
+ [[11,480,204,81,.88],[11,1290,204,78,.88],[9,1100,204,72,.87],[11,960,204,69,.82]]
 ];
 const shipArtMod=(n,m)=>((n%m)+m)%m;
 const shipArtClamp=v=>Math.max(0,Math.min(1,v));
@@ -119,12 +119,31 @@ function paintShipHallLight(p,h){
  }
  p.restore()
 }
-function paintShipEdgeProps(p,id){
+// Same wall-strip geometry as makeRoom. The inverse floor clip is a second
+// safety boundary: even a future larger sprite cannot paint a solid-looking
+// prop onto a walkable tile. Each scaled asset fits its assigned north niche.
+function shipArtWallRects(outline){
+ const rects=[];
+ for(let i=0;i<outline.length;i++){
+  const [x,y]=outline[i],[X,Y]=outline[(i+1)%outline.length];
+  if(y===Y)rects.push([Math.min(x,X),X>x?y-72:y,Math.abs(X-x),X>x?72:24]);
+  else if(x===X)rects.push([Y<y?x-21:x,Math.min(y,Y),21,Math.abs(Y-y)])
+ }
+ return rects
+}
+function shipArtEdgeBox(cell,x,y,w){
+ const q=shipArtPropSource(cell),h=Math.round(w*q.h/q.w/3)*3;
+ return {q,left:x-Math.floor(w/6)*3,top:y-Math.floor(h/6)*3,w,h}
+}
+function paintShipEdgeProps(p,id,outline){
  if(!shipArtPropsReady())return;
  p.save();p.imageSmoothingEnabled=false;
+ p.beginPath();for(const r of shipArtWallRects(outline))p.rect(...r);p.clip();
+ p.beginPath();p.rect(0,0,1536,960);outline.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));p.closePath();p.clip('evenodd');
  for(const [cell,x,y,w,a] of SHIP_EDGE_ART[id]){
-  const q=shipArtPropSource(cell),h=Math.round(w*q.h/q.w/3)*3;
-  p.globalAlpha=a;p.drawImage(shipDecorAtlas,q.x,q.y,q.w,q.h,x-Math.floor(w/6)*3,y-Math.floor(h/6)*3,w,h)
+  const {q,left,top,h}=shipArtEdgeBox(cell,x,y,w);
+  p.globalAlpha=.88;p.fillStyle=SHIP_ART_STYLES[id].wall[0];p.fillRect(left-3,top-3,w+6,h+6);
+  p.globalAlpha=a;p.drawImage(shipDecorAtlas,q.x,q.y,q.w,q.h,left,top,w,h)
  }
  p.restore()
 }

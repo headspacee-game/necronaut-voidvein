@@ -2,13 +2,13 @@
 const mapPixel=3;
 const roomCanvas=document.createElement('canvas');roomCanvas.width=W/mapPixel;roomCanvas.height=H/mapPixel;
 const floorCtx=roomCanvas.getContext('2d');
-let seed=836,paintedDeck=-1;
+let seed=836,paintedDeck=-1,paintedShip=false;
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 function px(x,y,w,h,c){floorCtx.fillStyle=c;floorCtx.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))}
 const pal=['#1e292b','#202c2e','#233031','#263233','#283435','#2a3634','#222e2d','#293333'];
 function makeRoom(id=layoutIndex){
  const layoutIndex=id,deckOutline=decks[id].outline,fixtures=decks[id].fixtures;
- const p=floorCtx;seed=836+layoutIndex*7919;paintedDeck=layoutIndex;
+ const p=floorCtx;seed=836+layoutIndex*7919;paintedDeck=layoutIndex;paintedShip=!!shipWorld;
  const generated=!!shipWorld&&typeof shipArtFloorReady==='function'&&shipArtFloorReady();
  const tone=[null,['#354747','#3d4d4f','#34464a','#405052'],['#2b2927','#342d27','#2b2928','#3b332b'],['#33312b','#3f3b30','#322e26','#39352a']][layoutIndex];
  p.imageSmoothingEnabled=false;
@@ -98,7 +98,7 @@ function makeRoom(id=layoutIndex){
   for(let y=86;y<163;y+=10){px(301,y,2,6,'#8b7952');px(331,y,2,6,'#8b7952')}
  }
  if(generated){
-  p.globalAlpha=1;p.save();p.scale(1/3,1/3);paintShipEdgeProps(p,id);paintShipRoomLight(p,id,fixtures);p.restore()
+  p.globalAlpha=1;p.save();p.scale(1/3,1/3);paintShipRoomLight(p,id,fixtures);p.restore()
  }
  p.restore();
  // Vertical wall sections as individual bolted plates. The dark backing remains outside the walkable polygon.
@@ -127,6 +127,7 @@ function makeRoom(id=layoutIndex){
    for(let j=l+5;j<l+h;j+=12)wallPx(left+2,j,3,2,'#585e51')
   }
  }
+ if(generated){p.save();p.scale(1/3,1/3);paintShipEdgeProps(p,id,deckOutline);p.restore()}
  // Four airlock mouths and emergency lamps; their coordinates are also enemy spawn gates.
  for(const q of gates){
   if(shipWorld ? (id!==0 && !(gates.indexOf(q) in decks[id].links)) : blocked(q.x,q.y,8))continue;
@@ -508,7 +509,7 @@ function drawConnectedFloor(t){
 }
 function room(t){
  if(shipWorld){drawConnectedFloor(t);return}
- if(paintedDeck!==layoutIndex)makeRoom();
+ if(paintedDeck!==layoutIndex||paintedShip)makeRoom();
  ctx.imageSmoothingEnabled=false;ctx.drawImage(roomCanvas,0,0,W,H);if(settings.quality!=='low'){ctx.save();ctx.beginPath();for(const [x,y] of deckOutline)ctx.lineTo(x,y);ctx.closePath();ctx.clip();ctx.drawImage(detailCanvas,0,0);ctx.restore()}
  for(const q of gates){
   if(blocked(q.x,q.y,8))continue;
