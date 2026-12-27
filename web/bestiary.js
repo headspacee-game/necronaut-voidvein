@@ -128,7 +128,7 @@ function paintGuideSprite(portrait){
  pen.drawImage(image,frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,(portrait.width-w)/2,(portrait.height-h)/2,w,h);
 }
 
-function paintMindPortrait(art){const pen=art.getContext('2d'),id=art.dataset.mindPortrait;if(!pen)return;pen.save();pen.clearRect(0,0,art.width,art.height);pen.translate(96,72);if(id==='phantom'||id==='hunter'){pen.scale(1.6,1.6);drawMindGhost(pen,0,0,.18,id==='hunter')}else paintGuideHazard(pen,id);pen.restore()}
+function paintMindPortrait(art){const pen=art.getContext('2d'),id=art.dataset.mindPortrait;if(!pen)return;pen.save();pen.clearRect(0,0,art.width,art.height);pen.translate(96,72);if(id==='phantom'||id==='hunter'){const scale=id==='hunter'?1.30:1.6;pen.scale(scale,scale);drawMindGhost(pen,0,0,.18,id==='hunter')}else paintGuideHazard(pen,id);pen.restore()}
 function paintGuideHazard(pen,id){
  const t=2.4;
  if(id==='voidMark'){
