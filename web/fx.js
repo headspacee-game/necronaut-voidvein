@@ -120,7 +120,8 @@ function drawExtras(g){
 }
 function projectiles(){
  const g=game;
- for(const b of g.hostileShots){let a=Math.atan2(b.vy,b.vx);const pal=b.kind==='acid'?'acid':b.kind==='void'?'shard':'spit';fxSprite('spit',b.x,b.y-13,3,a,pal);fxSprite('smoke',b.x-Math.cos(a)*12,b.y-13-Math.sin(a)*12,1.6,a,pal,.55)}
+ for(const b of g.hostileShots){if(b.ishBoss&&typeof drawIshVaalProjectile==='function'&&drawIshVaalProjectile(b,g.t))continue;let a=Math.atan2(b.vy,b.vx);const pal=b.kind==='acid'?'acid':b.kind==='void'?'shard':'spit';fxSprite('spit',b.x,b.y-13,3,a,pal);fxSprite('smoke',b.x-Math.cos(a)*12,b.y-13-Math.sin(a)*12,1.6,a,pal,.55)}
+ if(typeof drawIshVaalShotImpacts==='function')drawIshVaalShotImpacts(g,g.t);
  drawExtras(g);
  for(const b of g.shots){
   const a=Math.atan2(b.vy,b.vx),key=b.pellet?(b.pierce?'bone':'pellet'):(b.pierce?'voidrail':'rail');
@@ -281,6 +282,7 @@ function enemyChargeBody(e,t){
  }
 }
 function drawBossCast(b,t){
+ if(b.elder&&typeof drawIshVaalCast==='function'&&drawIshVaalCast(b,t))return;
  for(const q of b.marks??[])drawVoidMark({...q,r:q.r+R},t,true);
  for(const q of b.lanes??[]){
   const f=clamp(1-q.left/q.total,0,1),r=q.r+R;
@@ -309,7 +311,7 @@ function drawBossCast(b,t){
 function bossBodyFx(b,t){
  const y=b.y-(b.elder?33:25),recover=b.recoverUntil>t,cast=b.marks?.length||b.lanes?.length||b.volley;
  if(recover){fxSprite('spark',b.x,y,3.8,0,'venom',.93);tileLight(b.x,y,91,'#86dabb',.40)}
- else if(cast){fxSprite('spark',b.x,y,3.5,t,'shard',.9);tileLight(b.x,y,92,'#b67adb',.35)}
+ else if(cast){if(!(b.elder&&typeof drawIshVaalBody==='function'&&drawIshVaalBody(b,t)))fxSprite('spark',b.x,y,3.5,t,'shard',.9);tileLight(b.x,y,92,b.elder?'#89b88b':'#b67adb',.35)}
  if(b.mini){
   const w=92,by=b.y-85;
   rect(b.x-w/2-2,by-2,w+4,10,'#0b0e12');rect(b.x-w/2,by,w,6,'#37263c');
