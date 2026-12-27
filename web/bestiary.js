@@ -79,7 +79,7 @@ function fieldGuideCard(entry,section){
  art.height=144;
  art.setAttribute('role','img');
  art.setAttribute('aria-label',name);
- if(entry.sprite){
+ if(['phantom','hunter','rift','gravity','voidMark'].includes(entry.id)){art.dataset.mindPortrait=entry.id;paintMindPortrait(art)}else if(entry.sprite){
   art.dataset.sprite=entry.sprite;
   art.dataset.frame=entry.frame??'';
   paintGuideSprite(art);
@@ -109,6 +109,7 @@ function fieldGuideCard(entry,section){
 function refreshGuideSprites(){
  if(mode==='fieldGuide'){
   for(const portrait of panel.querySelectorAll('[data-sprite]'))paintGuideSprite(portrait);
+  for(const portrait of panel.querySelectorAll('[data-mind-portrait]'))paintMindPortrait(portrait);
  }
 }
 
@@ -127,11 +128,12 @@ function paintGuideSprite(portrait){
  pen.drawImage(image,frame.cutX,frame.cutY,frame.cutWidth,frame.cutHeight,(portrait.width-w)/2,(portrait.height-h)/2,w,h);
 }
 
+function paintMindPortrait(art){const pen=art.getContext('2d'),id=art.dataset.mindPortrait;if(!pen)return;pen.save();pen.clearRect(0,0,art.width,art.height);pen.translate(96,72);if(id==='phantom'||id==='hunter'){pen.scale(1.6,1.6);drawMindGhost(pen,0,0,.18,id==='hunter')}else paintGuideHazard(pen,id);pen.restore()}
 function paintGuideHazard(pen,id){
  const t=2.4;
  if(id==='voidMark'){
   pen.scale(.82,.82);
-  drawVoidMark({x:0,y:0,r:72,left:.2},t,false,pen);
+  const q={x:0,y:0,r:72,left:.2};if(typeof mindMark!=='function'||!mindMark(q,t,pen))drawVoidMark(q,t,false,pen);
   return;
  }
  pen.scale(.57,.57);

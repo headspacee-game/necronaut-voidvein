@@ -527,6 +527,7 @@ function room(t){
  }
 }
 function pixelAnomaly(a,t,pen=ctx){
+ if(typeof mindAnomaly==='function'&&mindAnomaly(a,t,pen,pen!==ctx))return;
  if(!a)return;
  const age=t-a.arm,armed=age>=0,u=clamp(1+age/1.15,0,1),rift=a.type==='rift',c=rift?'#75deb1':'#eab36b',fade=clamp((a.until-t)*2,0,1);
  pen.save();pen.translate(a.x,a.y);pen.globalAlpha=fade;

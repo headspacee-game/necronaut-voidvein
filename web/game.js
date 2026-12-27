@@ -372,7 +372,7 @@ function changeDeck(g,id,gate){
  setDeck(id);g.deck=id;const state=deckState(g,id),inward=gateInward[gate],entry=gates[gate];
  g.p.x=entry.x+inward.x*100;g.p.y=entry.y+inward.y*100;
  g.pickups=state.pickups;g.deckReady=g.t+3.5;g.stationHold=0;
- g.hostileShots=[];g.ishShotFx=[];if(typeof resetCombatFeedback==='function')resetCombatFeedback(g);g.acidPools=[];g.shots=[];g.arcs=[];g.effects=[];g.rings=[];g.discs=[];g.bladeFlight=null;g.particles=[];g.impacts=[];if(typeof specialEnemyFxReset==='function')specialEnemyFxReset(g);g.trails=[];g.flashes=[];g.visions=[];g.ghosts=[];g.pool=null;g.hunter=null;g.anomaly=null;g.nav=null;g.shipEvent=null;
+ g.hostileShots=[];g.ishShotFx=[];if(typeof resetCombatFeedback==='function')resetCombatFeedback(g);g.acidPools=[];g.shots=[];g.arcs=[];g.effects=[];g.rings=[];g.discs=[];g.bladeFlight=null;g.particles=[];g.impacts=[];if(typeof specialEnemyFxReset==='function')specialEnemyFxReset(g);g.trails=[];g.flashes=[];g.visions=[];g.ghosts=[];g.pool=null;g.hunter=null;g.anomaly=null;g.mindFx=[];g.nav=null;g.shipEvent=null;
  g.dashLeft=0;g.dashActive=false;g.dashEnd=g.t;g.zoneSlow=1;
  // The pack follows; stagger the spawn positions away from the arrival hatch.
  const arrived=[];
@@ -805,8 +805,8 @@ function setSanity(g,v){
  const n=sanityPoints(g);
  if(n>=10)g.depth=0;
  if(n>10)g.decay=0;
- if(n>0)g.hunter=null;
- if(n>50)g.ghosts=[];
+ if(n>0){if(g.hunter&&typeof mindRecord==='function')mindRecord(g,'hunterFade',g.hunter);g.hunter=null;}
+ if(n>50){if(typeof mindRecord==='function')for(const q of g.ghosts)if(q.until>g.t)mindRecord(g,'phantomFade',q);g.ghosts=[];}
  if(n>30)g.visions=[]
 }
 function nearPoint(p,d,r){
@@ -836,12 +836,12 @@ function mindStep(g,dt){
  if(n<=70&&g.t>=g.whisperAt){sfx('whisper');g.whisperAt=g.t+(n<=30?6:10)}
  if(n<=50&&g.t>=g.ghostAt){
   const q=nearPoint(p,230,12);
-  if(q)g.ghosts.push({...q,until:g.t+7});
+  if(q){g.ghosts.push({...q,until:g.t+7});if(typeof mindBirth==='function')mindBirth(g,g.ghosts.at(-1));}
   g.ghostAt=g.t+(n<=30?5:8)
  }
  if(n===0&&!g.hunter){
   g.hunter=nearPoint(p,290,18);
-  if(g.hunter)sfx('warning')
+  if(g.hunter){if(typeof mindBirth==='function')mindBirth(g,g.hunter);sfx('warning')}
  }
  // Shadows pass through bulkheads. Auto-aim stays on physical enemies.
  for(const q of g.hunter?[...g.ghosts,g.hunter]:g.ghosts){
@@ -849,10 +849,11 @@ function mindStep(g,dt){
   const f=Math.min(1,dt*speed/Math.max(1,d));
   q.x+=(p.x-q.x)*f;q.y+=(p.y-q.y)*f;
   if(dist(q,p)<(hunter?37:28)){
-   if(hunter){if(hurt(12)){q.x-=Math.cos(p.dir)*25;q.y-=Math.sin(p.dir)*25}}
-   else{q.until=0;burst(q.x,q.y,'#a5c7ba');if(!g.dashActive)hurt(8)}
+   if(hunter){if(hurt(12)){if(typeof mindRecord==='function')mindRecord(g,'hunterHit',q);q.x-=Math.cos(p.dir)*25;q.y-=Math.sin(p.dir)*25}}
+   else{q.until=0;burst(q.x,q.y,'#a5c7ba');let hit=false;if(!g.dashActive)hit=hurt(8);if(typeof mindRecord==='function')mindRecord(g,hit?'phantomHit':'phantomFade',q)}
   }
  }
+ if(typeof mindRecord==='function')for(const q of g.ghosts)if(q.until!==0&&q.until<=g.t)mindRecord(g,'phantomFade',q);
  g.ghosts=g.ghosts.filter(q=>q.until>g.t);
  if(!g.accepted&&p.hp>0){
   if(n<=10){
@@ -894,12 +895,13 @@ function drawMind(g){
   ctx.textAlign='center';ctx.fillStyle='#ffffff';ctx.font='bold 13px monospace';
   ctx.fillText('РАССУДОК +  '+Math.ceil(pool.until-g.t)+' с',0,-53);ctx.restore()
  }
- for(const q of g.hunter?[...g.ghosts,g.hunter]:g.ghosts){
+ if(typeof mindEntityReady!=='function'||!mindEntityReady())for(const q of g.hunter?[...g.ghosts,g.hunter]:g.ghosts){
   drawMindGhost(ctx,q.x,q.y,g.t,q===g.hunter);
  }
  ctx.restore()
 }
 function drawMindGhost(pen,x,y,t,hunter){
+ if(typeof mindGhostArt==='function'&&mindGhostArt(pen,x,y,t,hunter,10,true))return;
  pen.save();
  pen.translate(x,y);
  if(hunter)pen.scale(1.55,1.55);
@@ -942,7 +944,8 @@ function spawnAnomaly(g){
  sfx('anomaly')
 }
 function updateAnomaly(g,dt){
- if(g.anomaly&&g.t>=g.anomaly.until)g.anomaly=null;
+ if(typeof mindExpire==='function')mindExpire(g);
+ if(g.anomaly&&g.t>=g.anomaly.until){if(typeof mindRecord==='function')mindRecord(g,g.anomaly.type==='rift'?'riftFade':'gravityFade',g.anomaly);g.anomaly=null;}
  if(g.t>=g.nextAnomaly){spawnAnomaly(g);g.nextAnomaly=g.t+(g.boss?12:g.t>120?11:15)*(g.power==='weapon'?.8:1)}
  const a=g.anomaly,p=g.p;
  g.zoneSlow=1;
@@ -969,7 +972,7 @@ function updateAnomaly(g,dt){
  }else g.visionCd=2;
  for(const q of g.visions){
   q.left-=dt;
-  if(q.left<=0){burst(q.x,q.y,'#88c8a9');if(dist(p,q)<q.r+R)hurt(16)}
+  if(q.left<=0){if(typeof mindRecord==='function')mindRecord(g,'markStrike',q);burst(q.x,q.y,'#88c8a9');if(dist(p,q)<q.r+R)hurt(16)}
  }
  g.visions=g.visions.filter(q=>q.left>0)
 }
@@ -1965,7 +1968,7 @@ function drawAcidPools(g){
 }
 function drawGround(){
  const p=game.p;
-drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);if(typeof drawSpecialEnemyGround==='function')drawSpecialEnemyGround(game);for(const q of game.visions)drawVoidMark(q,game.t,false);
+drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);if(typeof drawSpecialEnemyGround==='function')drawSpecialEnemyGround(game);for(const q of game.visions)if(typeof mindMark!=='function'||!mindMark(q,game.t))drawVoidMark(q,game.t,false);if(typeof drawMindGroundFx==='function')drawMindGroundFx(game);
 for(const o of game.pickups){if(typeof drawFeedbackPickup==='function'){drawFeedbackPickup(o,game);continue}if(o.lucid){ctx.strokeStyle='#efffff';ctx.lineWidth=2;ctx.strokeRect(o.x-8,o.y-8,16,16)}rect(o.x-5,o.y-5,10,10,'#0f231c');rect(o.x-3,o.y-4,6,8,'#acdcca');rect(o.x-1,o.y-3,2,5,'#ffffff')}drawPulseRings(game);if(typeof drawEnemyMeleeGround==='function')drawEnemyMeleeGround(game);
  for(const e of game.enemies){
   if(e.secretBoss||e.archonNode)continue;if(e.elder){drawElder(e,game.t);continue}
