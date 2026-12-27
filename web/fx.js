@@ -45,7 +45,7 @@ function pixelRing(x,y,r,c,alpha=1,thick=3,phase=0,pen=ctx){
 }
 // Approved generated pixel-art sprites: each cell is cropped to its alpha bounds.
 const rangedWeaponArt=typeof Image==='function'?new Image():null;
-if(rangedWeaponArt)rangedWeaponArt.src='ranged-weapon-vfx.png';
+if(rangedWeaponArt)rangedWeaponArt.src='ranged-weapon-vfx.png?v=190d145dev127';
 const rangedCrops=[[23,35,114,111],[18,27,125,124],[22,67,122,61],[7,56,146,60],[7,70,146,42],[10,71,142,40]];
 function rangedStamp(i,x,y,a,w,h,alpha){
  if(!rangedWeaponArt?.complete||!rangedWeaponArt.naturalWidth)return false;
