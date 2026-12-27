@@ -2,7 +2,7 @@
 'use strict';
 // Transparent generated attack phases, never used by the damage simulation.
 const enemyMeleeArt=typeof Image==='function'?new Image():null;
-if(enemyMeleeArt)enemyMeleeArt.src='enemy-melee-vfx.png?v=190d152melee';
+if(enemyMeleeArt)enemyMeleeArt.src='enemy-melee-vfx.png?v=190d154dev129';
 let enemyMeleeCrops;
 function enemyMeleeFrames(){
  if(enemyMeleeCrops)return enemyMeleeCrops;

@@ -80,7 +80,7 @@ class Ship extends Phaser.Scene {
 
   this.load.image('walk','walk.webp');
   this.load.spritesheet('jammer','jammer.webp',{frameWidth:128,frameHeight:128});
-  this.load.spritesheet('enemyMeleePoses','enemy-melee-poses.png?v=190d152melee',{frameWidth:160,frameHeight:160});
+  this.load.spritesheet('enemyMeleePoses','enemy-melee-poses.png?v=190d154dev129',{frameWidth:160,frameHeight:160});
   this.load.image('mutant','mutant.webp');
   this.load.image('motion','motion.webp');
   this.load.image('basicEnemies','basic-enemies.png');

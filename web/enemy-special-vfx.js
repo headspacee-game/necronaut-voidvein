@@ -2,7 +2,7 @@
 // Art-only committed hostile attack snapshots. The engine is the sole source
 // of hits, LOS, radius and timing; this module never changes combat state.
 const specialEnemyAtlas=typeof Image==='function'?new Image():null;
-if(specialEnemyAtlas)specialEnemyAtlas.src='enemy-special-vfx.png?v=190d153special';
+if(specialEnemyAtlas)specialEnemyAtlas.src='enemy-special-vfx.png?v=190d154dev129';
 const specialEnemyCrops=[
  [6,18,116,91],[6,36,116,56],[6,32,116,64],
  [12,47,105,73],[6,45,116,58],[6,33,116,63],
