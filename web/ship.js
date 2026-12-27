@@ -272,7 +272,7 @@ class Ship extends Phaser.Scene {
   cam.setZoom(scale*canvas.width/vw).centerOn(cx+worldw/2+kick*(Math.random()-.5),cy+worldh/2+kick*(Math.random()-.5));
   const all=new Set([p,...game.enemies]);
   for(const [o,s] of this.units)if(!all.has(o)){s.destroy();this.units.delete(o)}
-  for(const o of all)if(!o.secretBoss)this.pose(o,o===p);
+  for(const o of all)if(!o.secretBoss&&!o.archonNode)this.pose(o,o===p);
   // Props remain opaque. Display-list depth uses their footprint coordinate.
   this.props.forEach(s=>s.setAlpha(1));
   if(game.moving&&!game.dashActive&&game.t>this.lastStep+.165){
@@ -365,12 +365,12 @@ class Ship extends Phaser.Scene {
   projectiles();drawMissionCarrier(game);
   drawEncounterObject(game);drawArtifactContainers(game);jammerArt(game);
   for(const e of game.enemies){
-   if(e.secretBoss)continue;
+   if(e.secretBoss||e.archonNode)continue;
    if(e.mini||e.elder){if(!fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))bossBodyFx(e,t);}
    else enemyChargeBody(e,t)
   }
   for(const e of game.enemies){
-   if(e.secretBoss||e.elder||e.mini||e.hp<=0||e.hp>=e.max||!(e.healthUntil>t)||fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))continue;
+   if(e.secretBoss||e.archonNode||e.elder||e.mini||e.hp<=0||e.hp>=e.max||!(e.healthUntil>t)||fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))continue;
    const w=e.jammer||e.special||e.kind==='shellback'||e.kind==='carrier'?40:29,y=e.y-({jammer:98,leech:32,shellback:48,whisperer:70,carrier:46,brood:20}[e.kind]??(e.special?44:34)),ratio=e.hp/e.max;
    ctx.save();ctx.globalAlpha=Math.min(1,(e.healthUntil-t)*3);
    rect(e.x-w/2-1,y-1,w+2,5,'#08100f');rect(e.x-w/2,y,w,3,'#3b2f2b');rect(e.x-w/2,y,w*ratio,3,e.stunUntil>t?'#8fe5df':'#c6a775');ctx.restore()

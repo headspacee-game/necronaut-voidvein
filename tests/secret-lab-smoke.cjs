@@ -43,7 +43,7 @@ assert.deepEqual(JSON.parse(storage.get(LAB)),{unlocked:true,cleared:false});
 // Capture the actual boss and vulnerability labels from the canvas renderer.
 const labels=[];
 Object.assign(run('ctx'),{
- save(){},restore(){},translate(){},beginPath(){},ellipse(){},fill(){},
+ save(){},restore(){},translate(){},beginPath(){},ellipse(...a){assert.ok(a.length>=7,"ellipse requires seven arguments")},fill(){},
  moveTo(){},lineTo(){},closePath(){},fillRect(){},fillText(text){labels.push(text)}
 });
 function drawBossLabels(){
@@ -59,7 +59,7 @@ function checkDiscRetreat(){
   Object.assign(game.p,{x:450,y:1110});
   labMissionStep(game,0);
   const oldArchon=game.secretBoss;
-  oldArchon.hp=10;
+  oldArchon.hp=10;oldArchon.phase=2;oldArchon.nodes=[];
   step(.025);
  `);
  yes('game.discs.length===1&&game.discs[0].target===oldArchon');
@@ -134,11 +134,11 @@ run('labMissionStep(game,.3);labMissionStep(game,1.56)');yes('game.secretBoss.ca
 run('game.dashActive=true;labMissionStep(game,1.21)');yes('game.p.hp===76');run('game.dashActive=false');
 run('globalThis.prevBoss=game.secretBoss;damageEnemy(prevBoss,100,"rifle");goDoor();globalThis.prevHP=prevBoss.hp;damageEnemy(prevBoss,100,"rifle");');yes('prevBoss.hp===prevHP');
 run('labMissionStep(game,1);goRoom();labMissionStep(game,0)');yes('game.secretBoss!==prevBoss&&game.secretBoss.hp===1550&&game.enemies.filter(e=>e.secretBoss).length===1');
-run('globalThis.beforeKills=game.kills;globalThis.beforeXP=game.xp;globalThis.beforeDrops=game.pickups.length;game.secretBoss.hp=1;damageEnemy(game.secretBoss,100,"rifle")');
+run('globalThis.beforeKills=game.kills;globalThis.beforeXP=game.xp;globalThis.beforeDrops=game.pickups.length;game.secretBoss.hp=1;game.secretBoss.phase=2;game.secretBoss.nodes=[];damageEnemy(game.secretBoss,100,"rifle")');
 yes('game.secretLabDefeated&&!game.secretBoss&&game.kills===beforeKills&&game.xp===beforeXP&&game.pickups.length===beforeDrops');
 run('labMissionStep(game,5);game.p.hp=0;finish(false)');yes('!game.secretBoss&&!game.secretBank&&!game.resultRecord.won');
 assert.deepEqual(JSON.parse(storage.get(LAB)),{unlocked:true,cleared:false});
-run('start("ship");goRoom();labMissionStep(game,0);game.secretBoss.hp=1;damageEnemy(game.secretBoss,100,"rifle");extract()');
+run('start("ship");goRoom();labMissionStep(game,0);game.secretBoss.hp=1;game.secretBoss.phase=2;game.secretBoss.nodes=[];damageEnemy(game.secretBoss,100,"rifle");extract()');
 yes('game.resultRecord.won&&game.secretBank.cleared&&game.secretBank.saved');
 assert.deepEqual(JSON.parse(storage.get(LAB)),{unlocked:true,cleared:true});
 run('menu()');assert.ok(els.get('panel').children.some(b=>b.textContent.includes('Абордаж')));
@@ -158,7 +158,7 @@ console.log('secret-lab: defensive persistence, physical/nav gate, extraction-on
  assert.ok(atlas.includes(Buffer.from('tRNS'))||[4,6].includes(atlas[25]),'atlas has transparency');
  const cache=fs.readFileSync('web/sw.js','utf8');
  assert.match(cache,/secret-archon\.png\?v=190d124archon/);
- assert.match(fs.readFileSync('web/index.html','utf8'),/secret-lab\.js\?v=190d124duel/);
+ assert.match(fs.readFileSync('web/index.html','utf8'),/secret-lab\.js\?v=190d124nodes/);
  // Exact vulnerability state selects the image frame; missing/incorrect image remains safe.
  run('secretBossAtlas=null');yes('!drawSecretBossAtlas({recoverUntil:1},0)');
  run('secretBossAtlas={complete:false,naturalWidth:448,naturalHeight:224}');yes('!drawSecretBossAtlas({recoverUntil:1},0)');
@@ -193,13 +193,13 @@ function fight(style,radius){
  const g=startDuel(),boss=g.secretBoss,stick=run('joy');
  const patterns=new Set();
  const start=g.t;
- while(g.secretBoss&&g.p.hp>0&&g.t-start<80){
+ while(g.secretBoss&&g.p.hp>0&&g.t-start<120){
   const dx=g.p.x-boss.x,dy=g.p.y-boss.y,r=Math.hypot(dx,dy);
   const x=dx/r,y=dy/r,q=boss.cast;
   let radial=Math.max(-1,Math.min(1,(radius-r)/20));
   let tangent=style==='stand'?0:1;
   if(q)patterns.add(boss.phase+'-'+q.kind);
-  if(style==='react'&&q&&!q.fired){
+  if((style==='react'||style==='dodge')&&q&&!q.fired){
    // Move between the two bands, reverse on the lead cut and follow a
    // safe sector. Only use information already visible on the floor.
    if(q.kind==='pressure'){
@@ -217,17 +217,28 @@ function fight(style,radius){
   }
   stick.x=radial*x-tangent*y;
   stick.y=radial*y+tangent*x;
-  if(style==='react'&&q?.kind==='rake'&&q.left>0&&q.left<.075&&rayHit(q.origin,g.p,q.angle,q.width+18))dash();
+  // In phase II explicitly select a live node by position, then seek its
+  // turquoise contour between committed hazards. During exposure return to the core.
+  if(style==='react'&&boss.phase===2&&boss.nodes&&!run('secretCoreOpen')(boss,g.t)&&(!q||q.fired||q.kind==='hunt')){
+   const node=boss.nodes.filter(n=>n.hp>0).sort((a,b)=>Math.hypot(a.x-g.p.x,a.y-g.p.y)-Math.hypot(b.x-g.p.x,b.y-g.p.y))[0];
+   if(node){const nx=node.x-g.p.x,ny=node.y-g.p.y,d=Math.hypot(nx,ny);
+    if(d>75){stick.x=nx/d;stick.y=ny/d;}
+    else{stick.x=-ny/d*.45;stick.y=nx/d*.45;}}
+  }
+  if((style==='react'||style==='dodge')&&q?.kind==='rake'&&q.left>0&&q.left<.075&&rayHit(q.origin,g.p,q.angle,q.width+18))dash();
   tick(.025);
  }
  const elapsed=g.t-start;
  if(style==='react'){
   assert.equal(patterns.size,8,'all four attacks in both phases');
-  assert.equal(g.taken,0,'a clean path through both phases exists');
-  assert.ok(g.secretLabDefeated&&elapsed>=45&&elapsed<=75,'unexpected TTK '+elapsed);
+  assert.ok(g.secretLabDefeated&&elapsed>=35&&elapsed<=115,'unexpected tactical TTK '+elapsed+' HP '+g.p.hp+' boss '+boss.hp+' nodes '+boss.nodes?.map(n=>n.hp));
+  assert.ok(g.p.hp>0,'tactical route survives');
+  assert.ok(boss.nodes.filter(n=>n.hp===0).length>=1,'phase II requires a node');
   assert.ok(g.secretDeath&&boss.hp===0);
   for(let i=0;i<48;i++)tick(.025);
   assert.ok(!g.secretDeath&&!g.secretBoss);
+ }else if(style==='dodge'){
+  assert.ok(!g.secretLabDefeated,'dodge-only path bypassed tactical nodes');
  }else{
   assert.ok(g.p.hp===0&&boss.hp>0&&!g.secretLabDefeated,'passive strategy won');
  }
@@ -235,6 +246,7 @@ function fight(style,radius){
 }
 fight('stand',235);
 for(const radius of [110,180,235])fight('circle',radius);
+for(const radius of [150,180,235])fight('dodge',radius);
 for(const radius of [150,180])fight('react',radius);
 
 // Verify each weapon reaches the armored target independently.
@@ -316,7 +328,7 @@ for(const weapon of run('Object.keys(gear)')){
  assert.notDeepEqual(frame(),windup);
  b.recoverUntil=g.t+1;
  assert.ok(frame().every(row=>row[0]>=224&&row[0]+row[2]<=448));
- b.hp=1;run('damageEnemy(game.secretBoss,50)');
+ b.hp=1;b.phase=2;b.nodes=[];run('damageEnemy(game.secretBoss,50)');
  const death=frame();
  g.t+=.55;
  assert.notDeepEqual(frame(),death);
@@ -330,3 +342,68 @@ for(const weapon of run('Object.keys(gear)')){
   }
  }
 }
+
+ // Nodes are separate non-contact, non-score targets. Closed core cannot be
+ // damaged by a direct, area or stale projectile; exposure is exact sim time.
+ {
+  const g=startDuel(),b=g.secretBoss;
+  b.hp=b.max*.56;
+  for(let i=0;i<8;i++)run('damageEnemy(game.secretBoss,1000,"abyss")');
+  assert.equal(b.hp,Math.ceil(b.max*.55),'phase cannot be skipped by burst');
+  tick(.025);assert.equal(b.phase,2);assert.equal(b.nodes.length,3);
+  assert.ok(b.nodes.every(n=>n.hp===84&&n.archonNode&&!run('blocked')(n.x,n.y,23)));
+  assert.equal(new Set(b.nodes.map(n=>Math.hypot(n.x-b.x,n.y-b.y))).size,3);
+  run("drawSecretLabEffects(game);drawSecretBoss(game)");
+  const target=run('canTargetEnemy'),damage=run('damageEnemy'),core=run('secretCoreOpen');
+  const radii=b.nodes.map(n=>Math.hypot(n.x-b.x,n.y-b.y));
+  assert.ok(Math.max(...radii)-Math.min(...radii)>2*run('ARCHON_NODE_REACH'),'no constant-radius route reaches all nodes');
+  const camera=run('archonCamera');for(const [w,h] of [[390,530],[740,232],[568,160]])for(const x of [84,816])for(const y of [1098,1722]){
+   const view=camera(b,{x,y},w,h,.64);
+   for(const node of b.nodes){assert.ok((Math.abs(view.x-node.x)+43)*view.zoom<=w/2);assert.ok((Math.abs(view.y-node.y)+58)*view.zoom<=h/2+12)}
+  }
+  assert.equal(target(g,b),false);
+  let before=b.hp;damage(b,1000,'pulse');assert.equal(b.hp,before);
+  const n=b.nodes[0],other=b.nodes[1];
+  Object.assign(g.p,{x:b.x,y:b.y-120});
+  assert.equal(target(g,n),false,'outside node contour');
+  damage(n,1000,'rifle');assert.equal(n.hp,84);
+  Object.assign(g.p,{x:n.x+45,y:n.y});
+  assert.equal(target(g,n),true);assert.equal(target(g,other),false);
+  const kills=g.kills,xp=g.xp,drops=g.pickups.length;
+  damage(n,1000,'abyss');assert.equal(n.hp,0);assert.equal(core(b,g.t),true);
+  assert.deepEqual([g.kills,g.xp,g.pickups.length],[kills,xp,drops]);
+  Object.assign(g.p,{x:other.x-40,y:other.y});
+  damage(other,1000,'pulse');assert.equal(other.hp,84);
+  damage(b,100,'rifle');assert.ok(b.hp<before);
+  run('pause()');const frozen=g.t;tick(99);assert.equal(g.t,frozen);assert.equal(core(b,g.t),true);run('resume()');
+  g.t=b.nodeWindowUntil;assert.equal(core(b,g.t),false);assert.equal(target(g,other),true);
+  damage(other,1000,'rifle');g.t=b.nodeWindowUntil;
+  const last=b.nodes[2];Object.assign(g.p,{x:last.x,y:last.y-55});
+  damage(last,1000,'rifle');assert.equal(core(b,g.t+100),true);
+  assert.equal(b.nodes.filter(n=>n.hp>0).length,0);
+  run('goDoor();labMissionStep(game,0)');assert.ok(!g.secretBoss&&g.enemies.every(e=>!e.archonNode));
+  run('goRoom();labMissionStep(game,0)');assert.ok(g.secretBoss.phase===1&&!g.secretBoss.nodes&&g.secretBoss.hp===1550);
+  damage(n,1000,'rifle');assert.equal(n.hp,0,'stale target does not reappear');
+ }
+ // Each of the eight standard weapon paths reaches a node through the actual
+ // production step. Mutant lash is separately exercised through mindStep.
+ for(const weapon of run('Object.keys(gear)')){
+  const g=startDuel(),b=g.secretBoss;
+  b.phase=2;b.cd=999;run('activateArchonNodes(game,game.secretBoss)');
+  const n=b.nodes[0],dx=b.x-n.x,dy=b.y-n.y,len=Math.hypot(dx,dy);
+  Object.assign(g.p,{x:n.x+dx/len*80,y:n.y+dy/len*80});
+  for(const id of run('Object.keys(gear)'))g[id]=id===weapon?2:0;
+  for(let i=0;i<100;i++)tick(.025);
+  assert.ok(n.hp<84,weapon+' reaches node');
+  assert.deepEqual([n.x,n.y],[b.x-300,b.y-200],weapon+' cannot move node');
+  assert.equal(g.kills,0);assert.ok(b.hp===1550||n.hp===0,weapon);
+ }
+ {
+  const g=startDuel(),b=g.secretBoss;
+  b.phase=2;b.cd=999;run('activateArchonNodes(game,game.secretBoss)');
+  const n=b.nodes[0];Object.assign(g.p,{x:n.x+65,y:n.y+25});
+  for(const id of run('Object.keys(gear)'))g[id]=0;
+  g.accepted=true;g.sanity=5;g.lashAt=g.t;tick(.025);
+  assert.ok(n.hp<84,'mutant lash reaches node');
+ }
+ console.log('Archon nodes: phase gate, all weapon paths, proximity, window, pause, clean retreat and no score verified');

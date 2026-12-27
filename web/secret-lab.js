@@ -77,12 +77,55 @@ function isCurrentSecretBoss(g,b){
  return !!(b?.secretBoss&&b===g.secretBoss&&!g.secretLabDefeated&&shipWorld?.labUnlocked&&secretLabRoom(shipWorld,g.p));
 }
 function secretCoreOpen(b,t){
+ if(b.phase===2&&b.nodes)return !archonNodesLeft(b)||b.nodeWindowUntil>t;
  return b.recoverUntil>t;
 }
+
+const ARCHON_NODE_HP=84,ARCHON_NODE_WINDOW=5,ARCHON_NODE_REACH=95;
+// Deliberately staggered distances: a single orbit cannot reach all three.
+const ARCHON_NODE_OFFSETS=[[-300,-200],[266,-40],[0,152]];
+function archonNodesLeft(b){return b.nodes?.filter(n=>n.hp>0).length??0}
+function activateArchonNodes(g,b){
+ if(b.nodes)return;
+ b.nodeWindowUntil=0;
+ b.nodes=ARCHON_NODE_OFFSETS.map(([dx,dy],index)=>({x:b.x+dx,y:b.y+dy,r:23,hp:ARCHON_NODE_HP,max:ARCHON_NODE_HP,
+  kind:'archonNode',archonNode:true,index,damage:0,hit:0}));
+ g.enemies.push(...b.nodes);
+ g.evoNotice={text:'Фаза II · войдите в контур узла и разрушьте его',until:g.t+5};
+}
+function archonTargetable(g,e){
+ const b=g.secretBoss;
+ if(e.archonNode)return !!(isCurrentSecretBoss(g,b)&&b.nodes?.includes(e)&&e.hp>0&&!secretCoreOpen(b,g.t)&&secretRange(e,g.p)<=ARCHON_NODE_REACH);
+ if(e.secretBoss)return !!(isCurrentSecretBoss(g,e)&&(e.phase!==2||secretCoreOpen(e,g.t)));
+ return e.hp>0;
+}
+function damageArchonNode(g,n,raw){
+ if(!archonTargetable(g,n))return;
+ const b=g.secretBoss,amount=Math.min(n.hp,Math.max(1,raw));
+ n.hp-=amount;n.hit=.14;g.dealt+=amount;
+ if(n.hp>0){burst(n.x,n.y,'#b4d7cb',3);return}
+ n.destroyedAt=g.t;b.nodeWindowUntil=g.t+ARCHON_NODE_WINDOW;
+ // A destroyed node opens one opportunity; surviving nodes go dormant.
+ // Discard stale active-node discs/burn so they cannot chain through a closed target.
+ for(const other of b.nodes){other.burnUntil=-1;other.cutUntil=0}
+ g.discs=g.discs.filter(d=>!d.target?.archonNode);
+ const left=archonNodesLeft(b);
+ g.evoNotice={text:left?'Узел разрушен · ядро открыто 5 с':'Все узлы разрушены · ядро открыто постоянно',until:g.t+4};
+ burst(n.x,n.y,'#b5f7ea',20);burst(n.x,n.y,'#99445e',14);sfx('pulse');
+}
+function cleanArchonNodes(g,b){
+ if(!b?.nodes)return;
+ g.enemies=g.enemies.filter(e=>!b.nodes.includes(e));
+ g.discs=g.discs.filter(d=>!b.nodes.includes(d.target));
+}
+
 function secretBossDamage(b,raw,t){
  // Plates absorb chip damage. A clean dodge leaves a longer return volley.
+ if(b.phase===2&&b.nodes&&!secretCoreOpen(b,t))return 0;
  const factor=secretCoreOpen(b,t) ? .70 : .08;
- return clamp(Math.round(raw*factor),1,85);
+ const damage=clamp(Math.round(raw*factor),1,85);
+ // The first phase cannot be skipped by a burst of simultaneous hits.
+ return b.phase===1?Math.max(0,Math.min(damage,b.hp-Math.ceil(b.max*.55))):damage;
 }
 function createSecretBoss(g,world){
  const c=world.lab.center;
@@ -91,7 +134,7 @@ function createSecretBoss(g,world){
 }
 function defeatSecretBoss(g,b){
  if(!isCurrentSecretBoss(g,b)||b.hp!==0)return false;
- g.secretLabDefeated=true;b.cast=null;g.secretBoss=null;
+ cleanArchonNodes(g,b);g.secretLabDefeated=true;b.cast=null;g.secretBoss=null;
  g.secretDeath={boss:b,at:g.t};
  g.evoNotice={text:'Архонт уничтожен · эвакуируйте образец памяти',until:g.t+4};
  burst(b.x,b.y,'#90d8df',24);sfx('kill');
@@ -215,7 +258,7 @@ function stepSecretBoss(g,dt){
  if(!secretLabRoom(world,g.p)){
   if(b){
    b.cast=null;b.follow=null;
-   g.enemies=g.enemies.filter(e=>e!==b);
+   cleanArchonNodes(g,b);g.enemies=g.enemies.filter(e=>e!==b);
    g.discs=g.discs.filter(d=>d.target!==b);
    g.secretBoss=null;
    g.evoNotice={text:'Образец восстановится до следующего входа',until:g.t+3};
@@ -234,8 +277,8 @@ function stepSecretBoss(g,dt){
  b.dir=Math.atan2(g.p.y-b.y,g.p.x-b.x);
  // Finish the telegraphed sequence before changing tempo. Never cut an opening short.
  if(b.cast){stepArchonCast(b,g,dt);return}
- if(b.phase===1&&b.hp<=b.max*.55&&!secretCoreOpen(b,g.t)){
-  b.phase=2;b.transitionAt=g.t;b.cd=1.12;
+ if(b.phase===1&&b.hp<=Math.ceil(b.max*.55)&&!secretCoreOpen(b,g.t)){
+  b.phase=2;b.transitionAt=g.t;b.cd=1.12;activateArchonNodes(g,b);
   burst(b.x,b.y,'#fb927e',22);sfx('anomaly');
  }
  b.cd-=dt;
@@ -287,6 +330,7 @@ function archonRay(origin,angle,width,charge,live){
 }
 function drawSecretLabEffects(g){
  const b=g.secretBoss,q=b?.cast;
+ drawArchonNodeLinks(g,b);
  if(!q)return;
  const charge=clamp(1-q.left/q.total,0,1),live=q.left<=0;
  ctx.save();secretLabClip();
@@ -323,6 +367,65 @@ function drawSecretLabEffects(g){
  }
  ctx.restore();
 }
+
+function drawArchonNodeLinks(g,b){
+ if(!b?.nodes||!archonNodesLeft(b))return;
+ const live=!secretCoreOpen(b,g.t),t=g.t;
+ ctx.save();secretLabClip();
+ for(const n of b.nodes){
+  if(n.hp<=0)continue;
+  const near=secretRange(n,g.p)<=ARCHON_NODE_REACH;
+  if(live){ctx.beginPath();ctx.arc(n.x,n.y,ARCHON_NODE_REACH,0,Math.PI*2);ctx.strokeStyle=near?'#a2ffe5':'#63b8b8a0';ctx.lineWidth=near?3:2;ctx.setLineDash?.([9,9]);ctx.stroke();ctx.setLineDash?.([])}
+  const dx=n.x-b.x,dy=n.y-b.y,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
+  for(let i=0;i<=24;i++){
+   const u=i/24,curve=10*Math.sin(u*Math.PI*2)*(1-Math.abs(2*u-1));
+   const x=b.x+dx*u+nx*curve,y=b.y+dy*u+ny*curve;
+   rect(x-5,y-5,10,10,'#2d172b');rect(x-3,y-3,6,6,live?'#784359':'#444047');
+   if(live&&((Math.floor(t*13+i)%9)<2))rect(x-2,y-2,4,4,'#a4f5dc');
+  }
+ }
+ ctx.restore();
+}
+function drawArchonNodes(g,b){
+ if(!b?.nodes)return;
+ const active=!secretCoreOpen(b,g.t),t=g.t;
+ for(const n of b.nodes){
+  const dead=n.hp<=0,age=t-(n.destroyedAt??t);
+  if(dead&&age>=.9)continue;
+  const pulse=.5+.5*Math.sin(t*5+n.index*2),near=secretRange(n,g.p)<=ARCHON_NODE_REACH;
+  ctx.save();ctx.translate(n.x,n.y);
+  if(dead){
+   const u=clamp(age/.9,0,1);ctx.globalAlpha=1-u;
+   for(let i=0;i<14;i++){const a=i*Math.PI/7,d=10+u*(28+i%4*11);
+    rect(Math.cos(a)*d-3,Math.sin(a)*d-3,6,6,i%3?'#883d58':'#b9fff0')}
+   ctx.restore();continue
+  }
+  ctx.fillStyle='#061012a8';ctx.beginPath();ctx.ellipse(0,13,35,17,0,0,Math.PI*2);ctx.fill();
+  // Dark carapace with six articulated fleshy roots and a distinctive cyan sac.
+  const body=(points,color)=>secretPoly(points,color);
+  for(let i=0;i<6;i++){
+   const a=i*Math.PI/3+n.index*.24;
+   for(let j=0;j<6;j++){
+    const r=12+j*4,wiggle=2*Math.sin(j+t*3+i),x=Math.cos(a)*r-Math.sin(a)*wiggle,y=Math.sin(a)*r+Math.cos(a)*wiggle;
+    rect(x-4,y-4,8,8,'#251321');rect(x-2,y-3,5,5,i%2?'#74364c':'#99556a');
+   }
+  }
+  body([[-26,-9],[-18,-23],[-7,-29],[10,-28],[23,-17],[29,-2],[21,16],[9,24],[-11,23],[-24,14]],'#15151d');
+  body([[-21,-9],[-15,-19],[-5,-24],[9,-22],[18,-13],[24,-1],[17,12],[7,19],[-9,18],[-18,10]],n.hit>0?'#ab9a8b':'#68414d');
+  body([[-17,-11],[-12,-18],[-5,-20],[-7,-8],[-15,0],[-20,4]],'#a16b6a');
+  body([[11,-18],[18,-12],[21,-4],[14,2],[9,-5]],'#9c7569');
+  body([[-10,-10],[-3,-17],[7,-14],[14,-3],[8,11],[-2,15],[-12,7]],'#1b2330');
+  body([[-7,-8],[-2,-13],[5,-10],[10,-2],[5,7],[-2,11],[-8,4]],active?(pulse>.5?'#84f4dc':'#53bdaf'):'#526267');
+  rect(-3,-8,5,13,active?'#d3fff2':'#819293');
+  for(const [x,y] of [[-16,6],[12,8],[-9,-22],[20,-6],[-20,-1]])rect(x,y,3,3,'#c38b80');
+  const label=active?'УЗЕЛ '+(n.index+1)+(near?' · БЕЙ':' · ПОДОЙДИ'):'СПИТ';
+  rect(-23,-40,46,6,'#10181b');rect(-22,-39,44*n.hp/n.max,4,active?'#8ce8ce':'#6d8184');
+  ctx.font='bold 11px monospace';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle=active?'#c3fff1':'#a3b2b0';ctx.fillText(label,0,-43);
+  if(active){for(const x of [-32,26]){rect(x,-15,6,2,'#83dec8');rect(x,16,6,2,'#83dec8')}}
+  ctx.restore();
+ }
+}
+
 function secretPoly(points,color){
  ctx.fillStyle=color;ctx.beginPath();
  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
@@ -331,11 +434,19 @@ function secretPoly(points,color){
 // The canvas is the space between both HUD bars. Include the two actors and
 // enough room to read the next windup even at the opposite wall.
 function archonCamera(b,p,width,height,zoom){
- const top=Math.min(p.y-58,b.y-130),bottom=Math.max(p.y+42,b.y+110);
+ let top=Math.min(p.y-58,b.y-130),bottom=Math.max(p.y+42,b.y+110);
+ let left=Math.min(p.x-58,b.x-120),right=Math.max(p.x+58,b.x+120);
+ const live=b.nodes?.filter(n=>n.hp>0)||[];
+ if(live.length){for(const n of live){left=Math.min(left,n.x-43);right=Math.max(right,n.x+43);top=Math.min(top,n.y-58);bottom=Math.max(bottom,n.y+38)}
+  return {x:(left+right)/2,y:(top+bottom)/2,zoom:Math.min(zoom,width/635,height/555,width/(right-left+26),height/(bottom-top+26))};}
  return {x:(p.x+b.x)/2,y:(top+bottom)/2,zoom:Math.min(zoom,width/635,height/555)};
 }
 function archonStatus(b,t){
  const title='Архонт '+(b.phase===2?'II':'I')+' · '+Math.ceil(100*b.hp/b.max)+'%';
+ if(b.phase===2&&b.nodes){
+  const left=archonNodesLeft(b),open=secretCoreOpen(b,t),tell=b.cast?' · '+ARCHON_TELLS[b.cast.kind]:'';
+  return title+(open?(left?' · ЯДРО '+Math.max(0,Math.ceil(b.nodeWindowUntil-t))+'с':' · ЯДРО ОТКРЫТО'):' · Узлы '+left+'/3')+tell;
+ }
  if(secretCoreOpen(b,t))return title+' · ЯДРО ОТКРЫТО';
  if(t-b.transitionAt<1.12)return title+' · Перегрузка';
  return b.cast?title+' · '+ARCHON_TELLS[b.cast.kind]:title;
@@ -368,6 +479,7 @@ function drawArchonPulse(x,y,strength,color){
 function drawSecretBoss(g){
  if(g.secretDeath)drawArchonDeath(g);
  const b=g.secretBoss;if(!b||b.hp<=0)return;
+ drawArchonNodes(g,b);
  const c=4,t=g.t,hit=b.hit>0,open=secretCoreOpen(b,t);
  const block=(x,y,w,h,color)=>rect(x*c,y*c,w*c,h*c,color);
  const poly=(points,color)=>secretPoly(points.map(([x,y])=>[x*c,y*c]),color);
@@ -452,5 +564,6 @@ function drawSecretBoss(g){
  rect(-59,y,118,1,'#93b7b2');
  ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle='#d5dad6';ctx.fillText(SECRET_BOSS_NAME,0,y-3);
  if(open){ctx.font='bold 10px sans-serif';ctx.fillStyle='#b8f4ec';ctx.fillText('ЯДРО ОТКРЫТО',0,y-18)}
+ else if(b.nodes){ctx.font='bold 10px monospace';ctx.fillStyle='#a7e7d5';ctx.fillText('ПАНЦИРЬ · УЗЛЫ '+archonNodesLeft(b)+'/3',0,y-18)}
  ctx.restore();
 }
