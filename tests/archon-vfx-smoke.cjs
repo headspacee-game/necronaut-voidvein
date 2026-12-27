@@ -47,5 +47,5 @@ run('b.cast=null');marks.length=0;run('drawSecretLabEffects(g)');assert.equal(ma
 const png=fs.readFileSync('web/archon-vfx.png');
 assert.equal(png.readUInt32BE(16),480);assert.equal(png.readUInt32BE(20),640);assert.ok(png.includes(Buffer.from('tRNS'))||[4,6].includes(png[25]));
 assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/archon-vfx.png?v=190d125bitmap'));
-assert.ok(fs.readFileSync('web/index.html','utf8').includes('secret-lab.js?v=190d125bitmap'));
+assert.ok(fs.readFileSync('web/index.html','utf8').includes('secret-lab.js?v=190d126cycle'));
 console.log('Archon generated bitmap phase selection, collision clips, hole remap/cache, fade and precache verified');
