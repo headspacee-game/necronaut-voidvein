@@ -81,7 +81,8 @@ function secretCoreOpen(b,t){
  return b.recoverUntil>t;
 }
 
-const ARCHON_NODE_HP=48,ARCHON_NODE_WINDOW=9,ARCHON_NODE_REACH=95,ARCHON_NODE_FORM=.8;
+// Phase II asks players to keep moving through progressively repeating nodes. Keep the telegraphs intact, shorten only safe idle and exposure.
+const ARCHON_NODE_HP=60,ARCHON_NODE_WINDOW=6.5,ARCHON_NODE_REACH=95,ARCHON_NODE_FORM=.8;
 // Deliberately staggered distances: a single orbit cannot reach all three.
 const ARCHON_NODE_OFFSETS=[[-300,-200],[266,-40],[0,152]];
 function archonNodesLeft(b){return b.nodes?.filter(n=>n.hp>0).length??0}
@@ -173,19 +174,19 @@ function secretBossCast(b,g,kind,second=false){
   q.origin=archonClaw(b,q.hand,1);
   const ahead=second?Math.min(150,g.speed*.72):0;
   q.angle=Math.atan2(p.y+v.y*ahead-q.origin.y,p.x+v.x*ahead-q.origin.x);
-  q.width=fast?57:50;q.damage=24;
+  q.width=fast?57:50;q.damage=fast?27:24;
  }else if(kind==='pressure'){
   q.radius=clamp(secretRange(b,p),116,435);
-  q.width=fast?62:54;q.damage=20;
+  q.width=fast?62:54;q.damage=fast?23:20;
  }else if(kind==='spokes'){
   const cross=(p.x-b.x)*v.y-(p.y-b.y)*v.x;
   q.sign=cross>0?-1:1;
   q.angle=angle-q.sign*.52;
   q.travel=fast?2.36:1.85;q.duration=1.42;
-  q.width=fast?18:16;q.damage=22;
+  q.width=fast?18:16;q.damage=fast?25:22;
  }else{
   q.total=fast ? .89 : 1;
-  q.interval=fast ? .54 : .64;q.count=fast?4:3;q.damage=18;
+  q.interval=fast ? .54 : .64;q.count=fast?4:3;q.damage=fast?20:18;
   archonMark(b,g,q);
  }
  q.left=q.total;
@@ -217,7 +218,7 @@ function finishArchonCast(b,g,q){
   return;
  }
  b.recoverUntil=g.t+(b.struck ? .46 : .9);
- b.cd=q.fast ? .75 : 1.06;
+ b.cd=q.fast ? (archonNodesLeft(b) ? .45 : .65) : 1.06;
 }
 function stepArchonCast(b,g,dt){
  const q=b.cast;
@@ -289,9 +290,9 @@ function stepSecretBoss(g,dt){
  if(b.phase===2&&b.nodes&&!archonNodesLeft(b)&&g.t>=b.nodeWindowUntil)activateArchonNodes(g,b);
  // Finish the telegraphed sequence before changing tempo. Never cut an opening short.
  if(b.cast){stepArchonCast(b,g,dt);return}
- if(b.nodeBreatherPending){b.nodeBreatherPending=false;b.cd=Math.max(b.cd,2.1)}
+ if(b.nodeBreatherPending){b.nodeBreatherPending=false;b.cd=Math.max(b.cd,1.0)}
  if(b.phase===1&&b.hp<=Math.ceil(b.max*.55)&&!secretCoreOpen(b,g.t)){
-  b.phase=2;b.transitionAt=g.t;b.cd=1.12;activateArchonNodes(g,b);
+  b.phase=2;b.transitionAt=g.t;b.cd=.8;activateArchonNodes(g,b);
   burst(b.x,b.y,'#fb927e',22);sfx('anomaly');
  }
  b.cd-=dt;

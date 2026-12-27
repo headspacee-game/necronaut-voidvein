@@ -250,10 +250,11 @@ function fight(style,radius,loadout=null){
    if(q.kind==='hunt'&&q.marks.some(m=>m.left>0&&m.left<.075&&Math.hypot(m.x-g.p.x,m.y-g.p.y)<m.r+10))dash();
   }
   tick(.025);
+  assert.equal(run("blocked")(g.p.x,g.p.y,run("R")),false,"player cannot become stuck in geometry");
  }
  const elapsed=g.t-start;
  if(style==='react'){
-  if(!loadout){assert.equal(patterns.size,8,'all four attacks in both phases');assert.ok(boss.nodeCycle>=2,'real QA build repeats cycle');}
+  if(!loadout){assert.equal(patterns.size,8,'all four attacks in both phases');assert.ok(boss.nodeCycle>=2&&boss.nodeCycle<=3,'real QA build repeats 2-3 cycles');assert.ok(g.taken>=30,'tactical route still pays for missed dodges');}
   assert.ok(g.secretLabDefeated&&elapsed>=35&&elapsed<=115,'unexpected tactical TTK '+elapsed+' HP '+g.p.hp+' boss '+boss.hp+' nodes '+boss.nodes?.map(n=>n.hp));
   assert.ok(g.p.hp>0,'tactical route survives');
   assert.ok(boss.nodes.filter(n=>n.hp===0).length===3,'phase II requires a node');
@@ -266,13 +267,38 @@ function fight(style,radius,loadout=null){
   assert.ok(g.p.hp===0&&boss.hp>0&&!g.secretLabDefeated,'passive strategy won');
  }
  console.log('Archon',style,radius,elapsed.toFixed(2)+'s',g.taken+' damage taken', 'cycles='+String(boss.nodeCycle??0));
+ return [elapsed,g.taken,boss.nodeCycle];
 }
 fight('stand',235);
 for(const radius of [110,180,235])fight('circle',radius);
 for(const radius of [150,180,235])fight('dodge',radius);
-for(const radius of [150,180])fight('react',radius);
+const tacticalReplay=fight('react',150);
+assert.deepEqual(fight('react',150),tacticalReplay,'fresh duel repeat is deterministic');
+fight('react',180);
 fight('react',180,{rifle:2,shotgun:1,coil:1,blades:1});
 fight('react',180,{rifle:4,shotgun:3,coil:3,blades:3});
+fight('react',150,{rifle:0,shotgun:4,coil:0,blades:4,pulse:2});
+fight('react',180,{rifle:0,shotgun:3,coil:0,blades:3,flame:4});
+
+// Phase II shortens only the gaps between fully telegraphed casts. A correct
+// escape is still possible for each hazard, with the original geometry.
+{
+ const g=startDuel(),b=g.secretBoss,cast=run('secretBossCast'),hit=run('secretBossCastHit'),finishCast=run('finishArchonCast');
+ const first=cast(b,g,'rake');assert.equal(first.total,1.1);assert.equal(first.damage,24);
+ b.phase=2;run('activateArchonNodes(game,game.secretBoss)');
+ const rake=cast(b,g,'rake',true),ring=cast(b,g,'pressure',true),sweep=cast(b,g,'spokes'),hunt=cast(b,g,'hunt');
+ assert.deepEqual([rake.total,ring.total,sweep.total,hunt.total],[.94,.94,.94,.89]);
+ assert.deepEqual([rake.damage,ring.damage,sweep.damage,hunt.damage],[27,23,25,20]);
+ assert.equal(sweep.duration,1.42);assert.equal(hunt.count,4);assert.equal(hunt.interval,.54);
+ assert.equal(hit(b,rake,{x:rake.origin.x-100*Math.cos(rake.angle),y:rake.origin.y-100*Math.sin(rake.angle)}),false);
+ assert.equal(hit(b,ring,{x:b.x+ring.radius+ring.width+10,y:b.y}),false);
+ assert.equal(hit(b,sweep,{x:b.x+200*Math.cos(sweep.angle+Math.PI/3),y:b.y+200*Math.sin(sweep.angle+Math.PI/3)}),false);
+ Object.assign(g.p,{x:hunt.marks[0].x+100,y:hunt.marks[0].y});b.cast=hunt;run("stepArchonCast(game.secretBoss,game,.9)");assert.equal(g.taken,0,"move out of the committed hunt mark");
+ finishCast(b,g,rake);assert.equal(b.cd,.45);
+ for(const n of b.nodes)n.hp=0;
+ b.nodeWindowUntil=g.t+6.5;finishCast(b,g,ring);assert.equal(b.cd,.65);
+ b.phase=1;finishCast(b,g,{...rake,fast:false});assert.equal(b.cd,1.06);
+}
 
 // Verify each weapon reaches the armored target independently.
 for(const weapon of run('Object.keys(gear)')){
@@ -376,7 +402,7 @@ for(const weapon of run('Object.keys(gear)')){
   for(let i=0;i<8;i++)run('damageEnemy(game.secretBoss,1000,"abyss")');
   assert.equal(b.hp,Math.ceil(b.max*.55),'phase cannot be skipped by burst');
   tick(.025);assert.equal(b.phase,2);assert.equal(b.nodes.length,3);
-  assert.ok(b.nodes.every(n=>n.hp===48&&n.archonNode&&!run('blocked')(n.x,n.y,23)));
+  assert.ok(b.nodes.every(n=>n.hp===60&&n.archonNode&&!run('blocked')(n.x,n.y,23)));
   assert.equal(new Set(b.nodes.map(n=>Math.hypot(n.x-b.x,n.y-b.y))).size,3);
   run("drawSecretLabEffects(game);drawSecretBoss(game)");
   const target=run('canTargetEnemy'),damage=run('damageEnemy'),core=run('secretCoreOpen');
@@ -391,7 +417,7 @@ for(const weapon of run('Object.keys(gear)')){
   const n=b.nodes[0],other=b.nodes[1];
   Object.assign(g.p,{x:b.x,y:b.y-120});
   assert.equal(target(g,n),false,'outside node contour');
-  damage(n,1000,'rifle');assert.equal(n.hp,48);
+  damage(n,1000,'rifle');assert.equal(n.hp,60);
   Object.assign(g.p,{x:n.x+45,y:n.y});
   assert.equal(target(g,n),true);assert.equal(target(g,other),false);
   const kills=g.kills,xp=g.xp,drops=g.pickups.length;
@@ -403,17 +429,17 @@ for(const weapon of run('Object.keys(gear)')){
   damage(b,100,'rifle');assert.equal(b.hp,before);
   const old=b.nodes,last=old[2];Object.assign(g.p,{x:last.x,y:last.y-55});
   damage(last,1000,'rifle');assert.equal(core(b,g.t),true);
-  assert.equal(b.nodeWindowUntil,g.t+9);assert.equal(target(g,b),true);
+  assert.equal(b.nodeWindowUntil,g.t+6.5);assert.equal(target(g,b),true);
   damage(b,100,'rifle');assert.ok(b.hp<before);
   run('pause()');const frozen=g.t;tick(99);assert.equal(g.t,frozen);assert.equal(core(b,g.t),true);run('resume()');
   g.discs.push({target:b},{target:last});
   Object.assign(g.p,{x:old[0].x,y:old[0].y});
   const hp=g.p.hp;g.t=b.nodeWindowUntil;assert.equal(core(b,g.t),false);
   run('labMissionStep(game,0)');
-  assert.equal(b.nodeCycle,2);assert.equal(b.nodes.length,3);assert.ok(b.nodes.every(n=>n.hp===48&&!old.includes(n)));
+  assert.equal(b.nodeCycle,2);assert.equal(b.nodes.length,3);assert.ok(b.nodes.every(n=>n.hp===60&&!old.includes(n)));
   assert.equal(g.enemies.filter(n=>n.archonNode&&n.hp>0).length,3);assert.equal(g.p.hp,hp);
   assert.equal(g.discs.length,0);assert.equal(target(g,b),false);
-  const next=b.nodes[0];damage(next,1000,'rifle');assert.equal(next.hp,48);
+  const next=b.nodes[0];damage(next,1000,'rifle');assert.equal(next.hp,60);
   g.t=b.nodeReadyAt;assert.equal(target(g,next),true);damage(next,1000,'rifle');
   assert.equal(core(b,g.t),false);assert.equal(next.hp,0);
   assert.deepEqual([g.kills,g.xp,g.pickups.length],[kills,xp,drops]);
@@ -430,7 +456,7 @@ for(const weapon of run('Object.keys(gear)')){
   Object.assign(g.p,{x:n.x+dx/len*80,y:n.y+dy/len*80});
   for(const id of run('Object.keys(gear)'))g[id]=id===weapon?2:0;
   for(let i=0;i<100;i++)tick(.025);
-  assert.ok(n.hp<48,weapon+' reaches node');
+  assert.ok(n.hp<60,weapon+' reaches node');
   assert.deepEqual([n.x,n.y],[b.x-300,b.y-200],weapon+' cannot move node');
   assert.equal(g.kills,0);assert.ok(b.hp===1550||n.hp===0,weapon);
  }
@@ -440,6 +466,6 @@ for(const weapon of run('Object.keys(gear)')){
   const n=b.nodes[0];Object.assign(g.p,{x:n.x+65,y:n.y+25});
   for(const id of run('Object.keys(gear)'))g[id]=0;
   g.accepted=true;g.sanity=5;g.lashAt=g.t;tick(.025);
-  assert.ok(n.hp<48,'mutant lash reaches node');
+  assert.ok(n.hp<60,'mutant lash reaches node');
  }
  console.log('Archon nodes: phase gate, all weapon paths, proximity, window, pause, clean retreat and no score verified');
