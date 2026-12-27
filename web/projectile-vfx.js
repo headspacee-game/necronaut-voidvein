@@ -62,6 +62,7 @@ function drawNewMuzzle(f,g){
  return true;
 }
 function drawNewDisc(d,g){
+ if(typeof drawClearDisc==='function'&&drawClearDisc(d,g))return true;
  if(!projectileFrames())return false;
  const a=projectileReduced()?0:g.t*16,fade=Math.min(1,Math.max(0,(d.until-g.t)*9));
  projectileStamp(8,d.x,d.y-17,a,43,fade);
@@ -99,6 +100,7 @@ function drawNewBurn(e,g){
  if(settings.quality!=='low'&&!projectileReduced())projectileStamp(idx,e.x-8,e.y-6,-1.7,16,life*.5);
 }
 function drawNewContact(f,u,g){
+ if(f.kind==='disc'&&typeof drawClearDiscContact==='function'&&drawClearDiscContact(f,u))return true;
  if(!['rifle','shotgun','disc','flame'].includes(f.kind)||!projectileFrames())return false;
  if(u<0||u>=1)return true;
  const idx=f.kind==='rifle'?2:f.kind==='shotgun'?6:f.kind==='disc'?9:evolved(g,'flame')?14:10;
