@@ -2,9 +2,9 @@
 // Generated mechanical/biotic weapon sprites. The simulation owns every position,
 // collision, hit, cooldown and lifetime. This module only paints render events.
 const projectileArt=typeof Image==='function'?new Image():null;
-if(projectileArt)projectileArt.src='projectile-vfx.png?v=dev128projectiles';
+if(projectileArt)projectileArt.src='projectile-vfx.png?v=190d150arsenal';
 const evolvedProjectileArt=typeof Image==='function'?new Image():null;
-if(evolvedProjectileArt)evolvedProjectileArt.src='evolved-projectile-vfx.png?v=dev128projectiles';
+if(evolvedProjectileArt)evolvedProjectileArt.src='evolved-projectile-vfx.png?v=190d150arsenal';
 let projectileCells;
 function projectileFrames(){
  if(projectileCells)return projectileCells;

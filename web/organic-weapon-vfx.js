@@ -3,7 +3,7 @@
 // have their own root, fixed-scale shaft, terminal head and contact fragment.
 // This module consumes the committed attack snapshots; it never schedules hits.
 const organicWeaponArt=typeof Image==='function'?new Image():null;
-if(organicWeaponArt)organicWeaponArt.src='organic-weapon-vfx.png?v=190d149organic';
+if(organicWeaponArt)organicWeaponArt.src='organic-weapon-vfx.png?v=190d150arsenal';
 let organicWeaponMotion=null;
 function organicWeaponReduced(){
  if(typeof feedbackReducedMotion==='function')return feedbackReducedMotion();
