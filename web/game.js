@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d'), overlay=$('overlay'),panel=$('panel'), hud=$('hud'),stick=$('stick'),thumb=$('thumb');
-const WEAPON_FX_LIFE={coil:.42,abyss:.68,lash:.70};
+const WEAPON_FX_LIFE={coil:.60,abyss:.84,lash:.88};
 const MINI_TIMES={warden:70,choir:150};
 const W=1536,H=960, R=15, defaults={master:100,music:70,effects:80,quality:'high',shake:true,dashMode:'dynamic'};
 let settings={...defaults};try{settings={...defaults,...JSON.parse(localStorage.getItem('eh-settings')||'{}')}}catch{}

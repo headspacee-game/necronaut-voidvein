@@ -49,8 +49,8 @@ function organicEndBurst(cell,p,a,width,alpha,u,reduced){
 }
 function drawGeneratedElectricalArc(f,t){
  if(!organicWeaponReady())return false;
- const duration=f.duration??.42,remaining=clamp(f.life/duration,0,1),u=1-remaining;if(remaining<=0)return true;
- const reduced=organicWeaponReduced(),alpha=Math.min(1,remaining/.48),phase=reduced?0:Math.floor(t*24)*2.1;
+ const duration=f.duration??.60,remaining=clamp(f.life/duration,0,1),u=1-remaining;if(remaining<=0)return true;
+ const reduced=organicWeaponReduced(),alpha=Math.min(1,remaining/.50),phase=reduced?0:Math.floor(t*16)*2.1;
  const points=organicSpine(f,f.sourceOffset??-24,f.hitOffset??-10,1,14,phase,true,reduced),n=points.length-1;
  const head=points[n],root=points[0],rootAngle=organicAngle(root,points[Math.min(n,1)]),tipAngle=organicAngle(points[Math.max(0,n-1)],head);
  // Entire committed chain is visible immediately. A blocked link is dark on
@@ -60,7 +60,7 @@ function drawGeneratedElectricalArc(f,t){
   const a=points[i-1],b=points[i];if(!organicSegmentAllowed(a,b))continue;
   organicStamp(1,organicMid(a,b),organicAngle(a,b),34,alpha*(reduced?.87:.78+.22*Math.sin(i*3+phase)**2));
  }
- if(!reduced&&n>=4&&u<.67){
+ if(!reduced&&n>=4&&u<.55){
   for(const [i,sign] of [[Math.floor(n*.32),-1],[Math.floor(n*.7),1]]){
    const q=points[i],a=organicAngle(points[i-1],q)+sign*.95;
    const d=13+5*Math.sin(phase+i),g={x:q.g.x+Math.cos(a)*d,y:q.g.y+Math.sin(a)*d};
@@ -68,13 +68,16 @@ function drawGeneratedElectricalArc(f,t){
   }
  }
  organicStamp(2,head,tipAngle,28,alpha);
- organicEndBurst(3,head,tipAngle,25,alpha*.85,u,reduced);return true
+ organicEndBurst(3,head,tipAngle,25,alpha*.85*clamp(1-Math.max(0,u-.22)/.40,0,1),u,reduced);return true
 }
 function drawGeneratedOrganicLash(f,t){
  if(!organicWeaponReady())return false;
- const mutant=f.k==='lash',row=mutant?8:4,duration=f.duration??(mutant?.70:.68),u=clamp((t-(f.at??f.until-duration))/duration,0,1);
+ const mutant=f.k==='lash',row=mutant?8:4,duration=f.duration??(mutant?.88:.84),u=clamp((t-(f.at??f.until-duration))/duration,0,1);
  if(u>=1)return true;const reduced=organicWeaponReduced();
- const recoil=clamp((u-.36)/.64,0,1),reach=reduced?1:1-recoil*recoil,alpha=(1-recoil*.91)*.98;
+ // First contact remains immediate and bright for the same ~.25 s as the
+ // previous effect. The added short dim hold and slower recoil are afterglow,
+ // not a delayed hit or extra damage event.
+ const hold=clamp((u-.29)/.11,0,1),recoil=clamp((u-.40)/.60,0,1),reach=reduced?1:1-recoil*recoil,alpha=(.98-hold*.22)*(1-recoil*.90);
  const points=organicSpine(f,mutant?-22:-30,f.hitOffset??-10,reach,mutant?24:19,u*6,false,reduced),n=points.length-1;
  const root=points[0],head=points[n],rootAngle=organicAngle(root,points[1]),tipAngle=organicAngle(points[n-1],head);
  // Separate root/shaft/tip sprites overlap, each at a bounded native scale.
@@ -87,6 +90,6 @@ function drawGeneratedOrganicLash(f,t){
   organicStamp(row+1,organicMid(a,b),organicAngle(a,b),(mutant?34:32)*scale,alpha);
  }
  if(n>1&&organicSegmentAllowed(points[n-1],head))organicStamp(row+2,head,tipAngle,mutant?33:30,alpha);
- if(u<=.36||reduced)organicEndBurst(row+3,{x:f.tx,y:f.ty+(f.hitOffset??-10)},tipAngle,mutant?30:26,alpha*(1-Math.max(0,u-.12)*1.8),u,reduced);
+ if(u<=.29||reduced)organicEndBurst(row+3,{x:f.tx,y:f.ty+(f.hitOffset??-10)},tipAngle,mutant?30:26,alpha*(1-Math.max(0,u-.12)*1.8),u,reduced);
  return true
 }
