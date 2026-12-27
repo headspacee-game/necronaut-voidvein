@@ -78,14 +78,25 @@ for(const dir of ['web','docs']){
  run('go("exit");hold(3)');assert.equal(run('mode'),'playing');
  run('game.boss.hp=1;damageEnemy(game.boss,20,"rifle");step(.025)');
  assert.equal(run("escapePhase(game)==='extract'&&mode==='playing'&&!game.resultRecord"),true);
+ if(dir==='web'){
+  assert.equal(run('game.secretCard&&!shipWorld.labUnlocked'),true);
+  assert.equal(storage.has(run('LAB_SAVE')),false);
+  assert.match(els.get('missionStatus').textContent,/пропуск V-07/);
+ }
  run('hold(1.1);game.p.y-=100;step(.025);go("exit");hold(1.1)');
  assert.equal(run("mode==='playing'&&game.mission.hold<1.2"),true);
  run('hold(1.3)');assert.equal(run('mode'),'result');
  assert.equal(run('game.resultRecord.won&&game.resultRecord.seconds>300&&ranking.result===game.resultRecord'),true);
+ if(dir==='web'){
+  assert.equal(run('game.secretBank.saved&&game.secretBank.card&&!shipWorld.labUnlocked'),true);
+  assert.deepEqual(JSON.parse(storage.get(run('LAB_SAVE'))),{unlocked:true,cleared:false});
+  assert.match(panel.children.map(x=>x.textContent).join(' '),/Лаборатория V-07 откроется в следующем забеге/);
+ }
  const old=run('game.resultRecord.seconds');run('finish(false)');
  assert.equal(run('game.resultRecord.won&&ranking.result.seconds==='+old),true);
  panel.children.findLast(b=>b.textContent==='Повторить забег').listeners.click();
  assert.equal(run('game.seamless&&game.t===0&&!game.boss&&Object.keys(game.mission.relays).length===0&&Object.keys(game.mission.pods).length===0&&game.mission.podQueue.length===0&&!game.mission.carryingCell&&!game.mission.med&&!game.mission.cargo'),true);
+ if(dir==='web')assert.equal(run('shipWorld.labUnlocked&&game.secretLabUnlocked&&!game.secretCard'),true);
  assert.doesNotMatch(run('escapeHint(game)'),/WASD/);assert.match(run('escapeHint(game)'),/подходите к меткам/);
  // Alternate order: cell, pods, then reactor; death while carrying cannot complete cargo.
  run('quiet();interact("cargo");game.p.hp=0;step(.025)');

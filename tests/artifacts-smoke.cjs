@@ -102,16 +102,27 @@ for(const level of [2,3,4,5,6,7,8,9,10,11,15]){
  run('buttons.at(-1).listeners.click()');assert.equal(run('mode'),'playing');assert.equal(run('ownedArtifacts(game).length'),0);
 }
 run('start();game.rifle=5');
-for(const [level, sanity, damage, picks] of [[5,80,1.2,1],[10,60,1.4,2]]){
+for(const [level, sanity, damage, picks] of [[5,80,1.1,1],[10,60,1.2,2]]){
  run(`buttons=[];game.level=${level-1};game.xp=game.xpNeed;levelUp();globalThis.eyeCard=buttons.find(b=>b.innerHTML?.includes("Третий глаз"))`);
- assert.ok(run('eyeCard.innerHTML.includes("+20% · рассудок −20")'));
+ assert.ok(run('eyeCard.innerHTML.includes("+10% при рассудке ≥10 / +20% ниже 10")&&eyeCard.innerHTML.includes("рассудок −20")'));
  run('eyeCard.listeners.click()');
  assert.equal(run('game.sanity'),sanity);
- assert.equal(run('game.damageMult'),damage);
+ assert.equal(run('game.damageMult'),1);
+ assert.ok(Math.abs(run('baseDamageMultiplier(game)')-damage)<1e-10);
  assert.equal(run('game.mutations.eye'),picks);
  assert.equal(run('evolved(game,"rifle")'),true);
 }
+// Stacked Eye bonus follows CURRENT sanity on actual hits. Other additive bonuses remain static.
+run('start();game.rifle=1;game.mutations.eye=2;game.damageMult=1.15;takeArtifact(game,artifacts.find(a=>a.id==="blackHeart"))');
+for(const [sanity,bonus,damage] of [[11,20,155],[10,20,155],[9,40,175],[10,20,155],[11,20,155],[0,40,175]]){
+ run('setSanity(game,'+sanity+');globalThis.eyeTarget={hp:500,x:800,y:800};damageEnemy(eyeTarget,100,"rifle")');
+ assert.equal(run('thirdEyeBonus(game)'),bonus);
+ assert.ok(Math.abs(run('game.damageMult')-1.35)<1e-10);
+ assert.equal(500-run('eyeTarget.hp'),damage);
+ assert.ok(run('mutationSummary(game).includes("+"+thirdEyeBonus(game)+"% баз. урона")'));
+}
 run('start()');
+assert.ok(run('baseDamageMultiplier(game)===1&&thirdEyeBonus(game)===0'));
 assert.ok(run('equipment(game).includes("Стреляет в ближайшую цель")'));
 assert.ok(run('upgrades.find(u=>u.id==="shotgun").desc(game).includes("5 дробин")'));
 console.log('Artifact rarity, physical mini-boss drops, deck persistence, unique choices, caps, skip, compact cards, new mutation schedule and reset passed');

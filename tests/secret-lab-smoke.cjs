@@ -17,7 +17,8 @@ run('const ranking={nick:"QA",playerId:"test",save:()=>true,score:(t,k,w)=>t+k*1
 run(fs.readFileSync('web/game.js','utf8'));
 const LAB=run('LAB_SAVE'),ALT=run('LAB_ALT_SCORE');
 const yes=source=>assert.equal(run(source),true,source);
-run('globalThis.goCard=()=>Object.assign(game.p,shipWorld.lab.keycard);globalThis.goRoom=()=>Object.assign(game.p,{x:shipWorld.lab.center.x,y:shipWorld.lab.center.y-180});globalThis.goDoor=()=>Object.assign(game.p,shipWorld.lab.entrance);');
+run('globalThis.goOldCard=()=>Object.assign(game.p,shipWorld.point(1,{x:930,y:744}));globalThis.goRoom=()=>Object.assign(game.p,{x:shipWorld.lab.center.x,y:shipWorld.lab.center.y-180});globalThis.goDoor=()=>Object.assign(game.p,shipWorld.lab.entrance);');
+run('globalThis.prepareMainBoss=()=>{game.t=181;Object.assign(game.mission,{reactorAt:0,reactorRewarded:true,med:true,cargo:true});game.deck=0;Object.assign(game.p,escapePoint("boss"));stepEscape(game,.025);if(!game.boss?.elder)throw Error("main boss missing")};globalThis.killMainBoss=()=>{prepareMainBoss();game.boss.hp=1;damageEnemy(game.boss,20,"rifle")}');
 run('globalThis.extract=()=>{game.t=181;game.mission.reactorAt=0;game.mission.reactorRewarded=true;game.mission.med=true;game.mission.cargo=true;game.boss={hp:1};game.deck=0;Object.assign(game.p,escapePoint("exit"));stepEscape(game,.1);if(game.resultRecord)throw new Error("boss bypassed");game.boss.hp=0;stepEscape(game,2.39);if(game.resultRecord)throw new Error("hold bypassed");stepEscape(game,.01)}');
 yes('!readLabProgress().unlocked&&!readLabProgress().cleared');
 for(const junk of ['{','null','[]','{"unlocked":"true","cleared":1}','false']){
@@ -29,15 +30,30 @@ run('start("ship","shotgun")');
 yes('!game.secretLabUnlocked&&!game.secretStarter&&game.rifle===1&&!game.shotgun&&!shipWorld.labUnlocked');
 yes('shipWorld.halls.length===5&&blocked(shipWorld.lab.door.x,shipWorld.lab.door.y,R)&&blocked(shipWorld.lab.center.x,shipWorld.lab.center.y,R)');
 yes('!blocked(shipWorld.lab.entrance.x,shipWorld.lab.entrance.y,R)&&!clearPath(shipWorld.lab.entrance,shipWorld.lab.center,R)&&nearestCell(shipWorld.lab.center,R,navField(game.p).d)<0');
-yes('!blocked(shipWorld.lab.keycard.x,shipWorld.lab.keycard.y,R)&&nearestCell(shipWorld.lab.keycard,R,navField(game.p).d)>=0');
+yes('!("keycard" in shipWorld.lab)');
 run('goRoom();labMissionStep(game,1)');yes('!game.secretBoss');
-run('goCard();labMissionStep(game,0);labMissionStep(game,0)');yes('game.secretCard&&!shipWorld.labUnlocked&&!game.secretLabUnlocked');
+run('goOldCard();labMissionStep(game,0);labMissionStep(game,0)');yes('!game.secretCard');
+run('goDoor()');yes('labHint(game).includes("Иш-Ваалом")&&!labHint(game).includes("медблоке")');
+run('prepareMainBoss();game.boss.hp=100;damageEnemy(game.boss,20,"rifle")');yes('!game.secretCard&&game.boss.hp>0');
+run('game.boss.hp=1;damageEnemy(game.boss,20,"rifle");globalThis.cardNotice=game.mission.notice;damageEnemy(game.boss,20,"rifle");updateHud()');
+yes('game.secretCard&&!shipWorld.labUnlocked&&!game.secretLabUnlocked&&game.mission.notice===cardNotice&&game.boss.hp===0');
+assert.match(els.get('missionStatus').textContent,/пропуск V-07/);
+assert.match(els.get('missionHint').textContent,/южный шлюз/);
+yes('blocked(shipWorld.lab.door.x,shipWorld.lab.door.y,R)&&blocked(shipWorld.lab.center.x,shipWorld.lab.center.y,R)');
 assert.equal(storage.has(LAB),false);
 run('finish(true)');yes('mode==="playing"&&!game.resultRecord');assert.equal(storage.has(LAB),false);
 run('game.p.hp=0;finish(false)');yes('!game.resultRecord.won&&!game.secretBank');
 assert.equal(storage.has(LAB),false);
 run('start("ship")');yes('!game.secretCard&&!game.secretLabUnlocked');
-run('goCard();labMissionStep(game,0);extract()');yes('game.resultRecord.won&&game.secretBank.saved&&game.secretBank.card&&!shipWorld.labUnlocked');
+run('killMainBoss();menu()');assert.equal(storage.has(LAB),false);
+run('start();awaken(game);game.boss.hp=1;damageEnemy(game.boss,20,"rifle")');yes('!game.secretCard');
+run('start("ship");game.labBoss=true;killMainBoss()');yes('!game.secretCard');
+run('start("ship");prepareMainBoss();game.boss.hp=1;pause();damageEnemy(game.boss,20,"rifle");resume()');yes('!game.secretCard');
+run('start("ship");prepareMainBoss();game.p.hp=0;game.boss.hp=1;damageEnemy(game.boss,20,"rifle")');yes('!game.secretCard');
+run('start("ship");killMainBoss();goDoor();labMissionStep(game,0)');yes('game.secretCard&&!game.secretBoss&&!shipWorld.labUnlocked');
+run('game.deck=0;Object.assign(game.p,escapePoint("exit"));stepEscape(game,2.39)');yes('!game.resultRecord&&game.mission.holding==="exit"');
+assert.equal(storage.has(LAB),false);
+run('stepEscape(game,.01)');yes('game.resultRecord.won&&game.secretBank.saved&&game.secretBank.card&&!shipWorld.labUnlocked');
 assert.deepEqual(JSON.parse(storage.get(LAB)),{unlocked:true,cleared:false});
 
 // Capture the actual boss and vulnerability labels from the canvas renderer.
@@ -118,6 +134,7 @@ checkCoreExposure();
 console.log('secret-lab: disc retreat and re-entry, stationary Archon, core display and damage verified');
 
 run('start("ship","shotgun")');yes('game.secretLabUnlocked&&shipWorld.labUnlocked&&!game.secretCard&&!game.secretStarter&&game.rifle===1');
+run('killMainBoss()');yes('!game.secretCard');run('start("ship")');
 yes('!blocked(shipWorld.lab.door.x,shipWorld.lab.door.y,R)&&!blocked(shipWorld.lab.center.x,shipWorld.lab.center.y,R)&&clearPath(shipWorld.lab.entrance,shipWorld.lab.center,R)&&nearestCell(shipWorld.lab.center,R,navField(game.p).d)>=0');
 run('goDoor();labMissionStep(game,1)');yes('!game.secretBoss');
 run('goRoom();labMissionStep(game,0)');yes('game.secretBoss?.hp===1550&&game.enemies.filter(e=>e.secretBoss).length===1');
@@ -148,7 +165,7 @@ yes('game.secretStarter&&!game.rifle&&game.shotgun===1&&game.resultRecord.won===
 assert.equal(submits,ordinarySubmits);assert.equal(Number(storage.get(ALT)),18);
 run('start("ship","shotgun");game.t=12;finish(false)');assert.equal(Number(storage.get(ALT)),18);assert.equal(submits,ordinarySubmits);
 run('start("ship");extract()');yes('game.resultRecord.won&&!game.secretStarter&&!game.secretCard&&!game.secretLabDefeated&&game.rifle===1');assert.equal(submits,ordinarySubmits+1);assert.equal(Number(storage.get(ALT)),18);
-storage.delete(LAB);run('start("ship");goCard();labMissionStep(game,0)');denyWrite=true;run('extract()');denyWrite=false;
+storage.delete(LAB);run('start("ship");killMainBoss()');denyWrite=true;run('game.deck=0;Object.assign(game.p,escapePoint("exit"));stepEscape(game,2.4)');denyWrite=false;
 yes('game.resultRecord.won&&!game.secretBank.saved&&!readLabProgress().unlocked');
 console.log('secret-lab: defensive persistence, physical/nav gate, extraction-only card/archive, attacks/retreat/pause, independent starter score, baseline evacuation verified');
 

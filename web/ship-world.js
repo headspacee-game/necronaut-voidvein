@@ -24,7 +24,7 @@ function createShipWorld(decks,labUnlocked=false) {
  // An optional south-west branch, separate from the five original routes.
  // The southern evacuation airlock at x=768 remains entirely independent.
  const lab={door:{x:450,y:936,left:330,right:570,top:924,bottom:948},
-  entrance:{x:450,y:810},center:{x:450,y:1425},keycard:point(1,{x:930,y:744}),
+  entrance:{x:450,y:810},center:{x:450,y:1425},
   hall:{outline:[[330,807],[570,807],[570,1125],[330,1125]]},
   room:{outline:[[66,1080],[834,1080],[834,1740],[66,1740]]}};
  const fixtures=decks.flatMap((d,id)=>d.fixtures.map(q=>point(id,q)));
