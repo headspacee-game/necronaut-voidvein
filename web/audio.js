@@ -83,138 +83,83 @@ class AudioMixer {
     const work=this.archonWork||this.archonScore();this.archonWork=null;let r;do{r=work.next()}while(!r.done);return r.value
   }
   *archonScore(){
-    // "V-07 / Null Signal": original 32-bar, 104 BPM score. Five sections:
-    // invocation (4), march (8), hollow response / break / build (8), climax (8), return (4).
-    // Dry pitched layers; no noise, sawtooth wash, sampled music or random synthesis.
-    const c=this.ctx,sr=Math.min(24000,c.sampleRate),beat=60/104,bars=32,N=Math.round(bars*4*beat*sr);
-    const buffer=c.createBuffer(1,N,sr),out=buffer.getChannelData(0),rhythm=new Float32Array(N),strikes=[],tau=Math.PI*2;
-    const hz=m=>440*2**((m-69)/12);
-    const tone=(b,len,m,amp,kind)=>{
-      const start=Math.round(b*beat*sr),n=Math.min(N-start,Math.round(len*beat*sr)),f=hz(m),life=n/sr;
-      if(n<=0)return;
-      const percussive=kind==='drum'||kind==='snare'||kind==='metal',bus=percussive?rhythm:out;
-      if(kind==='drum'||kind==='snare')strikes.push(start);
+    // V-07 / The Weight of Silence. Ten two-bar phrases in 4/4, one breath per chord.
+    // F#–G–C#–A returns inverted, then opens into a higher answer at the crest.
+    const c=this.ctx,sr=Math.min(24000,c.sampleRate),beat=60/68,N=Math.round(80*beat*sr);
+    const buffer=c.createBuffer(1,N,sr),out=buffer.getChannelData(0),tau=Math.PI*2;
+    const smooth=x=>x>=1?1:x*x*(3-2*x);
+    // Each voice includes its release. The last suspended fifth carries across beat zero.
+    function* voice(b,len,m,amp,kind){
+      const start=Math.round(b*beat*sr),n=Math.round(len*beat*sr),f=440*2**((m-69)/12);
       for(let i=0;i<n;i++){
-        const t=i/sr,p=tau*f*t,remain=life-t;let e=0,v=0;
-        if(kind==='sub'){
-          e=Math.min(1,t/.009,remain/.042)*(.56+.44*Math.exp(-t*8));
-          // Gated bass at an audible octave, with body on small phone speakers.
-          v=.37*Math.sin(p)+.34*Math.sin(2*p)+.20*Math.sin(3*p)+.09*Math.sin(4*p)
-        }else if(kind==='drum'){
-          e=Math.min(1,t/.0025,remain/.045)*Math.exp(-t*7.2);
-          const sweep=tau*(54*t+72*(1-Math.exp(-t*24))/24);
-          const mallet=(.46*Math.sin(tau*476*t)+.34*Math.sin(tau*731*t)+.20*Math.sin(tau*1129*t))*Math.exp(-t*32);
-          v=.66*Math.sin(sweep)+.13*Math.sin(2*sweep)+.64*mallet
-        }else if(kind==='snare'){
-          e=Math.min(1,t/.0025,remain/.05)*Math.exp(-t*9.2);
-          // Deep resonant membrane, plus a dry wooden knock in the mobile speaker band.
-          // The inharmonic attack dies in tens of ms; no continuous hiss/noise.
-          const shell=tau*(152*t+37*(1-Math.exp(-t*23))/23);
-          const knock=(.35*Math.sin(tau*492*t)+.30*Math.sin(tau*816*t)+.22*Math.sin(tau*1181*t)+.13*Math.sin(tau*1547*t))*Math.exp(-t*24);
-          v=.52*Math.sin(shell)+.18*Math.sin(shell*1.55)+.09*Math.sin(shell*2.12)+.94*knock
-        }else if(kind==='metal'){
-          // Short low passed-sounding resonances, not a hiss.
-          e=Math.min(1,t/.009,remain/.06)*Math.exp(-t*10);
-          v=.67*Math.sin(p)+.22*Math.sin(p*1.49)+.08*Math.sin(p*2.15)+.03*Math.sin(p*3.23)
-        }else if(kind==='pulse'){
-          e=Math.min(1,t/.032,remain/.12)*Math.exp(-t*1.8);
-          v=.72*Math.sin(p+.32*Math.sin(p*2)*Math.exp(-t*3))+.19*Math.sin(2*p)+.09*Math.sin(3*p)
-        }else if(kind==='glass'){
-          e=Math.min(1,t/.021,remain/.14)*Math.exp(-t*2.4);
-          v=.83*Math.sin(p+.27*Math.sin(2*p)*Math.exp(-t*5))+.14*Math.sin(2.01*p)+.03*Math.sin(3*p)
+        const t=i/sr,left=(n-1-i)/sr,p=tau*f*t;
+        let v;
+        if(kind==='skin'){
+          // One mallet, coupled modes. The upper shell follows the same pitch bend
+          // as the skin and rings for hundreds of ms instead of a separate click.
+          const q=p+tau*4*(1-Math.exp(-9*t));
+          const body=.62*Math.sin(q)+.36*Math.sin(1.59*q)+.22*Math.sin(2.14*q);
+          const rim=.30*Math.sin(3.62*q)+.27*Math.sin(5.14*q)+.17*Math.sin(7.21*q);
+          v=smooth(t/.032)*smooth(left/.24)*(body*Math.exp(-2.95*t)+rim*Math.exp(-5*t))
+        }else if(kind==='foot'){
+          // Short bass answers, no sustained sub oscillator.
+          v=smooth(t/.095)*smooth(left/.36)*Math.exp(-1.32*t)*
+            (.44*Math.sin(p)+.42*Math.sin(2*p)+.19*Math.sin(3*p))
+        }else if(kind==='bow'){
+          const swell=smooth(t/.39)*smooth(left/.55);
+          const q=p-.68*(1-Math.exp(-7*t))+.075*Math.sin(tau*4.1*t)*smooth(t/.9);
+          v=swell*(.67*Math.sin(q)+.18*Math.sin(q*1.003)+.24*Math.sin(2*q)+
+            .105*swell*Math.sin(3*q)+.052*Math.sin(4*q))*(.74+.26*smooth(left/2))
+        }else if(kind==='bell'){
+          v=smooth(t/.12)*smooth(left/.8)*Math.exp(-.79*t)*
+            (.77*Math.sin(p)+.18*Math.sin(2.007*p)+.05*Math.sin(2.73*p))
         }else{
-          e=Math.min(1,t/.31,remain/.43);
-          v=.79*Math.sin(p+.08*Math.sin(tau*.23*t))+.15*Math.sin(2*p)+.06*Math.sin(p*.997)
+          v=smooth(t/1.65)*smooth(left/1.9)*(.68*Math.sin(p+.14*Math.sin(tau*.21*t))+
+            .24*Math.sin(p*1.0019)+.08*Math.sin(2*p))
         }
-        bus[start+i]+=v*Math.max(0,e)*amp
+        out[(start+i)%N]+=amp*v;
+        if((i&65535)===65535)yield
       }
-    };
-    // F-sharp centre with a flattened second, tritone and minor-third answers.
-    // 3+3+2 cell in bass; the four-note motif changes spacing and register, rather than a constant arpeggio.
-    const harmony=[
-      [30,42,49,55],[31,43,50,54],[30,42,48,57],[28,40,47,54],
-      [33,45,52,55],[36,48,54,57],[31,43,50,58],[30,42,49,55]
-    ];
-    const order=[0,0,1,1,0,1,2,3,0,1,4,0,5,5,6,6,4,4,3,3,0,1,2,5,0,1,6,0,4,3,1,0];
-    const motif=[[0,1.35,54],[1.5,.65,55],[2.25,.78,61],[3.25,.62,57]];
-    const answer=[[0,.78,57],[1.25,1.0,56],[2.75,.95,54]];
-    const motifs=[
-      motif,answer,
-      [[0,.5,54],[.75,.42,55],[1.5,.9,61],[2.75,.8,64],[3.6,.32,61]],
-      [[.25,1.1,57],[1.75,.82,56],[3,.87,54]],
-      [[0,.85,61],[1.25,1.08,64],[2.75,.9,67]],
-      [[0,.55,66],[.75,.48,64],[1.5,.86,61],[2.75,.52,57],[3.5,.4,55]],
-      [[.5,.8,55],[1.75,1,61],[3,.75,54]],
-      [[0,1.38,57],[1.75,1.15,55],[3.25,.65,54]]
-    ];
-    const phraseOrder=[0,1,0,3,0,1,2,3,0,6,4,3,4,7,5,7,6,0,2,4,0,5,2,4,5,2,6,7,4,3,6,7];
-    for(let bar=0;bar<bars;bar++){
-      const b=bar*4,ch=harmony[order[bar]],root=ch[0],intro=bar<4,march=bar>=4&&bar<12,hollow=bar>=12&&bar<16,brk=bar>=16&&bar<18,build=bar>=18&&bar<20,climax=bar>=20&&bar<28,ret=bar>=28;
-      const air=(brk?.036:hollow?.030:climax?.022:.025)*.72;
-      for(const m of ch.slice(1))tone(b,3.8,m,air,'pad');
-      if(hollow||brk)tone(b+.5,2.6,ch[3]+12,.014,'pad');
-
-      // Structural dynamics, not just transposed copies. Bass and kick leave small spaces for one another.
-      let bass,drums,backbeat,percs=[];
-      if(intro){
-        bass=bar<2?[[0,1.08,0],[2.5,.72,0]]:[[.25,.65,0],[1.5,.58,0],[2.75,.62,5],[3.5,.38,0]];
-        drums=bar<2?[0]:[0,3];backbeat=bar<2?[2.5]:[2]
-      }else if(march){
-        bass=bar%2?[[.25,.64,0],[1.25,.51,0],[2.25,.54,7],[3.25,.55,0]]:[[0,.62,0],[.75,.52,0],[1.5,.62,0],[2.5,.52,6],[3.25,.52,0]];
-        drums=bar%2?[0,3]:[0,2.75];backbeat=[2];percs=bar%2?[3.5]:[]
-      }else if(hollow){
-        bass=[[0,1.55,0],[2.75,.65,5]];
-        drums=[0];backbeat=bar%2?[2]:[];percs=bar%2?[3.5]:[]
-      }else if(brk){
-        bass=bar===16?[[0,1.60,0]]:[[.5,.78,0],[2.25,.63,0],[3.5,.35,7]];
-        drums=[0];backbeat=bar===16?[]:[2];percs=bar===17?[3.25]:[]
-      }else if(build){
-        bass=[[0,.61,0],[.75,.39,0],[1.5,.57,0],[2.25,.39,6],[3,.42,7],[3.5,.38,0]];
-        drums=[0,3];backbeat=[2];percs=bar===19?[3.65]:[]
-      }else if(climax){
-        bass=bar%2?[[0,.61,0],[.75,.55,0],[1.5,.61,0],[2.25,.56,7],[3,.58,0],[3.65,.3,5]]:[[.25,.52,0],[1,.38,12],[1.5,.62,0],[2.25,.48,6],[3,.64,0],[3.7,.25,7]];
-        drums=bar%2?[0,3]:[0,2.75];backbeat=[2];percs=bar%2?[3.5]:[]
-      }else{
-        bass=bar<30?[[0,.9,0],[1.5,.78,0],[2.75,.75,5]]:[[0,1.15,0],[2.5,.82,0]];
-        drums=bar<30?[0,3]:[0];backbeat=[2];percs=[]
-      }
-      const bassAmp=(climax?.163:build?.154:march?.151:brk?.113:hollow?.105:.128)*.72;
-      for(const [at,len,n] of bass)tone(b+at,len*.78,root+12+n,bassAmp,'sub');
-      const kickAmp=climax?.218:build?.204:march?.198:brk?.133:hollow?.154:.173;
-      for(const at of drums)tone(b+at,.66,31,kickAmp,'drum');
-      for(const at of backbeat)tone(b+at,.55,50,climax?.183:build?.170:hollow?.118:.158,'snare');
-      for(const at of percs)tone(b+at,.29,49,climax?.032:.023,'metal');
-      if(bar%4===3&&bar<28)tone(b+3.45,.42,37,.038,'metal');
-
-      const trans=root-30,phrase=motifs[phraseOrder[bar]],melodicKind=hollow||brk||intro?'glass':'pulse';
-      for(const [at,len,n] of phrase){
-        const amp=climax?.059:build?.050:hollow?.046:brk?.042:.050;
-        tone(b+at,Math.min(len,4-at),n+trans,amp,melodicKind);
-        if(climax&&bar%2===0)tone(b+at+.08,Math.min(len*.70,3.92-at),n+trans+12,.024,'glass');
-      }
-      // A contrasting slower upper-register answer enters at the bridge, then resolves in the return.
-      if(hollow||brk)tone(b+1.75,1.9,root+33+(bar%2?0:3),.028,'glass');
-      if(build||climax)tone(b+2.7,.83,root+31+(bar%4===3?2:0),.029,'glass');
-      yield; // only one bar per idle slice, shared with the synchronous fallback
     }
-    // Duck the melodic bus on each drum strike, not the other way round. Dry percussion
-    // is kept out of the echo so each deliberate slow hit can be heard on a small speaker.
-    const duck=new Float32Array(N);duck.fill(1);const lead=Math.round(sr*.012),release=Math.round(sr*.168);
-    for(const strike of strikes){for(let j=-lead;j<=release;j++){
-      const i=(strike+j+N)%N,u=j<0?(-j/lead):j/release;
-      const level=.43+.57*(u*u*(3-2*u));duck[i]=Math.min(duck[i],level)
-    }}
-    const dry=new Float32Array(out),echo=Math.round(sr*beat*.75),echo2=Math.round(sr*beat*1.5);
-    let peak=0;for(let i=0;i<N;i++){
-      const fade=Math.min(1,i/(sr*.035),(N-1-i)/(sr*.035));
-      const music=dry[i]+.10*dry[(i-echo+N)%N]+.030*dry[(i-echo2+N)%N];
-      const mix=music*duck[i]+rhythm[i];
-      // Gentle soft peak control gives punchy drum attacks headroom without raising the bus.
-      out[i]=mix/(1+Math.abs(mix)*1.8)*fade;
-      peak=Math.max(peak,Math.abs(out[i]));if(i%131072===131071)yield
+    // Chord, intensity, bowed line [offset, beats, pitch], bass [offset, pitch].
+    // Descent / response / empty vault / ascent / crest / unresolved return.
+    const phrases=[
+      [[49,57,64],.72,[[.5,2.9,42],[3.5,1.8,43],[5.5,2.6,49]],[[1,42]]],
+      [[50,55,61],.81,[[.25,3.8,45],[5,2.6,43]],[[.75,43],[5.5,38]]],
+      [[49,54,57],.88,[[.5,2.4,42],[3,2,49],[5,2.9,48]],[[1,42],[6,40]]],
+      [[48,55,63],.96,[[.25,3,51],[3.5,1.8,50],[5.5,2.4,45]],[[.75,36],[4,43]]],
+      [[52,58],.55,[[1,4.6,47]],[]],
+      [[50,57,61],.76,[[.5,3.1,43],[4,3.6,42]],[[1,38]]],
+      [[48,54,57],.98,[[.25,2.7,42],[3,1.9,43],[5,2.8,48]],[[.75,36],[5.5,43]]],
+      [[49,55,64],1.18,[[.5,3.4,54],[4,1.8,55],[6,2.1,61]],[[1,42],[4.5,37]]],
+      [[50,57,61],1.10,[[.25,2.8,57],[3,2.4,51],[5.5,2.5,50]],[[.75,38],[4,45]]],
+      [[49,56],.68,[[.5,3.6,49],[4.5,2.8,43]],[[1,37]]]
+    ];
+    for(const [j,[ch,d,line,bass]] of phrases.entries()){
+      const b=j*8;
+      for(const [k,m] of ch.entries())yield* voice(b+k*.24,j===4?6.4:9.25,m,.043*d,'veil');
+      for(const [at,len,m] of line)yield* voice(b+at,len,m,.088*d,'bow');
+      for(const [at,m] of bass)yield* voice(b+at,1.55,m,.103*d,'foot');
+      yield
     }
-    // Preserve the prior output gain; reductions are not undone by normalization.
-    const gain=Math.min(2.15,.46/Math.max(peak,.01));for(let i=0;i<N;i++){out[i]*=gain;if(i%131072===131071)yield}
+    for(const [b,m,a] of [[6,73,.039],[15,67,.046],[26,72,.054],[34,70,.056],
+      [40,69,.037],[52,72,.052],[58,76,.064],[64,74,.067],[70,69,.044],[76,67,.031]]){
+      yield* voice(b,4.3,m,a,'bell')
+    }
+    // Pre-dip only the pitched voices. Widely spaced downbeats, a full two-bar rest,
+    // then a weighted 3+3+2 turnaround. No mix-wide gain compensation.
+    const hits=[[0,35,.232],[5,38,.171],[8,35,.224],[12,37,.194],
+      [16,35,.242],[20,38,.186],[24,36,.238],[29,35,.208],
+      [40,38,.179],[45,37,.19],[48,36,.238],[52,38,.216],
+      [56,35,.268],[59,38,.23],[62,36,.224],[64,35,.258],[68,38,.208],[72,35,.19]];
+    for(const [b,m,a] of hits){
+      const start=Math.round(b*beat*sr);
+      for(let i=-Math.floor(sr*.11);i<sr*.55;i++){
+        const t=i/sr;
+        out[(start+i+N)%N]*=.64+.36*smooth(Math.abs(t)/(t<0?.11:.55))
+      }
+      yield* voice(b,1.94,m,a,'skin')
+    }
     return buffer
   }
   setTheme(theme){

@@ -62,21 +62,40 @@ else{
 }
 run('gameAudio.tick("playing",false,false,true)');
 assert.equal(run('gameAudio.theme'),'archon');
-const archon=run('gameAudio.tracks.archon.getChannelData(0)'),duration=archon.length/run('gameAudio.tracks.archon.sampleRate');
-assert.ok(duration>=60&&duration<=80);
-let peak=0,energy=0;for(const x of archon){assert.ok(Number.isFinite(x));peak=Math.max(peak,Math.abs(x));energy+=x*x}
-assert.ok(peak>.25&&peak<.48);assert.ok(Math.sqrt(energy/archon.length)>.045);
-assert.equal(Math.abs(archon[0]-archon.at(-1)),0);
-// Distinct breakdown and climax; percussion accents should not be buried by the pad.
-const barSamples=archon.length/32,rmsRange=(a,b)=>{let energy=0,n=0;for(let i=Math.round(a);i<Math.round(b);i++){energy+=archon[i]**2;n++}return Math.sqrt(energy/n)};
-assert.ok(rmsRange(20*barSamples,28*barSamples)>rmsRange(16*barSamples,18*barSamples)*1.24);
-assert.ok(Math.sqrt(energy/archon.length)<.125,'music remains beneath game-effect headroom');
-const beatSamples=barSamples/4,activeBeat=20*barSamples;
-assert.ok(rmsRange(activeBeat,activeBeat+beatSamples*.19)>rmsRange(activeBeat+beatSamples*.63,activeBeat+beatSamples*.79)*1.12);
-// The slow membrane hit has a short, dry attack in the phone speaker band.
-const rate=run('gameAudio.tracks.archon.sampleRate'),phoneBand=(sample,count)=>{let l=0,h=0,e=0;const kl=1-Math.exp(-2*Math.PI*400/rate),kh=1-Math.exp(-2*Math.PI*1600/rate);for(let i=0;i<count;i++){const x=archon[Math.round(sample)+i];l+=kl*(x-l);h+=kh*(x-h);e+=(h-l)**2}return Math.sqrt(e/count)};
-assert.ok(phoneBand(activeBeat+2*beatSamples,Math.round(rate*.035))>.035,'audible dry tom attack');
-
+const archon=run('gameAudio.tracks.archon.getChannelData(0)');
+const rate=run('gameAudio.tracks.archon.sampleRate'),beat=60/68;
+assert.equal(archon.length,Math.round(rate*80*beat));
+let peak=0,energy=0;
+for(const x of archon){assert.ok(Number.isFinite(x));peak=Math.max(peak,Math.abs(x));energy+=x*x}
+const boss=run('gameAudio.tracks.boss.getChannelData(0)');
+const rms=Math.sqrt(energy/archon.length);
+assert.ok(peak>.3&&peak<.46&&rms>.04&&rms<.065);
+assert.ok(rms<Math.sqrt(boss.reduce((sum,x)=>sum+x*x,0)/boss.length),'room for combat cues');
+// A held chord crosses the splice. Its slope should continue through the seam.
+const splice=archon[0]-archon.at(-1);
+assert.ok(Math.abs(splice)<.005);
+for(const slope of [archon[1]-archon[0],archon.at(-1)-archon.at(-2)])assert.ok(Math.abs(splice-slope)<.001);
+const rmsRange=(a,b,data=archon)=>{
+ const section=data.subarray(Math.round(a*rate),Math.round(b*rate));
+ return Math.sqrt(section.reduce((sum,x)=>sum+x*x,0)/section.length)
+};
+const rest=rmsRange(32*beat,40*beat),crest=rmsRange(56*beat,72*beat);
+assert.ok(crest>rest*2&&crest>rmsRange(0,16*beat)*1.25&&crest>rmsRange(72*beat,80*beat)*1.4);
+// Measure broad accents in the rendered waveform, including the long gap before the build.
+const hits=[];
+for(let b=0;b<80;b++){
+ const t=b*beat,onset=rmsRange(t+.03,t+.22);
+ if(onset>.071&&(!b||onset>1.4*rmsRange(t-.15,t)))hits.push(b)
+}
+assert.deepEqual(hits,[0,5,8,12,16,20,24,29,40,45,48,52,56,59,62,64,68,72]);
+let low=0,high=0;
+const kl=1-Math.exp(-2*Math.PI*400/rate),kh=1-Math.exp(-2*Math.PI*1600/rate);
+const phone=archon.map(x=>{low+=kl*(x-low);high+=kh*(x-high);return high-low});
+for(const b of hits){
+ const t=b*beat,body=rmsRange(t+.035,t+.23,phone);
+ assert.ok(body>.015&&body>rmsRange(t+.60,t+.80,phone),'sustained midrange on beat '+b)
+}
+assert.ok(rmsRange(0,.008,phone)<rmsRange(.035,.12,phone)*.4,'soft onset');
 assert.deepEqual(archon,run('gameAudio.composeArchon().getChannelData(0)'));
 run('globalThis.archonSource=gameAudio.activeTrack.source;gameAudio.tick("playing",false,true,true)');assert.equal(run('gameAudio.theme'),'archon');
 run('gameAudio.tick("paused",false,false,true)');assert.ok(run('gameAudio.activeTrack.source===archonSource'));assert.equal(run('gameAudio.sceneMusic.gain.value'),.55);
@@ -86,7 +105,7 @@ run('gameAudio.update({master:0,music:0,effects:80})');assert.equal(run('gameAud
 run('gameAudio.tick("playing",false,true,false)');assert.equal(run('gameAudio.theme'),'boss');assert.ok(run('archonSource.stopped'));
 run('gameAudio.tick("playing",false,false,false)');assert.equal(run('gameAudio.theme'),'ambient');
 run('gameAudio.tick("playing",false,false,true);gameAudio.tick("result",false,false,true)');assert.equal(run('gameAudio.theme'),'ambient');
-console.log('Archon original 32-bar score, deterministic loop, bounded peak, pause/visibility/retreat/result and ordinary theme compatibility passed');
+console.log('Archon 68 BPM 20-bar score, deterministic loop, bounded peak, pause/visibility/retreat/result and ordinary theme compatibility passed');
 assert.ok(!fs.readFileSync('web/pixel/audio.js','utf8').includes('attackCue(kind'),'historical laboratory is unchanged');
 
 console.log('Clean deterministic scores, bounded peak levels, final-boss crossfade, pause, preview and return to ambient passed');
