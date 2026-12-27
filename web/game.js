@@ -1374,7 +1374,12 @@ function spawnWave(g,dt){
 // longer than 6 units cannot be skipped by any allowed substep.
 const enemyWarningPathCache=new WeakMap();
 function enemyAttackPaths(e,g){
- const shell=e.kind==='shellback',charge=e.special==='charger'||shell,fan=!charge&&g.t>=75,offsets=fan?[-.24,0,.24]:[0],r=charge?e.r:5;
+ const shell=e.kind==='shellback',charge=e.special==='charger'||shell;
+ // Spit count is selected at release, not at windup onset. Both the clock
+ // and remaining wind are simulation-time values (paused together). Recoil
+ // can delay windup; the release may also round up by one <=25ms substep.
+ const release=e.state==='windup'?Math.max(g.t,e.recoilUntil||0,e.stunUntil||0)+Math.max(0,e.wind||0)+1/40:g.t;
+ const fan=!charge&&release>=75,offsets=fan?[-.24,0,.24]:[0],r=charge?e.r:5;
  const old=enemyWarningPathCache.get(e);
  if(old&&old.x===e.x&&old.y===e.y&&old.a===e.attackDir&&old.r===r&&old.fan===fan&&old.charge===charge&&old.shell===shell&&old.world===shipWorld&&old.deck===g.deck)return old.paths;
  const paths=[];
