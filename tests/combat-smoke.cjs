@@ -23,6 +23,13 @@ run('start();game.t=250;awaken(game);damageEnemy(game.boss,20,"coil",0);damageEn
 assert.ok(run('!game.boss.stunUntil&&!game.boss.kvx'),'boss resists crowd control');
 run('start();game.shotgun=1;game.enemies=[{x:868,y:570,hp:300,r:15,speed:0,hit:0}];fireExtras(game,.025)');
 assert.equal(run('game.shots.length'),5);assert.equal(run('game.flashes[0].kind'),'shotgun');assert.equal(run('new Set(game.shots.map(b=>b.blast)).size'),1);
+// Early reload only; all five actual firing levels, one blast, unchanged spread/damage and no premature shot.
+for(let lv=1;lv<=5;lv++){
+ run('start();game.shotgun='+lv+';game.enemies=[{x:868,y:570,hp:300,r:15,speed:0,hit:0}];fireExtras(game,.025)');
+ const cd=lv<=2?1.2:1.4;assert.equal(run('game.ready.shotgun'),cd);assert.equal(run('game.shots.length'),5);assert.ok(run('game.shots.every(b=>b.power==='+ (6+lv*2) +')'));assert.ok(run('equipment(game)').includes(cd.toFixed(1).replace('.',',')+' с'));
+ run('game.t='+ (cd-.001)+';fireExtras(game,.025)');assert.equal(run('game.shots.length'),5);run('game.t='+cd+';fireExtras(game,.025)');assert.equal(run('game.shots.length'),10);
+}
+run('start();game.shotgun=5;game.mutations.flesh=1;game.enemies=[{x:868,y:570,hp:300,r:15,speed:0,hit:0}];fireExtras(game,.025)');assert.equal(run('game.ready.shotgun'),1.4);assert.equal(run('game.shots.length'),7);assert.ok(run('game.shots.every(b=>b.power===16&&b.pierce instanceof Set)'));
 run('start();game.coil=1;game.enemies=[{x:868,y:570,hp:300,r:15,speed:0,hit:0}];step(.025)');
 assert.ok(run('game.enemies[0].stunUntil>game.t&&game.arcs.length===1'));
 run('start();globalThis.acidEnemy={x:game.p.x,y:game.p.y,r:16,hp:1,kind:"spitter",special:"spitter"};game.enemies=[acidEnemy];damageEnemy(acidEnemy,99,"rifle",0);damageEnemy(acidEnemy,99,"rifle",0)');
