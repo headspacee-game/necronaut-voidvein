@@ -99,6 +99,7 @@ function drawNewFlame(f,g){
 function drawNewBurn(e,g){
  if(!(e.burnUntil>g.t)||!projectileFrames())return;
  const life=Math.min(1,(e.burnUntil-g.t)*4),a=projectileReduced()?0:g.t*3,idx=evolved(g,'flame')?14:10;
+ if(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('mechanical',3,2,e.x+Math.sin(a)*5,e.y-15,-Math.PI/2,24,life*.73,idx===14?'hue-rotate(250deg) saturate(.86)':null))return;
  if(!(idx===14&&typeof clarityStamp==='function'&&clarityStamp(1,e.x+Math.sin(a)*5,e.y-15,-Math.PI/2,24,life*.73)))projectileStamp(idx,e.x+Math.sin(a)*5,e.y-15,-Math.PI/2,24,life*.73,idx===14?'hue-rotate(110deg) saturate(.8)':null);
  if(settings.quality!=='low'&&!projectileReduced()&&!(idx===14&&typeof clarityStamp==='function'&&clarityStamp(1,e.x-8,e.y-6,-1.7,16,life*.5)))projectileStamp(idx,e.x-8,e.y-6,-1.7,16,life*.5,idx===14?'hue-rotate(110deg) saturate(.8)':null);
 }

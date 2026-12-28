@@ -33,7 +33,7 @@ function weaponCinemaContact(f,u,g){
  const family={rifle:['mechanical',0,35],shotgun:['mechanical',1,46],disc:['blades',1,38],flame:['mechanical',3,40],coil:['organic',0,35],abyss:['organic',1,36],lash:['organic',2,38],pulse:['organic',3,36],blades:['blades',0,38]}[f.kind];
  if(!family)return false;if(u<0||u>=1)return true;const [id,row,size]=family,phase=f.kind==='blades'?3:u<.7?2:3;
  const alpha=u<.22?1:u<.70?.95-(u-.22)*.65:(1-u)/.30*.73;
- const tint=f.armored?'saturate(.45) hue-rotate(120deg)':f.kind==='flame'&&typeof evolved==='function'&&evolved(g,'flame')?'hue-rotate(110deg) saturate(.85)':null;
+ const tint=f.armored?'saturate(.45) hue-rotate(120deg)':f.kind==='flame'&&typeof evolved==='function'&&evolved(g,'flame')?'hue-rotate(250deg) saturate(.86)':null;
  return weaponCinemaStamp(id,row,phase,f.x,f.y,f.angle||0,size*(1+u*.16),alpha,tint);
 }
 function weaponCinemaMuzzle(f,g){
@@ -45,7 +45,7 @@ function weaponCinemaMuzzle(f,g){
 function weaponCinemaFlame(f,g){
  if(!weaponCinemaFrame('mechanical',3,1))return false;
  const life=Math.max(0,Math.min(1,(f.until-g.t)/.23)),age=1-life;if(!life)return true;
- const reduce=projectileReduced(),tint=f.evo?'hue-rotate(110deg) saturate(.85)':null;
+ const reduce=projectileReduced(),tint=f.evo?'hue-rotate(250deg) saturate(.86)':null;
  ctx.save();clipProjectileFlame(f);
  // Full cone remains visible as soon as the real instantaneous hit resolves.
  // A few broad coherent flame tongues, each with a generated shape phase;
