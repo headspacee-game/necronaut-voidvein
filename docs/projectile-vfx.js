@@ -41,8 +41,9 @@ function drawNewBullet(b,g){
  const a=Math.atan2(b.vy,b.vx),evo=!!b.pierce,pellet=!!b.pellet,x=b.x,y=b.y-30;
  const tint=evo&&!pellet?'hue-rotate(308deg) saturate(1.15)':null;
  // Pellets remain small, dense individual bodies; rail darts read as long metal slugs.
- projectileStamp(pellet?(evo?13:5):1,x,y,a,pellet?(evo?18:13):40,1,tint);
- if(!pellet&&!projectileReduced()&&settings.quality!=='low'){
+ const cinematic=!pellet&&typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('mechanical',0,1,x,y,a,34,1,tint);
+ if(!cinematic)projectileStamp(pellet?(evo?13:5):1,x,y,a,pellet?(evo?18:13):40,1,tint);
+ if(!cinematic&&!pellet&&!projectileReduced()&&settings.quality!=='low'){
   for(const [d,alpha,size] of [[15,.33,30],[28,.15,21]]){
    const q={x:b.x-Math.cos(a)*d,y:b.y-Math.sin(a)*d};
    if(clearPath(b,q,2))projectileStamp(1,q.x,q.y-30,a,size,alpha,tint);
@@ -51,6 +52,7 @@ function drawNewBullet(b,g){
  return true;
 }
 function drawNewMuzzle(f,g){
+ if(typeof weaponCinemaMuzzle==='function'&&weaponCinemaMuzzle(f,g))return true;
  if(!['rifle','shotgun'].includes(f.kind)||!projectileFrames())return false;
  const u=(g.t-f.at)/f.life;if(u<0||u>=1)return true;
  const shot=f.kind==='shotgun',idx=shot?(f.evo?7:4):f.evo?12:0,age=g.t-f.at;
@@ -79,6 +81,7 @@ function clipProjectileFlame(f){
  ctx.translate(0,20);
 }
 function drawNewFlame(f,g){
+ if(typeof weaponCinemaFlame==='function'&&weaponCinemaFlame(f,g))return true;
  if(!projectileFrames())return false;
  const life=Math.max(0,Math.min(1,(f.until-g.t)/.23)),age=1-life,reduce=projectileReduced();if(!life)return true;
  ctx.save();clipProjectileFlame(f);
@@ -96,10 +99,12 @@ function drawNewFlame(f,g){
 function drawNewBurn(e,g){
  if(!(e.burnUntil>g.t)||!projectileFrames())return;
  const life=Math.min(1,(e.burnUntil-g.t)*4),a=projectileReduced()?0:g.t*3,idx=evolved(g,'flame')?14:10;
+ if(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('mechanical',3,2,e.x+Math.sin(a)*5,e.y-15,-Math.PI/2,24,life*.73,idx===14?'hue-rotate(250deg) saturate(.86)':null))return;
  if(!(idx===14&&typeof clarityStamp==='function'&&clarityStamp(1,e.x+Math.sin(a)*5,e.y-15,-Math.PI/2,24,life*.73)))projectileStamp(idx,e.x+Math.sin(a)*5,e.y-15,-Math.PI/2,24,life*.73,idx===14?'hue-rotate(110deg) saturate(.8)':null);
  if(settings.quality!=='low'&&!projectileReduced()&&!(idx===14&&typeof clarityStamp==='function'&&clarityStamp(1,e.x-8,e.y-6,-1.7,16,life*.5)))projectileStamp(idx,e.x-8,e.y-6,-1.7,16,life*.5,idx===14?'hue-rotate(110deg) saturate(.8)':null);
 }
 function drawNewContact(f,u,g){
+ if(typeof weaponCinemaContact==='function'&&weaponCinemaContact(f,u,g))return true;
  if(f.kind==='disc'&&typeof drawClearDiscContact==='function'&&drawClearDiscContact(f,u))return true;
  if(!['rifle','shotgun','disc','flame'].includes(f.kind)||!projectileFrames())return false;
  if(u<0||u>=1)return true;

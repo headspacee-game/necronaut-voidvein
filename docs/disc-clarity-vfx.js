@@ -20,6 +20,7 @@ function clearDiscFrames(){
  return clearDiscCells=cells;
 }
 function clearDiscStamp(i,x,y,a,extent,alpha){
+ if(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('blades',1,i,x,y,a,extent,alpha))return true;
  const c=clearDiscFrames()?.[i];if(!c||alpha<=0)return false;const z=extent/Math.max(c.w,c.h);
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=Math.min(1,alpha);ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a);
  if(i===0&&'filter' in ctx)ctx.filter='brightness(1.40) saturate(1.13)';

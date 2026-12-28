@@ -2,7 +2,7 @@
 'use strict';
 // Transparent generated attack phases, never used by the damage simulation.
 const enemyMeleeArt=typeof Image==='function'?new Image():null;
-if(enemyMeleeArt)enemyMeleeArt.src='enemy-melee-vfx.png?v=190d154dev129';
+if(enemyMeleeArt)enemyMeleeArt.src='enemy-melee-vfx.png?v=190d166hostile';
 let enemyMeleeCrops;
 function enemyMeleeFrames(){
  if(enemyMeleeCrops)return enemyMeleeCrops;
@@ -18,9 +18,10 @@ function enemyMeleeFrames(){
  return enemyMeleeCrops=frames;
 }
 function meleeStamp(row,phase,x,y,a,extent,alpha){
- const f=enemyMeleeFrames()?.[row*3+phase];if(!f||alpha<=0)return false;const k=extent/Math.max(f.w,f.h);
+ const f=enemyMeleeFrames()?.[row*3+phase];if(!f||alpha<=0)return false;const k=extent/116;
  ctx.save();ctx.globalAlpha*=alpha;ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a);
- ctx.drawImage(enemyMeleeArt,f.x,f.y,f.w,f.h,-f.w*k/2,-f.h*k/2,f.w*k,f.h*k);ctx.restore();return true
+ // Draw the complete centered cell so phases share the same anchor and scale.
+ ctx.drawImage(enemyMeleeArt,phase*128+6,row*128+6,116,116,-58*k,-58*k,116*k,116*k);ctx.restore();return true
 }
 function meleeShape(e,m,q){
  ctx.beginPath();
@@ -35,6 +36,7 @@ function drawEnemyMeleeAir(g){drawEnemyMeleeLayer(g,true)}
 function drawEnemyMeleeLayer(g,air){
  for(const e of g.enemies){
   const m=e.melee,q=meleeProfile(e);if(!q||!m||e.hp<=0)continue;
+  if(typeof drawOrdinaryMotionMelee==='function'&&drawOrdinaryMotionMelee(e,m,q,g,air))continue;
   const wind=m.phase==='windup',strike=m.phase==='strike',age=g.t-(m.contactAt??m.strikeAt);
   if(air&&wind){if(typeof drawClearMeleeAccent==='function')drawClearMeleeAccent(e,m,q,g);continue}
   if(air===wind||(!wind&&!strike&&age>.40))continue;

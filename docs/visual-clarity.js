@@ -24,7 +24,7 @@ function drawClearMiniBeam(q,t){
  const fade=clamp(1-(t-q.at)/.23,0,1),r=q.r+R;if(fade<=0)return true;
  ctx.save();if(typeof ishClipSight==='function')ishClipSight(q,r,true);ctx.translate(q.x,q.y);ctx.rotate(q.a);ctx.beginPath();ctx.rect(0,-r,q.length,r*2);ctx.clip();
  // The actual beam is instantaneous; overlapping native fragments fade in place.
- for(let d=5;d<q.length+8;d+=18){organicStamp(1,{x:d,y:0},0,36,fade*.9);for(const side of [-1,1])organicStamp(1,{x:d,y:side*(r-10)},side*.15,32,fade*.46)}
+ for(let d=5;d<q.length+8;d+=19){if(typeof specialEnemyArtReady==='function'&&specialEnemyArtReady()){specialEnemyStamp(3,fade>.45?1:2,d,0,0,42,fade*.92);for(const side of [-1,1])specialEnemyStamp(3,1,d,side*(r-10),side*.15,36,fade*.38)}else{organicStamp(1,{x:d,y:0},0,36,fade*.9);for(const side of [-1,1])organicStamp(1,{x:d,y:side*(r-10)},side*.15,32,fade*.46)}}
  organicStamp(2,{x:q.length-5,y:0},0,30,fade*.88);ctx.restore();return true
 }
 function drawClearShipHazard(e,t,pen=ctx){
@@ -35,11 +35,11 @@ function drawClearShipHazard(e,t,pen=ctx){
  if(typeof organicWarningTerrain==='function')organicWarningTerrain(kind,e.x-r,e.y-r,2*r,2*r,progress,true);
  for(let i=0;i<n;i++){const a=i*Math.PI*2/n,d=r-9-(i%3)*2,x=e.x+Math.cos(a)*d,y=e.y+Math.sin(a)*d;
   if(e.type==='steam'||e.type==='cryo')clarityStamp(2,x,y,a,active?37:30,active?.64:.44+.24*progress,pen);
-  else if(typeof organicCue==='function')organicCue('jammer',x,y,a+Math.PI/2,30,.50+.32*progress)
+  else if(typeof organicCue==='function')organicCue('jammer',x,y,a+Math.PI/2,30,.50+.32*progress,true)
  }
  for(let i=0;i<8;i++){const a=i*2.39,d=r*(.25+(i%3)*.17),x=e.x+Math.cos(a)*d,y=e.y+Math.sin(a)*d;
   if(e.type==='steam'||e.type==='cryo')clarityStamp(2,x,y-4,a,active?42:25,active?.76:.36,pen);
-  else if(typeof organicCue==='function')organicCue('jammer',x,y,a,31,active?.78:.42)
+  else if(typeof organicCue==='function')organicCue('jammer',x,y,a,31,active?.78:.42,true)
  }
  if(active&&e.type==='steam')for(let i=0;i<5;i++){const a=i*2.39,d=r*.27,drift=Math.sin(t*2+i)*6;clarityStamp(2,e.x+Math.cos(a)*d,e.y+Math.sin(a)*d-8+drift,a,47,.70,pen)}
  pen.restore();return true

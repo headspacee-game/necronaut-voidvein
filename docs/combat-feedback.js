@@ -176,7 +176,18 @@ function feedbackPlayerLabel(x,y,text,color,alpha){
  ctx.fillStyle='#111518';ctx.fillText(text,x+1,y+1);ctx.fillText(text,x-1,y);ctx.fillText(text,x,y-1);
  ctx.fillStyle=color;ctx.fillText(text,x,y);ctx.restore();
 }
+function drawSynergyFeedback(g){
+ if(!g.synergyFx?.length)return;
+ const palette={conductor:['organic',0,2,'#9de9ed'],thermal:['mechanical',3,2,'#ffc397'],rupture:['blades',0,3,'#e1c7f5']};
+ for(const q of g.synergyFx){
+  const u=(g.t-q.at)/.65,spec=palette[q.key];if(!spec||u<0||u>=1)continue;
+  const [id,row,col,color]=spec,alpha=Math.min(1,(1-u)*2);
+  if(u<.55&&typeof weaponCinemaStamp==='function')weaponCinemaStamp(id,row,u<.28?col:3,q.x,q.y-15,q.a+(q.key==='rupture'?.55:0),q.key==='rupture'?52:43,Math.max(0,1-u/.55)*.88);
+  if(q.label)feedbackPlayerLabel(q.x,q.y-44-(feedbackReducedMotion()?0:u*8),WEAPON_SYNERGIES[q.key].label,color,alpha);
+ }
+}
 function drawCombatFeedbackAir(g){
+ drawSynergyFeedback(g);
  const f=g.feedback;if(!f)return;
  const p=g.p,reduce=feedbackReducedMotion();
  for(const q of f.flights){
@@ -207,6 +218,7 @@ function drawCombatFeedbackAir(g){
  }
  const event=bestMutationFeedback(f);
  if(event&&g.t-event.at<.58){
+  if(typeof weaponCinemaMutation==='function'&&weaponCinemaMutation(event,p,g))return;
   const u=(g.t-event.at)/.58,alpha=(1-u)*.94,spec=FEEDBACK_MUTATION[event.kind];
   ctx.save();ctx.globalAlpha=alpha;
   for(let i=0;i<(reduce?3:6);i++){

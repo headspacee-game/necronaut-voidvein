@@ -61,7 +61,7 @@ function drawTidalWave(q,g){
  const hasMask=typeof ishClipSight==='function';if(hasMask)ishClipSight(q,c.waveRange+2);
  for(let j=0;j<n;j++){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-9),y=q.y+Math.sin(a)*(rad-9);
   if(!hasMask&&!clearPath(q,{x:q.x+Math.cos(a)*rad,y:q.y+Math.sin(a)*rad},2))continue;
-  if(!rangedStamp(j%3===0?4:3,x,y,a+Math.PI/2,43,j%3===0?16:21,fade))fxSprite('shard',x,y,1.3,a+Math.PI/2,'arc',fade*.85);
+  if(!(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('organic',3,rad>=c.waveRange?3:1,x,y,a+Math.PI/2,40,fade))&&!rangedStamp(j%3===0?4:3,x,y,a+Math.PI/2,43,j%3===0?16:21,fade))fxSprite('shard',x,y,1.3,a+Math.PI/2,'arc',fade*.85);
  }
  if(rad>=c.waveRange)for(let j=0;j<n;j+=3){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-7),y=q.y+Math.sin(a)*(rad-7);if(clearPath(q,{x,y},2))rangedStamp(5,x,y,a+Math.PI/2,25,8,fade*.45)}
  ctx.restore();
@@ -73,6 +73,7 @@ const bladeDistinctionArt=typeof Image==='function'?new Image():null;
 if(bladeDistinctionArt)bladeDistinctionArt.src='blade-distinction.png?v=190d147bladearea';
 const bladeCrops=[[8,65,139,34],[3,58,153,45],[9,67,143,28]];
 function bladeStamp(i,x,y,a,w,alpha){
+ if(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('blades',0,i,x,y,a,w,alpha))return true;
  if(!bladeDistinctionArt?.complete||!bladeDistinctionArt.naturalWidth)return false;
  const [sx,sy,sw,sh]=bladeCrops[i];ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a);
  const h=w*sh/sw;ctx.drawImage(bladeDistinctionArt,sx+i*160,sy,sw,sh,-w/2,-h/2,w,h);ctx.restore();return true
@@ -182,8 +183,9 @@ function drawExtras(g){
 }
 function projectiles(){
  const g=game;
- for(const b of g.hostileShots){if(b.ishBoss&&typeof drawIshVaalProjectile==='function'&&drawIshVaalProjectile(b,g.t))continue;let a=Math.atan2(b.vy,b.vx);const pal=b.kind==='acid'?'acid':b.kind==='void'?'shard':'spit';fxSprite('spit',b.x,b.y-13,3,a,pal);fxSprite('smoke',b.x-Math.cos(a)*12,b.y-13-Math.sin(a)*12,1.6,a,pal,.55)}
+ for(const b of g.hostileShots){if(b.ishBoss&&typeof drawIshVaalProjectile==='function'&&drawIshVaalProjectile(b,g.t))continue;let a=Math.atan2(b.vy,b.vx);if(!b.ishBoss&&typeof drawGeneratedHostileShot==='function'&&drawGeneratedHostileShot(b,a,g.t))continue;const pal=b.kind==='acid'?'acid':b.kind==='void'?'shard':'spit';fxSprite('spit',b.x,b.y-13,3,a,pal);fxSprite('smoke',b.x-Math.cos(a)*12,b.y-13-Math.sin(a)*12,1.6,a,pal,.55)}
  if(typeof drawIshVaalShotImpacts==='function')drawIshVaalShotImpacts(g,g.t);
+ if(typeof miniMotionDrawShotContacts==='function')miniMotionDrawShotContacts(g);
  drawExtras(g);
  for(const b of g.shots){
   if(typeof drawNewBullet==='function'&&drawNewBullet(b,g))continue;
@@ -200,6 +202,7 @@ function projectiles(){
  const contactAccents=new Set();
  for(const f of g.impacts){
   const u=(g.t-f.at)/f.life;
+  if(typeof weaponCinemaContact==='function'){const key=f.kind+':'+Math.round(f.x/8)+':'+Math.round(f.y/8)+':'+Math.floor(f.at/.055);if(contactAccents.has(key))continue;if(weaponCinemaContact(f,u,g)){contactAccents.add(key);continue}}
   if(typeof projectileFrames==='function'&&projectileFrames()&&['rifle','shotgun','disc','flame'].includes(f.kind)){
    const key=f.kind+':'+Math.round(f.x/8)+':'+Math.round(f.y/8)+':'+Math.floor(f.at/.055);
    if(!contactAccents.has(key)){contactAccents.add(key);drawNewContact(f,u,g)}continue;
@@ -331,6 +334,7 @@ function enemyChargeBody(e,t){
  const wind=e.state==='windup',charge=e.state==='charge',recent=t-(e.attackAt??-10)<.23;
  if(e.elder||!e.special||(!wind&&!charge&&!recent))return;
  if(e.kind==='leech'||e.kind==='whisperer'){
+  if(typeof drawOrdinaryAreaBody==='function'&&drawOrdinaryAreaBody(e,t))return;
   if(wind){
    const f=clamp(1-e.wind/(e.windTotal||1),0,1),leech=e.kind==='leech',pal=leech?'venom':'shard',y=e.y-(leech?19:34);
    fxSprite('spark',e.x,y,2.4+f*2,0,pal,1);
@@ -340,6 +344,7 @@ function enemyChargeBody(e,t){
  }
  const a=e.attackDir||0,dx=Math.cos(a),dy=Math.sin(a);
  const x=e.x+dx*(e.special==='charger'?14:18),y=e.y+dy*14-15;
+ if(typeof drawGeneratedEnemyBody==='function'&&drawGeneratedEnemyBody(e,t,x,y,a))return;
  if(wind){
   const f=clamp(1-e.wind/(e.windTotal||.7),0,1);
   const palette=e.special==='charger'?'danger':'acid';
@@ -355,6 +360,7 @@ function enemyChargeBody(e,t){
 }
 function drawBossCast(b,t){
  if(b.elder&&typeof drawIshVaalCast==='function'&&drawIshVaalCast(b,t))return;
+ if(typeof miniMotionCast==='function'&&miniMotionCast(b,t))return;
  for(const q of b.marks??[]){if(!b.elder&&typeof drawOrganicMiniMark==='function'&&drawOrganicMiniMark(b,q,t))continue;drawVoidMark({...q,r:q.r+R},t,true)}
  for(const q of b.lanes??[]){
   if(!b.elder&&typeof drawOrganicMiniLane==='function'&&drawOrganicMiniLane(b,q,t))continue;
@@ -387,7 +393,7 @@ function drawBossCast(b,t){
 function bossBodyFx(b,t){
  const y=b.y-(b.elder?33:25),recover=b.recoverUntil>t,cast=b.marks?.length||b.lanes?.length||b.volley;
  if(recover){fxSprite('spark',b.x,y,3.8,0,'venom',.93);tileLight(b.x,y,91,'#86dabb',.40)}
- else if(cast){if(!(b.elder&&typeof drawIshVaalBody==='function'&&drawIshVaalBody(b,t)))fxSprite('spark',b.x,y,3.5,t,'shard',.9);tileLight(b.x,y,92,b.elder?'#89b88b':'#b67adb',.35)}
+ else if(cast){if(!(b.elder&&typeof drawIshVaalBody==='function'&&drawIshVaalBody(b,t))&&!(typeof miniMotionBody==='function'&&miniMotionBody(b,t)))fxSprite('spark',b.x,y,3.5,t,'shard',.9);tileLight(b.x,y,92,b.elder?'#89b88b':'#b67adb',.35)}
  if(b.mini){
   const w=92,by=b.y-85;
   rect(b.x-w/2-2,by-2,w+4,10,'#0b0e12');rect(b.x-w/2,by,w,6,'#37263c');
