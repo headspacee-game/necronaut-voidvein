@@ -40,3 +40,22 @@ for(const dir of ['web','docs']){
  for(const name of ['ship.js','bestiary.js'])assert.ok(sw.includes(html.match(new RegExp(name.replace('.','\\.')+'\\?v=[^"]+'))[0]));
 }
 console.log('Swapped grunt/runner visuals, registered Firefly animation, visual sizes, cache and bestiary synchronization passed');
+
+ // Ish-Vaal's sprite faces right by default. Rendering only: no game state writes.
+ for(const phase of [1,2,3])for(const twinSlot of [undefined,1,2]){
+  env.b=Object.freeze({x:100,y:100,phase,twinSlot,marks:[],lanes:[]});
+  assert.equal(evaluate('elderBodyFlip(b,{x:20,y:100},0,false)'),true);
+  assert.equal(evaluate('elderBodyFlip(b,{x:180,y:100},0,true)'),false);
+  assert.equal(evaluate('elderBodyFlip(b,{x:100,y:20},0,true)'),true);
+  assert.equal(evaluate('elderBodyFlip(b,{x:100,y:180},0,false)'),false);
+ }
+ env.b=Object.freeze({x:100,y:100,lanes:[{a:Math.PI}],marks:[]});
+ assert.equal(evaluate('elderBodyFlip(b,{x:180,y:100},0,false)'),true);
+ env.b=Object.freeze({x:100,y:100,lanes:[],marks:[{x:180,y:100}]});
+ assert.equal(evaluate('elderBodyFlip(b,{x:20,y:100},0,true)'),false);
+ env.b=Object.freeze({x:100,y:100,lanes:[],marks:[],volley:{a:Math.PI}});
+ assert.equal(evaluate('elderBodyFlip(b,{x:180,y:100},0,false)'),true);
+ env.b=Object.freeze({x:100,y:100,lanes:[],marks:[],recoverUntil:1});
+ assert.equal(evaluate('elderBodyFlip(b,{x:180,y:100},0,true)'),true);
+ assert.equal(evaluate('elderBodyFlip(b,{x:180,y:100},2,true)'),false);
+ console.log('Ish-Vaal independent side facing in all phases and twins, vertical hysteresis, cast/recovery lock verified');
