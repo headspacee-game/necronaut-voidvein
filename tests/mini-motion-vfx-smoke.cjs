@@ -21,7 +21,7 @@ calls.length=0;assert.ok(r('miniMotionVolley({mini:true,kind:"choir",x:0,y:0,vol
 assert.equal(r('miniMotionCast({elder:true,mini:true,kind:"warden"},0)'),false);assert.equal(r('miniMotionChoirShot({kind:"void",ishBoss:true},0,0)'),false);
 assert.ok(r('miniMotionChoirShot({kind:"void",x:0,y:0,vx:295},0,1)'));assert.equal(stack.length,0);assert.equal(ctx.globalAlpha,1);
 const src=fs.readFileSync('web/mini-motion-vfx.js','utf8');assert.ok(!src.includes('Math.random')&&!src.includes('.stroke('));
-const atlas=fs.readFileSync('web/mini-motion-atlas.png');assert.equal(atlas.readUInt32BE(16),640);assert.equal(atlas.readUInt32BE(20),640);for(const n of ['mini-motion-vfx.js','mini-motion-atlas.png'])for(const f of ['web/index.html','web/sw.js'])assert.ok(fs.readFileSync(f,'utf8').includes(n+'?v='+(n.endsWith('.js')?'020d3hostilemotion':'020d3minimotion')));
+const atlas=fs.readFileSync('web/mini-motion-atlas.png');assert.equal(atlas.readUInt32BE(16),640);assert.equal(atlas.readUInt32BE(20),640);for(const n of ['mini-motion-vfx.js','mini-motion-atlas.png'])for(const f of ['web/index.html','web/sw.js'])assert.ok(fs.readFileSync(f,'utf8').includes(n+'?v='+(n.endsWith('.js')?'020d4deckmind':'020d3minimotion')));
 console.log('Mini-boss original generated phases, actual timing/damage/angles, exact LOS clips, major boss exclusion, contacts/lab/reset and precache verified');
 /* Revised Warden-only atlas. Choir must continue using the original pixels.
    Beam native cropped aspect ratio is preserved; only organic plume repeats, not its source. */
