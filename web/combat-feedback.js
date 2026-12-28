@@ -189,6 +189,7 @@ function drawSynergyFeedback(g){
  }
 }
 function drawCombatFeedbackAir(g){
+ if(g.branches)mutationBranches.draw(g);
  drawSynergyFeedback(g);
  const f=g.feedback;if(!f)return;
  const p=g.p,reduce=feedbackReducedMotion();

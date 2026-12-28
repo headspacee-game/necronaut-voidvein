@@ -48,3 +48,17 @@
  #app #panel .briefingBlock{padding:5px 8px}
  #app #panel .briefingBlock p{font-size:13px;line-height:1.25}
 }
+
+/* Biological fork: keep both outcomes and the way back in the same viewport. */
+#app #panel.levelMenu:has(.branchTitle){padding:12px;gap:6px}
+#app #panel .branchTitle{font-size:17px;margin:0;color:#eadac2}
+#app #panel .branchTitle~.levelInfo{font-size:12px;line-height:1.25;letter-spacing:0}
+#app #panel .branchTitle~button.upgrade{padding:7px 10px;gap:3px}
+#app #panel .branchTitle~button.upgrade small{color:#eab798}
+#app #panel .branchTitle~button.upgrade span,#app #panel .branchTitle~button.upgrade small{font-size:13px;line-height:1.25}
+@media(min-width:610px) and (max-height:520px){
+ #app #panel.levelMenu:has(.branchTitle){max-width:740px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:8px}
+ #app #panel .branchTitle,#app #panel .branchTitle~.levelInfo,#app #panel .branchTitle~.choiceSanity{grid-column:1/-1}
+ #app #panel .branchTitle~.choiceSanity{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:4px 8px;position:static}
+ #app #panel .branchTitle~button{font-size:13px;padding:5px}
+}

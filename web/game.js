@@ -377,11 +377,11 @@ function renderScoreSave(record){
 function leaderboard(from){mode='leaderboard';visibleGame(false);html('<h2>Таблица лидеров</h2><p>Эвакуация всегда выше поражения. В каждой группе: устранения × 100 + секунды выживания + 1000 за победу.</p>');const table=document.createElement('div');table.className='leaderTable';panel.append(table);async function show(){table.textContent='Загрузка…';try{const rows=await ranking.get();table.replaceChildren();if(!rows.length){table.textContent='Пока нет рекордов. Станьте первым!';return}const head=document.createElement('div');head.className='leaderRow header';for(const label of ['№','Ник','Очки','Время']){const d=document.createElement('span');d.textContent=label;head.append(d)}table.append(head);rows.forEach((e,i)=>{const row=document.createElement('div');row.className='leaderRow';for(const v of [i+1,e.nickname+(e.won?' · Победа':' · Поражение'),e.score,fmt(e.seconds)]){const d=document.createElement('span');d.textContent=String(v);row.append(d)}table.append(row)})}catch{table.textContent='Таблица временно недоступна.'}}btn('Обновить',show);btn('Назад',()=>{if(from==='result'&&game?.resultRecord){showResult()}else menu()});show()}
 $('pause').onclick=pause;addEventListener('keydown',e=>{if((mode==='playing'||mode==='paused')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Escape'].includes(e.key))e.preventDefault();if(e.key==='Escape'&&!e.repeat){if(mode==='playing')pause();else if(mode==='paused')resume();else if(mode==='controls'||mode==='settings')back(returnMode);else if(mode==='fieldGuide'||mode==='briefing')menu();else if(mode==='missionChoice'&&typeof missionRouteDismissChoice==='function')missionRouteDismissChoice();return}if(mode==='briefing')return;keys.add(e.code);if(mode==='playing'&&!e.repeat&&(e.code==='Space'||e.code==='ShiftLeft'||e.code==='ShiftRight')){e.preventDefault();triggerDash()}});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{if(mode==='playing')pause();clearInput()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pause();gameAudio.visible(document.hidden)});
 function inputDir(){return {x:(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,y:(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y}}
-function triggerDash(){if(mode!=='playing'||!game||game.dashCd>0)return false;let g=game,dir=inputDir(),m=Math.hypot(dir.x,dir.y);g.dashDir=m>.1?{x:dir.x/m,y:dir.y/m}:{...g.moveDir};g.dashCd=hasArtifact(g,"dashCoil")?2.5:3;g.mutantDashRefunded=false;g.dashLeft=.18;g.dashAt=g.t;g.dashEnd=g.t+.18;g.dashActive=true;sfx('dash');updateHud();return true}
+function triggerDash(){if(mode!=='playing'||!game||game.dashCd>0)return false;let g=game,dir=inputDir(),m=Math.hypot(dir.x,dir.y);g.dashDir=m>.1?{x:dir.x/m,y:dir.y/m}:{...g.moveDir};g.dashCd=hasArtifact(g,"dashCoil")?2.5:3;if(g.branches?.flesh==="shell")g.dashCd+=.3;g.mutantDashRefunded=false;g.dashLeft=.18;g.dashAt=g.t;g.dashEnd=g.t+.18;g.dashActive=true;sfx('dash');updateHud();return true}
 $('dash').addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){e.preventDefault();triggerDash()}});
 $('dash').onclick=()=>triggerDash();
 function dashMove(g,dt){const p=g.p;g.dashActive=g.dashLeft>0;if(!g.dashActive)return false;const t=Math.min(dt,g.dashLeft),ease=u=>u-.7*Math.sin(2*Math.PI*u)/(2*Math.PI),d=129.6*(ease(1-(g.dashLeft-t)/.18)-ease(1-g.dashLeft/.18)),n=Math.max(1,Math.ceil(d/6));for(let i=0;i<n;i++){let nx=p.x+g.dashDir.x*d/n,ny=p.y+g.dashDir.y*d/n;if(blocked(nx,ny,R)){g.dashLeft=0;g.dashEnd=g.t;break}p.x=nx;p.y=ny;const prev=g.trails.at(-1);if(!prev||dist(prev,p)>7)g.trails.push({x:nx,y:ny,life:.22,a:Math.atan2(g.dashDir.y,g.dashDir.x)})}g.dashLeft=Math.max(0,g.dashLeft-t);return true}
-function hurt(amount){const g=game,p=g.p;if(p.hp<=0||p.hit>0||g.dashActive)return false;let damage=Math.min(p.hp,Math.ceil(amount*(g.sanity<=0?1.5:1)*(g.power==='shield'?.75:1)));p.hp-=damage;g.taken+=damage;if(typeof recordHurtFeedback==='function')recordHurtFeedback(g,damage);setSanity(g,g.sanity-9);if(typeof missionRouteHurt==='function')missionRouteHurt(g);p.hit=.65;g.shake=.18;g.flash=.15;sfx('hurt');return true}
+function hurt(amount){const g=game,p=g.p;if(p.hp<=0||p.hit>0||g.dashActive)return false;let damage=Math.ceil(amount*(g.sanity<=0?1.5:1)*(g.power==='shield'?.75:1));if(g.branches)damage=mutationBranches.incoming(g,damage);damage=Math.min(p.hp,damage);p.hp-=damage;g.taken+=damage;if(typeof recordHurtFeedback==='function')recordHurtFeedback(g,damage);setSanity(g,g.sanity-9);if(typeof missionRouteHurt==='function')missionRouteHurt(g);p.hit=.65;g.shake=.18;g.flash=.15;sfx('hurt');return true}
 function stickMove(e){const dx=e.clientX-joy.ox,dy=e.clientY-joy.oy,len=Math.hypot(dx,dy),m=stick.offsetWidth*.32;joy.x=dx/Math.max(m,len);joy.y=dy/Math.max(m,len);thumb.style.transform='translate(calc(-50% + '+joy.x*m+'px),calc(-50% + '+joy.y*m+'px))'}
 function showDashMark(e){const marker=$('dashMarker'),r=$('app').getBoundingClientRect();marker.hidden=false;marker.style.left=(e.clientX-r.left)+'px';marker.style.top=(e.clientY-r.top)+'px';marker.className='';void marker.offsetWidth;marker.className='dashPulse'}
 $('dashMarker').addEventListener('animationend',()=>{$('dashMarker').hidden=true});
@@ -816,7 +816,7 @@ function damageEnemy(e,amount,kind='rifle',angle=null,blast=null,ecoTransfer=nul
  if(e.hp<=0)return;
  const g=game;
  if(!canTargetEnemy(g,e))return;
- const raw=ecoTransfer??Math.round(amount*baseDamageMultiplier(g)*sanityDamageFactor(g,kind));
+ const raw=ecoTransfer??Math.round(amount*baseDamageMultiplier(g)*sanityDamageFactor(g,kind)*(g.branches?mutationBranches.factor(g,e):1));
  if(e.archonNode){damageArchonNode(g,e,raw);return;}
  // Chitin absorbs part of a heavy hit. Small hits keep their full value.
  const incoming=angle??Math.atan2(e.y-g.p.y,e.x-g.p.x);
@@ -835,7 +835,7 @@ function damageEnemy(e,amount,kind='rifle',angle=null,blast=null,ecoTransfer=nul
  const color=armored?'#a4c6d6':({shotgun:'#e5ad68',coil:'#8eeaf0',pulse:'#a3ede0',flame:'#ff9355',abyss:'#c3a3db',lash:'#dab0e7',disc:'#9ce3cf',blades:'#dbdec2',infection:'#a1b67c',phantomEcho:'#a6bad1'})[kind]||'#d0e9d8';
  if(g.impacts.length<128)g.impacts.push({x:e.x,y:e.y-(e.elder?5:10),angle,kind,color,at:g.t,life:kind==='flame'?.24:['rifle','shotgun','disc'].includes(kind)?.30:.19,damage:dmg,killed:e.hp===0,armored});
  if(e.lastImpactSound==null||g.t-e.lastImpactSound>.06){sfx('impact');e.lastImpactSound=g.t}
- burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(typeof ecoDead==='function')ecoDead(g,e);if(e.ecoRaised){burst(e.x,e.y,'#bb9067',12);sfx('kill');return}if(e.secretBoss){defeatSecretBoss(g,e);return}if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}g.kills++;const routeKill=ecoTransfer==null&&typeof missionRouteKilled==='function'&&missionRouteKilled(g,e,kind);if(ecoTransfer==null&&!e.missionRoute)mutantDashRefund(g,kind);if(e.missionPod){if(!routeKill&&g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else if(!e.lateElder)g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:enemyCrystalValue(e,g)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
+ burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(typeof ecoDead==='function')ecoDead(g,e);if(e.ecoRaised){burst(e.x,e.y,'#bb9067',12);sfx('kill');return}if(e.secretBoss){defeatSecretBoss(g,e);return}if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}g.kills++;if(ecoTransfer==null&&g.branches&&!e.missionPod)mutationBranches.killed(g,e);const routeKill=ecoTransfer==null&&typeof missionRouteKilled==='function'&&missionRouteKilled(g,e,kind);if(ecoTransfer==null&&!e.missionRoute)mutantDashRefund(g,kind);if(e.missionPod){if(!routeKill&&g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else if(!e.lateElder)g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:enemyCrystalValue(e,g)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
 const upgrades=[
 {id:'rifle',name:'Рельсовая винтовка',desc:g=>'Базовый урон выстрела +5',apply:g=>g.rifle++},
 {id:'speed',name:'Сапоги контрабандиста',desc:g=>'Скорость передвижения +15',apply:g=>g.speed+=15},
@@ -889,7 +889,7 @@ function takeArtifact(g,a){
  if(!artifacts.includes(a)||hasArtifact(g,a.id)||ownedArtifacts(g).length>=2)return false;
  g.artifacts??={};g.artifacts[a.id]=true;a.apply(g);return true
 }
-function mutationSummary(g){return (g.accepted?"Принятие Бездны · щупальца лечат 2 HP каждые 3 с при попадании. ":"")+(mutations.filter(m=>g.mutations[m.id]).map(m=>m.name+' ×'+g.mutations[m.id]+(m.id==='eye'?' (+'+thirdEyeBonus(g)+'% баз. урона)':m.id==='flesh'?' (+'+mutationStackTotal(g.mutations.flesh,FLESH_STACK)+' макс. HP)':'')).join(', ')||(g.accepted?'':'нет'))}
+function mutationSummary(g){return (g.accepted?"Принятие Бездны · щупальца лечат 2 HP каждые 3 с при попадании. ":"")+(mutations.filter(m=>g.mutations[m.id]).map(m=>m.name+' ×'+g.mutations[m.id]+(m.id==='eye'?' (+'+thirdEyeBonus(g)+'% баз. урона)':m.id==='flesh'?' (+'+mutationStackTotal(g.mutations.flesh,FLESH_STACK)+' макс. HP)':'')).join(', ')||(g.accepted?'':'нет'))+(g.branches?mutationBranches.summary(g):'')}
 function sanityPoints(g){return g.sanity}
 function sanityDisplay(g){
  const v=g.sanity;
@@ -1254,8 +1254,20 @@ function offer(g,previous=[]){
  }
  html('<div class="levelInfo">УРОВЕНЬ '+g.level+'　/　ОРУЖИЕ '+arsenal(g).length+'/4</div><h2>'+(mutation?'Выберите мутацию':'Выберите улучшение')+'</h2>'+choiceSanityGauge(g));
  overlay.scrollTop=0;
- function take(u){
+ let pending=null,done=false;
+ function take(u,token=null,branch=null){
+  if(done||token!==pending||g.p.hp<=0)return;
   if(mode!=='upgrade'||game!==g||g.level!==level)return;
+  if(!pending&&mutation&&u&&typeof mutationBranches!=='undefined'&&mutationBranches.eligible(g,u.id)){
+   const original=Array.from(panel.childNodes),scroll=overlay.scrollTop,ticket=pending={};
+   mutationBranches.choose(g,u,id=>take(u,ticket,id),()=>{
+    if(game!==g||mode!=='upgrade'||pending!==ticket||g.level!==level)return;
+    pending=null;panel.replaceChildren(...original);overlay.scrollTop=scroll
+   });
+   return
+  }
+  done=true;
+  if(branch)(g.branches??={})[u.id]=branch;
   if(u){
    const before=arsenal(g).filter(k=>evolved(g,k)),links=activeSynergies(g);
    u.apply(g);
@@ -1271,7 +1283,8 @@ function offer(g,previous=[]){
   const id=u.id,b=btn('',()=>take(u));
   const evoHint=recipes[id]?recipe(g,id):Object.keys(recipes).filter(k=>recipes[k][0]===id&&g[k]&&!evolved(g,k)).map(k=>gear[k][0]+' 5 → '+recipes[k][1]).join(' '),hint=[id==='eye'?'рассудок −20':'',evoHint,synergyHint(g,id)].filter(Boolean).join(' · ');
   b.className='upgrade'+(mutation?' mutation':'');
-  b.innerHTML='<strong>'+u.name+(gear[id]?' · '+(g[id]+1)+'/5':'')+'</strong><span>'+u.desc(g)+'</span>'+(hint?'<small>'+hint+'</small>':'')
+  const path=mutation&&typeof mutationBranches!=='undefined'&&mutationBranches.eligible(g,id);
+  b.innerHTML='<strong>'+u.name+(path?' · ветвь ›':'')+(gear[id]?' · '+(g[id]+1)+'/5':'')+'</strong><span>'+u.desc(g)+'</span>'+(hint?'<small>'+hint+'</small>':'')
  }
  if(mutation&&(g.stabilizations<2||g.sanity<g.maxSanity)){
   const b=btn('',()=>take(STABILIZATION));b.className='upgrade stabilization';
@@ -1380,7 +1393,7 @@ function fireExtras(g,dt){
  stepRangedBlades(g,dt);
  for(const [k,range,interval] of [['shotgun',215,shotgunInterval(g.shotgun)],['disc',315,1.7],['flame',evolved(g,'flame')?225:170,.32],['abyss',300,2.6]]){
   if(!g[k]||g.ready[k]>g.t)continue;
-  const list=targets(g,p,range),first=list[0];
+  const list=targets(g,p,range),first=g.branches&&list.length?mutationBranches.aim(g,list[0],range,list):list[0];
   if(!first)continue;
   const a=Math.atan2(first.y-p.y,first.x-p.x),lv=g[k],evo=evolved(g,k);
   g.ready[k]=g.t+interval*attackCooldown(g);
@@ -2027,7 +2040,7 @@ function drawElder(b,t){
  ctx.restore();
 }
 
-function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=dt;enforceLabIsolation(g);if(typeof ecoBoundary==='function')ecoBoundary(g);spawnWave(g,dt);let {x,y}=inputDir(),m=Math.max(1,Math.hypot(x,y));g.dashCd=Math.max(0,g.dashCd-dt);g.moving=Math.hypot(x,y)>.1;if(g.moving){let len=Math.hypot(x,y);g.moveDir={x:x/len,y:y/len};p.dir=Math.atan2(y,x)}if(!dashMove(g,dt)){const speed=g.speed*dt*Math.min(g.zoneSlow,g.jammedUntil>g.t?JAMMER.slow:1)*sanityMoveFactor(g);move(p,x/m*speed,y/m*speed,R)}updateAnomaly(g,dt);shipStep(g,dt);if(mode!=='playing')return;labMissionStep(g,dt);enforceLabIsolation(g);stepLateTwins(g);if(typeof ecoBoundary==='function'&&hasLivingElder(g)&&g.enemies.some(e=>ecoKind(e)||e.ecoRaised))ecoBoundary(g);mindStep(g,dt);powerStep(g);p.hit=Math.max(0,p.hit-dt);g.fire=Math.max(0,g.fire-dt);if(g.rifle>0&&g.fire<=0){let target=null,best=350;for(const e of g.enemies){let d=dist(p,e);if(canTargetEnemy(g,e)&&d<=best&&clearPath(p,e,2)){target=e;best=d}}if(target){let a=Math.atan2(target.y-p.y,target.x-p.x);p.dir=a;g.shots.push({x:p.x+Math.cos(a)*17,y:p.y+Math.sin(a)*17,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:.7,pierce:evolved(g,"rifle")?new Set():null});g.fire=(evolved(g,"rifle")?.4:.5)*attackCooldown(g);muzzle(g,'rifle',a,evolved(g,'rifle'));sfx('rifle')}}
+function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=dt;enforceLabIsolation(g);if(typeof ecoBoundary==='function')ecoBoundary(g);spawnWave(g,dt);let {x,y}=inputDir(),m=Math.max(1,Math.hypot(x,y));g.dashCd=Math.max(0,g.dashCd-dt);g.moving=Math.hypot(x,y)>.1;if(g.moving){let len=Math.hypot(x,y);g.moveDir={x:x/len,y:y/len};p.dir=Math.atan2(y,x)}if(!dashMove(g,dt)){const speed=g.speed*dt*Math.min(g.zoneSlow,g.jammedUntil>g.t?JAMMER.slow:1)*sanityMoveFactor(g);move(p,x/m*speed,y/m*speed,R)}updateAnomaly(g,dt);shipStep(g,dt);if(mode!=='playing')return;labMissionStep(g,dt);enforceLabIsolation(g);stepLateTwins(g);if(typeof ecoBoundary==='function'&&hasLivingElder(g)&&g.enemies.some(e=>ecoKind(e)||e.ecoRaised))ecoBoundary(g);mindStep(g,dt);powerStep(g);p.hit=Math.max(0,p.hit-dt);g.fire=Math.max(0,g.fire-dt);if(g.rifle>0&&g.fire<=0){let target=null,best=350;for(const e of g.enemies){let d=dist(p,e);if(canTargetEnemy(g,e)&&d<=best&&clearPath(p,e,2)){target=e;best=d}}if(target&&g.branches)target=mutationBranches.aim(g,target,350);if(target){let a=Math.atan2(target.y-p.y,target.x-p.x);p.dir=a;g.shots.push({x:p.x+Math.cos(a)*17,y:p.y+Math.sin(a)*17,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:.7,pierce:evolved(g,"rifle")?new Set():null});g.fire=(evolved(g,"rifle")?.4:.5)*attackCooldown(g);muzzle(g,'rifle',a,evolved(g,'rifle'));sfx('rifle')}}
 if(!g.nav||g.t>=g.nav.until)g.nav=navField(p);enemyMeleeBoundary(g);
 for(const e of g.enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);if(e.secretBoss||e.archonNode||labProtected(g))continue;if(e.elder){elderStep(e,g,dt);continue}if(e.mini){miniStep(e,g,dt);continue}const reacting=reactionStep(e,g,dt);if(jammerStep(g,e,dt)||reacting){cancelEnemyMelee(e,g);if(reacting&&typeof ecoCancel==='function')ecoCancel(e,g);continue}if(typeof ecoStep==='function'&&ecoStep(e,g,dt))continue;if(stepEnemyMelee(e,g,dt))continue;if(e.special)specialEnemy(e,g,dt);else if(e.kind==='shellback')shellbackStep(e,p,dt);else if(e.kind==='carrier')carrierStep(e,p,dt);else if(e.fast)skitter(e,p,dt);else chase(e,p,dt);for(const other of g.enemies){if(e.state==='windup'||e.state==='charge'||other===e||other.hp<=0||other.archonNode)continue;let d=dist(other,e),min=(other.r+e.r)*.75;if(d>0&&d<min)move(e,(e.x-other.x)/d*(min-d)*.15,(e.y-other.y)/d*(min-d)*.15,e.r)}}
 rangedWeaponBoundary(g);fireExtras(g,dt);stepTidalWave(g,dt);
