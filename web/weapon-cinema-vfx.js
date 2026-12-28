@@ -13,11 +13,17 @@ function weaponCinemaFrame(id,row,col){
  if(!q.frames){
   const c=document.createElement('canvas');c.width=512;c.height=q.rows*128;
   const p=c.getContext('2d',{willReadFrequently:true});p.drawImage(im,0,0);
+  // One cached color-grade pass per sheet; no per-segment postprocessing.
+  // Retain a brief pale impact core, while shafts, trails and residual motes
+  // are less saturated and 16–22% darker against the ship's dark floor.
+  const grade=typeof p.clearRect==='function'&&'filter' in p;
+  if(grade){p.clearRect(0,0,c.width,c.height);for(let i=0;i<q.rows*4;i++){const x=i%4*128,y=Math.floor(i/4)*128,col=i%4,contact=col===2&&!(id==='blades'&&i<4)||id==='blades'&&i===3;
+   p.filter=contact?'saturate(.84) brightness(.92)':col===3?'saturate(.77) brightness(.78)':'saturate(.80) brightness(.84)';p.drawImage(im,x,y,128,128,x,y,128,128)}p.filter='none'}
   const bytes=p.getImageData(0,0,c.width,c.height).data;q.frames=[];
   for(let i=0;i<q.rows*4;i++){
    const x0=i%4*128,y0=Math.floor(i/4)*128;let l=128,t=128,r=-1,b=-1;
    for(let y=0;y<128;y++)for(let x=0;x<128;x++)if(bytes[((y+y0)*512+x+x0)*4+3]>32){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}
-   q.frames.push(r<l?null:{im,x:x0+l,y:y0+t,w:r-l+1,h:b-t+1});
+   q.frames.push(r<l?null:{im:grade?c:im,x:x0+l,y:y0+t,w:r-l+1,h:b-t+1});
   }
  }
  return q.frames[row*4+col];
@@ -32,7 +38,7 @@ function weaponCinemaStamp(id,row,col,x,y,a,extent,alpha=1,tint=null){
 function weaponCinemaContact(f,u,g){
  const family={rifle:['mechanical',0,35],shotgun:['mechanical',1,46],disc:['blades',1,38],flame:['mechanical',3,40],coil:['organic',0,35],abyss:['organic',1,36],lash:['organic',2,38],pulse:['organic',3,36],blades:['blades',0,38]}[f.kind];
  if(!family)return false;if(u<0||u>=1)return true;const [id,row,size]=family,phase=f.kind==='blades'?3:u<.7?2:3;
- const alpha=u<.22?1:u<.70?.95-(u-.22)*.65:(1-u)/.30*.73;
+ const alpha=u<.16?1:u<.70?.88-(u-.16)*.72:(1-u)/.30*.64;
  const tint=f.armored?'saturate(.45) hue-rotate(120deg)':f.kind==='flame'&&typeof evolved==='function'&&evolved(g,'flame')?'hue-rotate(250deg) saturate(.86)':null;
  return weaponCinemaStamp(id,row,phase,f.x,f.y,f.angle||0,size*(1+u*.16),alpha,tint);
 }
