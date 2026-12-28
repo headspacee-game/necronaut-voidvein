@@ -2146,7 +2146,7 @@ function drawAcidPools(g){
 }
 function drawGround(){
  const p=game.p;
-drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);if(typeof drawSpecialEnemyGround==='function')drawSpecialEnemyGround(game);for(const q of game.visions)if(typeof mindMark!=='function'||!mindMark(q,game.t))drawVoidMark(q,game.t,false);if(typeof drawMindGroundFx==='function')drawMindGroundFx(game);
+drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);if(typeof drawSpecialEnemyGround==='function')drawSpecialEnemyGround(game);if(typeof drawMindSurfaceMarks!=='function'){for(const q of game.visions)if(typeof mindMark!=='function'||!mindMark(q,game.t))drawVoidMark(q,game.t,false);if(typeof drawMindGroundFx==='function')drawMindGroundFx(game);}
 for(const o of game.pickups){if(typeof drawFeedbackPickup==='function'){drawFeedbackPickup(o,game);continue}if(o.lucid){ctx.strokeStyle='#efffff';ctx.lineWidth=2;ctx.strokeRect(o.x-8,o.y-8,16,16)}rect(o.x-5,o.y-5,10,10,'#0f231c');rect(o.x-3,o.y-4,6,8,'#acdcca');rect(o.x-1,o.y-3,2,5,'#ffffff')}drawPulseRings(game);if(typeof drawEnemyMeleeGround==='function')drawEnemyMeleeGround(game);
  for(const e of game.enemies){
   if(e.secretBoss||e.archonNode)continue;if(e.elder){drawElder(e,game.t);continue}

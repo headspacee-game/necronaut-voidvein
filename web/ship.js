@@ -368,6 +368,7 @@ class Ship extends Phaser.Scene {
   if(!game)return;
   const p=game.p,t=game.t;
   pixelAnomaly(game.anomaly,t);
+  if(typeof drawMindSurfaceMarks==='function')drawMindSurfaceMarks(game);
   ctx.imageSmoothingEnabled=false;
   for(const o of fixtures){
    ctx.fillStyle='#070c0dab';ctx.beginPath();ctx.ellipse(o.x+9,o.y+o.r*.35,o.r*1.21,o.r*.5,0,0,7);ctx.fill();

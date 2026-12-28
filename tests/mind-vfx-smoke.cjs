@@ -55,3 +55,22 @@ r(`globalThis.stainBuilds=0;globalThis.stainPixels=null;globalThis.document={cre
 assert.equal(r('stainProof'),true);assert.equal(r('stainPixels[3]'),0,'outside exact radial boundary');
 assert.ok(r('stainPixels[(48*96+48)*4+3]>0'),'visible floor even at warning start');
 assert.ok(r('stainPixels[(48*96+91)*4+3]>stainPixels[(48*96+48)*4+3]'),'broader danger edge reads more strongly');
+/* Live surface passes preserve source silhouettes, are cached, and never
+   read back the running gameplay canvas. The gravity warp samples exactly
+   the existing global tile material, fades at the real radius, and skips
+   blended cross-deck regions. */
+let layerWrites=0,liveCalls=[],liveStack=[];
+const makeRaster=()=>{const c={};const p={drawImage(){},getImageData(x,y,w,h){const d=new Uint8ClampedArray(w*h*4);for(let i=0;i<d.length;i+=4){d[i]=70;d[i+1]=170;d[i+2]=135;d[i+3]=255}return {data:d}},createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(im){c.pixels=im.data;layerWrites++}};c.getContext=()=>p;return c};
+const floor=makeRaster();floor.width=floor.height=72;
+const live={globalAlpha:1,globalCompositeOperation:'source-over',save(){liveStack.push([this.globalAlpha,this.globalCompositeOperation])},restore(){[this.globalAlpha,this.globalCompositeOperation]=liveStack.pop()},translate(){},rotate(){},drawImage(src,...a){liveCalls.push([this.globalCompositeOperation,src,...a])},beginPath(){},arc(...a){liveCalls.push(['arc',...a])},clip(){},fillRect(){},moveTo(){},lineTo(){},closePath(){}};
+let ci=0;
+const e3={Image:class{complete=true;constructor(){this.naturalWidth=ci===1?640:512;this.naturalHeight=ci++===1?480:256}},ctx:live,Math,R:15,clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),document:{createElement:makeRaster},shipWorld:{zone:()=>0},shipMaterialTile:()=>floor,shipArtTileIndex:()=>0};vm.createContext(e3);const l=s=>vm.runInContext(s,e3);l(fs.readFileSync('web/mind-vfx.js','utf8'));
+assert.ok(l('mindSurfaceFrame(2)===mindSurfaceFrame(2)'));assert.equal(layerWrites,3);
+assert.ok(l('mindSurfaceStamp(ctx,2,0,0,200,0)'));assert.deepEqual(liveCalls.map(v=>v[0]),['multiply','source-over','screen']);
+assert.equal(live.globalCompositeOperation,'source-over');assert.equal(liveStack.length,0);
+l('globalThis.q={x:100,y:100,r:100};globalThis.warp=mindGravityWarp(q,0)');assert.ok(l('warp===mindGravityWarp(q,0)'));assert.equal(l('warp.pixels[3]'),0);assert.ok(l('warp.pixels[(48*96+48)*4+3]>0'));assert.equal(l('warp.pixels[(48*96+48)*4]'),70);
+l('shipWorld.zone=(x,y)=>x>150?1:0');assert.equal(l('mindGravityWarp(q,0)'),null);
+liveCalls=[];l('shipWorld.zone=()=>0;mindGravityDebris(ctx,10,20,0,.7,100,100)');assert.ok(liveCalls.some(v=>v[1]===floor),'real generated deck material sampled for debris');
+assert.equal(liveStack.length,0);
+const renderer=fs.readFileSync('web/ship.js','utf8'),ground=fs.readFileSync('web/game.js','utf8');assert.ok(renderer.includes('drawMindSurfaceMarks(game)'));assert.ok(ground.includes("if(typeof drawMindSurfaceMarks!=='function')"));
+console.log('Anomaly surface: cached source shadow/material/light passes; real deck displacement/chips; protected layer order and exact boundary verified');
