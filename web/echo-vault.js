@@ -21,7 +21,7 @@ const echoVault=(()=>{
  function offer(g){
   const token=g.echoOffer={};mode='missionChoice';clearInput();visibleGame(false);overlay.scrollTop=0;
   panel.classList.add('levelMenu');
-  html('<div class="levelInfo stationTitle">ПОСЛЕ ПОБЕДЫ · ДОБРОВОЛЬНО</div><h2>Чёрный ящик</h2><p>Заманите удар на каждый из двух северных резонаторов Центра. Уходите из кольца за 1 с, иначе получите 16 базового урона. Вернитесь за записью.</p><p>Вывоз записи открывает старт с Оком. Смерть или уход без записи — без награды. Шлюз на юге остаётся открыт. Отказ от поиска в паузе.</p>');
+  html('<div class="levelInfo stationTitle">ПОСЛЕ ПОБЕДЫ · ДОБРОВОЛЬНО</div><h2>Чёрный ящик</h2><p>Заманите удар на каждый из двух северных резонаторов Центра. Уходите из кольца за 1 с, чтобы разбить узел, иначе получите 16 базового урона. Вернитесь за записью.</p><p>Вывоз записи открывает старт с Оком. Смерть или уход без записи — без награды. Шлюз на юге открыт. Отказ от поиска в паузе.</p>');
   function close(yes){
    if(game!==g||g.echoOffer!==token||mode!=='missionChoice')return;
    g.echoOffer=null;g.echoAway=true;
@@ -75,26 +75,29 @@ const echoVault=(()=>{
   ctx.globalAlpha=alpha;
   ctx.drawImage(art,i%4*128,Math.floor(i/4)*128,128,128,q.x-size/2,q.y-size/2+offset,size,size)
  }
- function draw(g){
+ function draw(g,foreground=false){
   if(!art?.complete||art.naturalWidth!==512||!eligible(g)||g.deck!==0)return;
   const e=g.echo;
   if(e?.state==='abandoned'||e?.state==='taken')return;
   ctx.save();ctx.imageSmoothingEnabled=false;
+  if(!foreground){
   stamp(e?.state==='open'?1:0,box,73,-15);
   missionRouteMarker(e?.state==='open'?'Забрать запись':'Чёрный ящик',box.x,box.y-61,'#ffdc8d');
   if(e?.state==='hunt'){
    forks.forEach((q,i)=>{
     const done=e.mask&(1<<i);
     stamp(done?3:2,q,76,-21);
-    missionRouteMarker(done?'Снят':'Под удар',q.x,q.y-68,done?'#aacbbc':'#ffce83')
+    missionRouteMarker(done?'Снят':'Под удар',q.x,q.y-90,done?'#aacbbc':'#ffce83')
    });
+  }
+  }else if(e?.state==='hunt'){
    if(e.mark){
     const u=clamp((g.t-e.mark.at)/delay,0,1);
     stamp(4+Math.min(2,Math.floor(u*3)),e.mark,radius*2.35,0,.62+.35*u);
-    stamp(8,e.mark,40,-9,.72)
+    stamp(8,e.mark,35,49,.86)
    }
   }
-  if(e?.flash&&g.t-e.flash.at<.28)stamp(7,e.flash,radius*2.35,0,1-(g.t-e.flash.at)/.28);
+  if(foreground&&e?.flash&&g.t-e.flash.at<.28)stamp(7,e.flash,radius*2.35,0,1-(g.t-e.flash.at)/.28);
   ctx.restore()
  }
  return {box,forks,hint,tick,bank,pauseAction,draw,key}

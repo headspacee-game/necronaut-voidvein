@@ -3,7 +3,7 @@ const voyageLog=(()=>{
  const key='necronaut.voyages',legacy='necronaut.echo.v1';
  const cards=[
   ['coil','Дуговой разряд','Цепь и оглушение','Эвакуация с тремя штатными системами'],
-  ['disc','Возвратный диск','Пробивает строй на обратном пути','Вывезите груз из арсенала и выживите'],
+  ['disc','Возвратный диск','Пробивает строй на обратном пути','Выберите арсенал и эвакуируйтесь'],
   ['abyss','Око Бездны','Биологический удар по группе','Вывезите запись чёрного ящика'],
   ['pulse','Приливная волна','Отбрасывание вблизи, долгая перезарядка','Используйте станцию и эвакуируйтесь']
  ];
@@ -69,10 +69,12 @@ const voyageLog=(()=>{
   const echo={none:'',lost:' · запись утрачена',saved:' · запись вывезена',abandoned:' · поиск отменён'};
   return '<p><b>'+(r.win?'Выход':'Гибель')+' · '+Math.floor(r.t/60)+':'+String(r.t%60).padStart(2,'0')+'</b> · '+titles[starters.indexOf(r.start)]+' · '+r.kills+' уб.<br>'+route+' · станций '+r.used+echo[r.echo]+(r.lab?' · V-07':'')+'</p>'
  }
+ let exitArchive;
  function show(from){
   const data=read();mode='archive';visibleGame(false);clearInput();overlay.scrollTop=0;
   html('<h2>Архив экспедиций</h2><p>Стартовое оружие заменяет винтовку. Рекорды протоколов хранятся на этом устройстве отдельно от общей таблицы.</p>');
   const back=()=>{if(mode!=='archive')return;from==='result'?showResult():menu()};
+  exitArchive=back;
   btn(from==='result'?'К итогам':'Назад',back);
   if(data.readOnly)panel.insertAdjacentHTML('beforeend','<p>Архив недоступен или повреждён. Исходные данные сохранены.</p>');
   if(!ranking.valid(ranking.nick))panel.insertAdjacentHTML('beforeend','<p>Для запуска укажите никнейм в главном меню.</p>');
@@ -96,5 +98,5 @@ const voyageLog=(()=>{
   if(!g.logFailed&&g.unlockNames?.length)d.textContent+=' · открыто: '+g.unlockNames.join(', ');
   panel.append(d);btn('Архив экспедиций',()=>show('result'))
  }
- return {key,read,record,apply,show,result}
+ return {key,read,record,apply,show,result,back:()=>exitArchive?.()}
 })();
