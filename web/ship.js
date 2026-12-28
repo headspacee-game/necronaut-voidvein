@@ -428,6 +428,7 @@ class Ship extends Phaser.Scene {
    ctx.save();ctx.globalAlpha=Math.min(1,(e.healthUntil-t)*3);
    rect(e.x-w/2-1,y-1,w+2,5,'#08100f');rect(e.x-w/2,y,w,3,'#3b2f2b');rect(e.x-w/2,y,w*ratio,3,e.stunUntil>t?'#8fe5df':'#c6a775');ctx.restore()
   }
+  dangerTells.draw(game);
   if(settings.quality==='low')return;
   for(let i=0;i<55;i++){
    const x=(i*733+t*8)%W,y=(i*127+H-t*(3+i%5)%H)%H;

@@ -1,0 +1,23 @@
+'use strict';
+const fs=require('node:fs');
+const pre=fs.readFileSync('tests/lab-isolation-smoke.cjs','utf8').split("const LAB=run")[0];
+new Function('require',pre+String.raw`
+run("globalThis.samples=[];globalThis.Image=class{complete=true;naturalWidth=512};globalThis.visibleRect=()=>true;Object.assign(ctx,{save(){},restore(){},translate(x,y){this.x=x;this.y=y},rotate(a){this.a=a},drawImage(img,x,y){samples.push([this.x,this.y,x/128,y/128,this.a])}})");
+run(fs.readFileSync('web/danger-tells.js','utf8'));
+const yes=s=>assert.equal(run(s),true,s);
+run("start('ship');game.t=5;const t=enemy('charger',{x:530,y:570});Object.assign(t,{state:'windup',wind:.7,windTotal:.75,attackDir:0});function sample(){samples.length=0;dangerTells.draw(game);return JSON.stringify(samples)}");
+yes('dangerTells.priority(game)&&sample()===sample()&&samples.length>=2&&samples.every(a=>a[2]===0)');
+yes('t.wind===.7&&game.p.hp===100');
+run("t.wind=.1;t.attackDir=Math.PI;sample()");
+yes('samples.every(a=>a[2]===2&&a[0]<=t.x&&a[4]===Math.PI)');
+run("t.kind='whisperer';t.mirages=[{x:700,y:570,r:65,fake:true}];sample()");
+yes('samples.length===1&&samples[0][3]===2');
+run("t.mirages[0].fake=false;sample()");
+yes('samples.length>1');
+run('game.enemies=[];const b=makeElder();game.enemies.push(b);b.lanes=[bossBeam({x:768,y:535},-Math.PI/2,24,500,1)];sample()');
+yes('b.lanes[0].length<200&&samples.slice(0,-1).every(([x,y])=>beamHit(b.lanes[0],{x,y}))');
+run('useShipWorld(true,true);Object.assign(game.p,shipWorld.lab.center);sample()');
+yes('!dangerTells.priority(game)&&samples.length===0');
+const sw=fs.readFileSync('web/sw.js','utf8');for(const ext of ['png','js'])assert.ok(sw.includes('/danger-tells.'+ext+'?v=026'));
+console.log('Threat source, direction, phase, paused rendering, LOS, decoy and lab isolation passed');
+`)(require);
