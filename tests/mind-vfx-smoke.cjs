@@ -26,10 +26,23 @@ run('for(let i=0;i<100;i++)mindRecord(game,"markStrike",{x:i,y:0,r:72});');asser
 run('start("ship")');assert.equal(run('game.mindFx?.length||0'),0);
 // Real generated render: actual circle clips only and no generic strokes; registered texture cells, alpha and context balance.
 let images=0,marks=[],stack=[];const pen={globalAlpha:1,filter:'none',save(){stack.push([this.globalAlpha,this.filter])},restore(){[this.globalAlpha,this.filter]=stack.pop()},translate(...a){marks.push(['translate',...a])},rotate(){},beginPath(){},arc(...a){marks.push(['arc',...a])},clip(){marks.push(['clip'])},fill(){},drawImage(...a){marks.push(['sprite',...a.slice(1)])}};
-const e2={Image:class{complete=true;constructor(){this.naturalWidth=images?640:512;this.naturalHeight=images++?480:256}},ctx:pen,Math,R:15,clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),settings:{quality:'low'},matchMedia:()=>({matches:false})};vm.createContext(e2);const r=s=>vm.runInContext(s,e2);r(fs.readFileSync('web/mind-vfx.js','utf8'));
+const e2={Image:class{complete=true;constructor(){this.naturalWidth=images===1?640:512;this.naturalHeight=images++===1?480:256}},ctx:pen,Math,R:15,clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),settings:{quality:'low'},matchMedia:()=>({matches:false})};vm.createContext(e2);const r=s=>vm.runInContext(s,e2);r(fs.readFileSync('web/mind-vfx.js','utf8'));
 assert.ok(r('mindGhostArt(ctx,100,100,0,false,.1)'));assert.ok(r('mindGhostArt(ctx,100,100,.5,true,1)'));assert.ok(marks.some(v=>v[0]==='sprite'&&v[2]>=128));
 marks=[];assert.ok(r('mindAnomaly({x:0,y:0,r:100,type:"gravity",arm:1.15,until:8},2)'));assert.ok(marks.some(v=>v[0]==='arc'&&v[3]===185));assert.ok(marks.some(v=>v[0]==='arc'&&v[3]===100));assert.ok(marks.some(v=>v[0]==='sprite'));
 marks=[];assert.ok(r('mindMark({x:0,y:0,r:72,left:.5},2)'));assert.ok(marks.some(v=>v[0]==='arc'&&v[3]===72));assert.ok(marks.some(v=>v[0]==='arc'&&v[3]===87));assert.equal(stack.length,0);assert.equal(pen.globalAlpha,1);
 assert.equal(r('mindHazardImage.complete=false;mindMark({r:72,left:.5},2)'),false);assert.equal(r('mindEntityImage.complete=false;mindGhostArt(ctx,0,0,0,true)'),false);
-const index=fs.readFileSync('web/index.html','utf8'),sw=fs.readFileSync('web/sw.js','utf8');for(const f of ['mind-vfx.js','mind-entities.png','mind-hazards.png'])assert.ok(index.includes(f)&&sw.includes(f));for(const [file,w,h] of [['mind-entities.png',512,256],['mind-hazards.png',640,480]]){const im=fs.readFileSync('web/'+file);assert.equal(im.readUInt32BE(16),w);assert.equal(im.readUInt32BE(20),h)}
+const index=fs.readFileSync('web/index.html','utf8'),sw=fs.readFileSync('web/sw.js','utf8');for(const f of ['mind-vfx.js','mind-entities.png','mind-hazards-v2.png','mind-contact-v2.png'])assert.ok(index.includes(f)&&sw.includes(f));for(const [file,w,h] of [['mind-entities.png',512,256],['mind-hazards-v2.png',640,480],['mind-contact-v2.png',512,256]]){const im=fs.readFileSync('web/'+file);assert.equal(im.readUInt32BE(16),w);assert.equal(im.readUInt32BE(20),h)}
 console.log('Mind visuals: exact real thresholds, hit/dash, expiry/recovery, gravity pull, contact tolerance, generated clips, bounded effects and fallback passed');
+// Generated full coherent frames use fixed cell pivots, square uniform scale,
+// exact real clips, deterministic time, not copied edge segments or RNG.
+r('mindHazardImage.complete=true;mindEntityImage.complete=true');
+for(const [type,row] of [['rift',0],['gravity',1]]){
+ marks=[];r(`mindAnomaly({x:0,y:0,r:100,type:'${type}',arm:1.15,until:8},.01)`);const early=marks.filter(q=>q[0]==='sprite'&&q[3]===160&&q[4]===160);assert.ok(early.some(q=>q[1]===0&&q[2]===row*160));
+ marks=[];r(`mindAnomaly({x:0,y:0,r:100,type:'${type}',arm:1.15,until:8},1.15)`);const active=marks.filter(q=>q[0]==='sprite'&&q[3]===160&&q[4]===160);assert.ok(active.some(q=>q[1]===320&&q[2]===row*160));assert.ok(active.every(q=>q[7]===q[8]&&q[7]>200));
+}
+marks=[];r('drawMindGroundFx({t:.01,mindFx:[{type:"markStrike",x:20,y:20,r:72,at:0,until:.34}]})');assert.ok(marks.some(q=>q[0]==='sprite'&&q[1]===320&&q[2]===320));
+for(const [type,row,first] of [['phantomHit',0,1],['hunterHit',1,1],['phantomFade',0,2],['hunterFade',1,2]]){
+ marks=[];r(`drawMindAir({t:0,ghosts:[],mindFx:[{type:'${type}',x:20,y:20,at:0,until:.44}]})`);assert.ok(marks.some(q=>q[0]==='sprite'&&q[1]===first*128&&q[2]===row*128&&q[3]===128&&q[4]===128));
+}
+const code=fs.readFileSync('web/mind-vfx.js','utf8');assert.ok(!code.includes('Math.random')&&!code.includes('pixelRing('),'render code may not perturb gameplay RNG or use stock rings');assert.equal(stack.length,0);assert.equal(pen.globalAlpha,1);
+console.log('Full generated coherent animation phases, actual-only contact/harmless dissolve, exact clipping, uniform frame geometry and no gameplay RNG consumption verified');

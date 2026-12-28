@@ -1,11 +1,12 @@
 'use strict';
 // Art only: state and contact resolution remain in mindStep/updateAnomaly.
-const mindEntityImage=typeof Image==='function'?new Image():null,mindHazardImage=typeof Image==='function'?new Image():null;
+const mindEntityImage=typeof Image==='function'?new Image():null,mindHazardImage=typeof Image==='function'?new Image():null,mindContactImage=typeof Image==='function'?new Image():null;
 const mindEntityBoxes=[[15,19,113,108],[12,16,115,112],[8,18,120,110],[16,18,112,109],[10,14,117,114],[16,9,111,118],[8,11,120,117],[15,13,113,115]];
-const mindHazardBoxes=[[9,62,151,97],[9,31,151,128],[9,47,151,113],[45,9,115,151],[9,12,151,148],[9,11,151,148],[9,50,151,109],[9,47,151,113],[9,49,151,110],[9,13,151,146],[9,52,151,108],[16,9,143,151]];
 function mindRefreshArt(){if(typeof refreshGuideSprites==='function')refreshGuideSprites()}
 if(mindEntityImage){mindEntityImage.onload=mindRefreshArt;mindEntityImage.src='mind-entities.png?v=190d158dev130final'}
-if(mindHazardImage){mindHazardImage.onload=mindRefreshArt;mindHazardImage.src='mind-hazards.png?v=190d158dev130final'}
+if(mindHazardImage){mindHazardImage.onload=mindRefreshArt;mindHazardImage.src='mind-hazards-v2.png?v=dev138mindvfx'}
+if(mindContactImage)mindContactImage.src='mind-contact-v2.png?v=dev138mindvfx';
+function mindContactReady(){return !!(mindContactImage?.complete&&mindContactImage.naturalWidth===512&&mindContactImage.naturalHeight===256)};
 function mindEntityReady(){return !!(mindEntityImage?.complete&&mindEntityImage.naturalWidth===512&&mindEntityImage.naturalHeight===256)}
 function mindHazardReady(){return !!(mindHazardImage?.complete&&mindHazardImage.naturalWidth===640&&mindHazardImage.naturalHeight===480)}
 const mindBornAt=new WeakMap();let mindMotion;
@@ -30,73 +31,98 @@ function mindGhostArt(pen,x,y,t,hunter,lifeAge=10,portrait=false){
  if(!active)return mindEntityStamp(pen,row,x,y,size,.82+.18*lifeAge/.30);
  return mindEntityStamp(pen,row+phase,x,y,size,hunter?.99:.91);
 }
+// Each phase is a whole, independently generated 160×160 effect, drawn with
+// one fixed cell pivot and uniform scaling. No repeated perimeter fragments.
 function mindHazardStamp(pen,i,x,y,angle,size,alpha=1){
- if(!mindHazardReady())return false;const [l,t,r,b]=mindHazardBoxes[i],w=r-l,h=b-t,s=size/Math.max(w,h);
+ if(!mindHazardReady()||alpha<=0)return false;
  pen.save();pen.globalAlpha*=Math.max(0,Math.min(1,alpha));pen.imageSmoothingEnabled=false;pen.translate(Math.round(x),Math.round(y));pen.rotate(angle);
- if('filter' in pen)pen.filter=i<4?'brightness(1.28)':i<8?'brightness(1.30)':'brightness(1.36)';
- pen.drawImage(mindHazardImage,i%4*160+l,Math.floor(i/4)*160+t,w,h,-w*s/2,-h*s/2,w*s,h*s);pen.restore();return true;
+ pen.drawImage(mindHazardImage,i%4*160,Math.floor(i/4)*160,160,160,-size/2,-size/2,size,size);pen.restore();return true;
 }
 function mindCircle(pen,r){pen.beginPath();pen.arc(0,0,r,0,Math.PI*2);pen.clip()}
-function mindEdge(pen,r,sprite,alpha=1,low=false){
- // Native curved fracture fragments trace the stable actual boundary. All
- // pieces are clipped by the caller: no generic drawn circle or dashed line.
- const n=Math.ceil(2*Math.PI*r/(low?37:30));
- for(let i=0;i<n;i++){
-  const a=i/n*Math.PI*2,center=r-10;
-  mindHazardStamp(pen,sprite,Math.cos(a)*center,Math.sin(a)*center,a+Math.PI/2+.18*Math.sin(i*1.6),45+8*Math.sin(i*2.7)**2,alpha*(.85+.15*Math.sin(i*2.7)**2));
- }
+const mindMatteTiles=new Map();
+function mindMatteTile(row){
+ if(mindMatteTiles.has(row))return mindMatteTiles.get(row);
+ if(typeof document==='undefined'||!mindHazardReady())return null;
+ const c=document.createElement('canvas');c.width=c.height=32;const p=c.getContext('2d',{willReadFrequently:true});if(!p?.getImageData)return null;
+ // A subtle mottled dark floor texture sampled from the actual generated art,
+ // not a plain warning ring. Its clipped extent is the real hit boundary.
+ p.imageSmoothingEnabled=false;p.drawImage(mindHazardImage,320,row*160,160,160,0,0,32,32);
+ const im=p.getImageData(0,0,32,32),d=im.data,palette=[[16,47,45],[55,38,19],[44,23,59]][row];
+ for(let i=0;i<d.length;i+=4){const l=((d[i]*.21+d[i+1]*.72+d[i+2]*.07)*d[i+3]/255)/255,v=Math.round(12*l);d[i]=palette[0]+v;d[i+1]=palette[1]+v;d[i+2]=palette[2]+v;d[i+3]=78+Math.round(l*40)}
+ p.putImageData(im,0,0);mindMatteTiles.set(row,c);return c;
+}
+function mindFootprint(pen,row,r,alpha=1){
+ pen.save();mindCircle(pen,r);pen.globalAlpha*=alpha;
+ const tile=mindMatteTile(row),pattern=tile&&typeof pen.createPattern==='function'?pen.createPattern(tile,'repeat'):null;
+ pen.fillStyle=pattern||['#102f2d50','#37261350','#2c173b50'][row];
+ if(typeof pen.fillRect==='function')pen.fillRect(-r,-r,r*2,r*2);else{pen.beginPath();pen.arc(0,0,r,0,Math.PI*2);pen.fill()}
+ pen.restore();
+}
+function mindPhase(pen,row,phase,size,angle,alpha=1){
+ const u=Math.max(0,Math.min(3,phase)),i=Math.floor(u),f=u-i;
+ if(i===3||f<.015)mindHazardStamp(pen,row*4+i,0,0,angle,size,alpha);
+ else{mindHazardStamp(pen,row*4+i,0,0,angle,size,alpha*(1-f));mindHazardStamp(pen,row*4+i+1,0,0,angle,size,alpha*f)}
+}
+function mindGravityDebris(pen,x,y,a,alpha){
+ // A real small torn-metal region from the generated collapsing vortex cell.
+ pen.save();pen.translate(Math.round(x),Math.round(y));pen.rotate(a);pen.globalAlpha*=alpha;pen.imageSmoothingEnabled=false;
+ pen.drawImage(mindHazardImage,3*160+20,160+17,42,45,-14,-15,28,30);pen.restore();
 }
 function mindAnomaly(a,t,pen=ctx,portrait=false){
  if(!a||!mindHazardReady())return false;
- const age=t-a.arm,armed=age>=0,u=clamp(1+age/1.15,0,1),rift=a.type==='rift',reduce=mindReduced(),low=typeof settings!=='undefined'&&settings.quality==='low';
+ const age=t-a.arm,armed=age>=0,u=clamp(1+age/1.15,0,1),row=a.type==='rift'?0:1,reduce=mindReduced(),low=typeof settings!=='undefined'&&settings.quality==='low';
  if(t>=a.until)return true;
  pen.save();pen.translate(a.x,a.y);
- // Outside the 100 damage radius the gravity field only attracts. No rim or
- // colored filled region: a few sparse inward streaks indicate that motion.
- if(!rift&&armed&&!portrait){pen.save();mindCircle(pen,185);const n=low?6:10;for(let i=0;i<n;i++){const f=reduce?.45:(i*.618-age*.48%1+1)%1,r=111+f*68,angle=i*2.39-(reduce?0:age*.25);mindHazardStamp(pen,7,Math.cos(angle)*r,Math.sin(angle)*r,angle+Math.PI,27,.38+.15*(1-f))}pen.restore()}
+ // The actual gravity influence extends to 185, but only the inner 100
+ // damages. Sparse inward debris conveys attraction, never a second rim.
+ if(row===1&&armed&&!portrait){pen.save();mindCircle(pen,185);const n=low?5:9;for(let i=0;i<n;i++){const f=reduce?.58:(i*.618-age*.48%1+1)%1,r=111+f*68,angle=i*2.39-(reduce?0:age*.25);mindGravityDebris(pen,Math.cos(angle)*r,Math.sin(angle)*r,angle+Math.PI,.40+.18*(1-f))}pen.restore()}
+ // Stable boundary throughout warning and armed phases; no danger is implied
+ // beyond the exact gameplay radius, even if a generated fragment extends.
+ mindFootprint(pen,row,a.r,armed?.90:.76+.20*u);
  pen.save();mindCircle(pen,a.r);
- pen.fillStyle=rift?'#0c211f45':'#241b1249';pen.beginPath();pen.arc(0,0,a.r,0,Math.PI*2);pen.fill();
- // Boundary does not fade before actual expiry. Core crosses seamlessly from
- // charging to fully active at arm; all pieces remain clipped to exact radius.
- mindEdge(pen,a.r,rift?2:6,armed?.88:.60+.36*u,low);
- if(rift){
-  const extent=armed?183:147+u*25;
-  mindHazardStamp(pen,armed?1:0,0,0,-.22,extent,armed?.98:.78+.22*u);
-  if(armed||u>.35){const n=low?4:7;for(let i=0;i<n;i++){const f=reduce?.33:(i*.618+Math.max(0,age)*.55)%1,angle=i*2.39;mindHazardStamp(pen,3,Math.cos(angle)*(19+f*57),Math.sin(angle)*(19+f*57),angle+.45,16+f*10,.42*(1-f)+.16)}}
- }else{
-  const spin=reduce?0:Math.max(0,age)*.65;
-  if(armed)mindHazardStamp(pen,5,0,0,spin,148,.98);
-  for(let i=0;i<3;i++){const angle=i*Math.PI*2/3+spin;mindHazardStamp(pen,4,Math.cos(angle)*(armed?46:32+u*15),Math.sin(angle)*(armed?46:32+u*15),angle+1.6,89,armed?.76:.56+.39*u)}
- }
+ const frame=armed?(reduce?2:1.88+.12*Math.cos(age*3.4)):u;
+ const angle=row===1&&!reduce?Math.max(0,age)*.48:0;
+ mindPhase(pen,row,frame,a.r*2.10,angle,armed?1:.87+.13*u);
+ // A subtle coherent light pulse of the same full frame, not another shape.
+ if(armed&&!reduce&&!low){const pulse=.05+.035*Math.sin(age*3.3);mindHazardStamp(pen,row*4+2,0,0,angle,a.r*2.10,pulse)}
  pen.restore();pen.restore();return true;
 }
 function mindMark(q,t,pen=ctx){
  if(!mindHazardReady())return false;
- const f=clamp(1-q.left,0,1),r=q.r,extra=typeof R==='number'?R:15,low=typeof settings!=='undefined'&&settings.quality==='low';
+ const f=clamp(1-q.left,0,1),r=q.r,extra=typeof R==='number'?R:15;
  pen.save();pen.translate(q.x,q.y);
- // The 72-unit physical ground mark contacts the player's radius up to 87.
- // A thin subtle outer rim marks that contact tolerance, not another strike.
- pen.save();mindCircle(pen,r+extra);mindEdge(pen,r+extra,10,.36,low);pen.restore();
- pen.save();mindCircle(pen,r);pen.fillStyle='#2f173b57';pen.beginPath();pen.arc(0,0,r,0,Math.PI*2);pen.fill();mindEdge(pen,r,10,.76+.20*f,low);
- for(let i=0;i<3;i++){const a=i*2.094;mindHazardStamp(pen,8,Math.cos(a)*12,Math.sin(a)*12,a,92+f*30,.70+.28*f)}
- pen.restore();pen.restore();return true;
+ // The low-sanity floor mark physically occupies r=72. Subtle textured
+ // contact tolerance reaches r+R=87 (no second bright attack circle).
+ mindFootprint(pen,2,r+extra,.48);mindFootprint(pen,2,r,.90);pen.save();mindCircle(pen,r);
+ mindPhase(pen,2,f,r*2.22,0,.91+.09*f);pen.restore();pen.restore();return true;
 }
 function drawMindGroundFx(g){
  if(!mindHazardReady())return;
  for(const q of g.mindFx??[]){const u=clamp((g.t-q.at)/(q.until-q.at),0,1),fade=1-u;if(fade<=0)continue;
-  if(q.type==='markStrike'){ctx.save();ctx.translate(q.x,q.y);mindCircle(ctx,q.r);mindHazardStamp(ctx,9,0,0,0,2*q.r*.90,fade*.95);if(u>.20)mindHazardStamp(ctx,11,0,0,.4,74,fade*.42);ctx.restore()}
-  if(q.type==='riftFade'||q.type==='gravityFade')mindHazardStamp(ctx,q.type==='riftFade'?3:7,q.x,q.y,0,31+u*8,fade*.42);
+  if(q.type==='markStrike'){ctx.save();ctx.translate(q.x,q.y);mindCircle(ctx,q.r);mindPhase(ctx,2,2+u,q.r*2.18,0,fade*.98);ctx.restore()}
+  // Expiry is harmless, so residue collapses away without a full-area rim.
+  if(q.type==='riftFade'||q.type==='gravityFade')mindHazardStamp(ctx,q.type==='riftFade'?3:7,q.x,q.y,0,(q.r??100)*(1.55-.65*u),fade*.68);
  }
+}
+function mindContactStamp(pen,row,phase,x,y,size,alpha){
+ if(!mindContactReady()||alpha<=0)return false;
+ const p=clamp(phase,0,3),i=Math.floor(p),f=p-i;
+ pen.save();pen.imageSmoothingEnabled=false;pen.translate(Math.round(x),Math.round(y));
+ const stamp=(n,a)=>{if(a<=0)return;pen.save();pen.globalAlpha*=a;pen.drawImage(mindContactImage,n*128,row*128,128,128,-size/2,-size/2,size,size);pen.restore()};
+ stamp(i,alpha*(i===3?1:1-f));if(i<3)stamp(i+1,alpha*f);pen.restore();return true;
 }
 function drawMindAir(g){
  if(!mindEntityReady())return;
- // The psychic entities ignore walls, so paint above fixtures. Unlike real
- // enemies they have translucent bodies without floor shadows or health bars.
+ // Body silhouettes, their anchors, and actual pursuit remain untouched.
  for(const q of g.ghosts){mindGhostArt(ctx,q.x,q.y,g.t,false,g.t-(mindBornAt.get(q)??g.t-1))}
  if(g.hunter)mindGhostArt(ctx,g.hunter.x,g.hunter.y,g.t,true,g.t-(mindBornAt.get(g.hunter)??g.t-1));
  for(const q of g.mindFx??[]){const u=clamp((g.t-q.at)/(q.until-q.at),0,1),fade=1-u;if(fade<=0)continue;
-  if(q.type==='phantomFade'||q.type==='phantomHit')mindEntityStamp(ctx,3,q.x,q.y,82*(1+u*.16),fade*(q.type==='phantomHit'?.95:.52));
-  if(q.type==='hunterFade')mindEntityStamp(ctx,7,q.x,q.y,110*(1+u*.12),fade*.55);
-  if(q.type==='hunterHit')mindEntityStamp(ctx,7,q.x,q.y,61*(1+u*.10),fade*.68);
+  const phantom=q.type==='phantomHit'||q.type==='phantomFade',hunter=q.type==='hunterHit'||q.type==='hunterFade';if(!phantom&&!hunter)continue;
+  const hit=q.type.endsWith('Hit'),row=hunter?1:0;
+  // Only an actual damage event shows the sharp bright contact frame. A dash,
+  // timeout or recovered sanity uses the non-striking dissolve frames only.
+  const phase=hit?1+2*u:2+u,size=(hunter?95:82)*(1+.12*u),alpha=fade*(hit?.98:.64);
+  if(mindContactStamp(ctx,row,phase,q.x,q.y-10,size,alpha))continue;
+  mindEntityStamp(ctx,hunter?7:3,q.x,q.y,(hunter?(hit?61:110):82)*(1+.1*u),fade*(hit?.72:.52));
  }
 }
