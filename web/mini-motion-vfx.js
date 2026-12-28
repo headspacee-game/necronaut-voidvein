@@ -1,28 +1,37 @@
 'use strict';
 // Art-only mini-boss animation: source casts and projectiles belong to combat.
-const miniMotionAtlas=typeof Image==='function'?new Image():null;
+const miniMotionAtlas=typeof Image==='function'?new Image():null,wardenMotionAtlas=typeof Image==='function'?new Image():null;
 if(miniMotionAtlas)miniMotionAtlas.src='mini-motion-atlas.png?v=020d3minimotion';
+if(wardenMotionAtlas)wardenMotionAtlas.src='warden-motion-atlas.png?v=020d3wardenmotion';
+function wardenMotionReady(){return !!(wardenMotionAtlas?.complete&&wardenMotionAtlas.naturalWidth===640&&wardenMotionAtlas.naturalHeight===320)}
 function miniMotionReady(){return !!(miniMotionAtlas?.complete&&miniMotionAtlas.naturalWidth===640&&miniMotionAtlas.naturalHeight===640)}
 const miniMotionPatterns=new WeakMap(),miniMotionTiles=new Map();
 function miniMotionTile(row){
- if(miniMotionTiles.has(row))return miniMotionTiles.get(row);
+ const key=row===0&&wardenMotionReady()?4:row;
+ if(miniMotionTiles.has(key))return miniMotionTiles.get(key);
  if(typeof document==='undefined'||!miniMotionReady())return null;
  const n=32,c=document.createElement('canvas');c.width=c.height=n;const p=c.getContext('2d',{willReadFrequently:true});if(!p?.getImageData)return null;
- p.imageSmoothingEnabled=false;p.drawImage(miniMotionAtlas,320,row*160,160,160,0,0,n,n);
- const im=p.getImageData(0,0,n,n),d=im.data,palette=row===1?[85,50,112]:[126,71,35];
+ p.imageSmoothingEnabled=false;p.drawImage(key===4?wardenMotionAtlas:miniMotionAtlas,320,row*160,160,160,0,0,n,n);
+ const im=p.getImageData(0,0,n,n),d=im.data,palette=row===1?[85,50,112]:key===4?[48,116,122]:[126,71,35];
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,l=(d[i]*.21+d[i+1]*.72+d[i+2]*.07)*d[i+3]/65025,grain=((Math.imul(x+11,73856093)^Math.imul(y+27,19349663))>>>24)/255,m=.66+.25*l+.11*grain;d[i]=palette[0]*m;d[i+1]=palette[1]*m;d[i+2]=palette[2]*m;d[i+3]=126+Math.round(43*l+25*grain)}
- p.putImageData(im,0,0);miniMotionTiles.set(row,c);return c;
+ p.putImageData(im,0,0);miniMotionTiles.set(key,c);return c;
 }
 function miniMotionFloor(row,x,y,w,h,alpha){
- const tile=miniMotionTile(row);let pat=null;
- if(tile&&typeof ctx.createPattern==='function'){let set=miniMotionPatterns.get(ctx);if(!set){set=[];miniMotionPatterns.set(ctx,set)}pat=set[row]||(set[row]=ctx.createPattern(tile,'repeat'))}
- ctx.save();ctx.globalAlpha*=alpha;ctx.fillStyle=pat||(row===1?'#593c7880':'#754e3280');ctx.fillRect(x,y,w,h);ctx.restore()
+ const tile=miniMotionTile(row),key=row===0&&wardenMotionReady()?4:row;let pat=null;
+ if(tile&&typeof ctx.createPattern==='function'){let set=miniMotionPatterns.get(ctx);if(!set){set=[];miniMotionPatterns.set(ctx,set)}pat=set[key]||(set[key]=ctx.createPattern(tile,'repeat'))}
+ ctx.save();ctx.globalAlpha*=alpha;ctx.fillStyle=pat||(row===1?'#593c7880':key===4?'#36757e80':'#754e3280');ctx.fillRect(x,y,w,h);ctx.restore()
 }
 function miniMotionStamp(row,col,x,y,a,size,alpha){
  if(!miniMotionReady()||alpha<=0)return false;
  ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;
  // A full cell has a common anchor and square scaling. Nothing is stretched.
- ctx.drawImage(miniMotionAtlas,col*160,row*160,160,160,-size/2,-size/2,size,size);ctx.restore();return true
+ const warden=(row===0||row===2)&&wardenMotionReady();
+ if(warden&&row===2&&col>0){
+  // The generated frames include a source housing at their left edge. Crop
+  // the actual plasma filament only for overlapping native-scale lane pieces;
+  // this avoids a row of duplicated cannons along the beam.
+  const k=size/160;ctx.drawImage(wardenMotionAtlas,col*160+64,160+45,96,74,-48*k,-37*k,96*k,74*k);
+ }else ctx.drawImage(warden?wardenMotionAtlas:miniMotionAtlas,col*160,(warden?row/2:row)*160,160,160,-size/2,-size/2,size,size);ctx.restore();return true
 }
 function miniMotionPhase(row,phase,x,y,a,size,alpha){
  const f=clamp(phase,0,3),i=Math.floor(f),u=f-i;
@@ -37,7 +46,12 @@ function miniMotionMark(q,b,t){
  miniMotionFloor(row,q.x-r,q.y-r,2*r,2*r,.94);
  // First phase still leaves the entire true area colored. The actual generated
  // fracture branches spread and the pressure increases during the real windup.
- miniMotionPhase(row,f,q.x,q.y,0,r*(1.9+.20*f),.88+.12*f);ctx.restore()
+ if(row===0&&wardenMotionReady()){
+  // Readable seams across the full committed area from the outset; tension
+  // builds from the compressed center into the jagged torn metal edges.
+  miniMotionStamp(0,1,q.x,q.y,0,r*2.08,.24+.19*f);
+  miniMotionPhase(0,f,q.x,q.y,0,r*(1.55+.58*f),.72+.28*f);
+ }else miniMotionPhase(row,f,q.x,q.y,0,r*(1.9+.20*f),.88+.12*f);ctx.restore()
 }
 function miniMotionAreaImpact(q,g){
  if(!miniMotionReady()||!['warden','choir'].includes(q.kind))return false;
@@ -45,7 +59,10 @@ function miniMotionAreaImpact(q,g){
  const row=miniMotionMarkRow(q.kind),u=clamp(age/q.life,0,1),f=1-u,contact=age<.20;
  ctx.save();if(typeof specialEnemyClip==='function')specialEnemyClip(q);else{ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.clip()}
  // Live strike frame is present at the exact hit instant, before it collapses.
- miniMotionPhase(row,2+clamp((age-.08)/.53,0,1),q.x,q.y,0,q.r*(2.14-.21*u),contact?1-.40*age/.2:f*.77);ctx.restore();return true
+ if(row===0&&wardenMotionReady()){
+  const spread=2.03+.20*clamp(age/.14,0,1)-.13*u;
+  miniMotionPhase(0,2+clamp((age-.075)/.40,0,1),q.x,q.y,0,q.r*spread,contact?1-.32*age/.2:f*.68);
+ }else miniMotionPhase(row,2+clamp((age-.08)/.53,0,1),q.x,q.y,0,q.r*(2.14-.21*u),contact?1-.40*age/.2:f*.77);ctx.restore();return true
 }
 function miniMotionBeam(q,t,impact=false){
  const r=q.r+R,age=impact?t-q.at:0,f=impact?clamp(age/.23,0,1):clamp(1-q.left/q.total,0,1),reduce=miniMotionReduced();
@@ -56,15 +73,16 @@ function miniMotionBeam(q,t,impact=false){
  // Uniform native-size, interlocking fracture stream modules. The instantaneous
  // hit is shown simultaneously along the full committed lane; a flowing phase
  // travels down it afterwards without lying about a delayed damage front.
- const size=Math.max(68,r*2.35),spacing=size*.50,shift=reduce?0:(impact?f*.8: f*.5)*spacing;
+ const newArt=wardenMotionReady(),size=Math.max(68,r*(newArt?3.05:2.35)),spacing=size*(newArt?.43:.50),shift=reduce?0:(impact?f*1.35:f*.85)*spacing;
  for(let d=-spacing+shift;d<q.length+spacing;d+=spacing){
   const u=clamp(d/Math.max(1,q.length),0,1);
-  if(impact){const phase=2+clamp(f*1.35,0,1);miniMotionPhase(2,phase,d,0,0,size,(1-f)*(.93+.07*Math.cos(f*9-u*5)))}
+  if(impact){const phase=2+clamp(f*(newArt?1.65:1.35),0,1);miniMotionPhase(2,phase,d,0,0,size,(1-f)*(.93+.07*Math.cos(f*9-u*5)))}
+  else if(newArt){const head=reduce?1:Math.max(0,1-Math.abs(u-f*1.1)*4.5),strength=.24+.30*f+.30*head;miniMotionStamp(2,1,d,0,0,size,strength)}
   else {const strength=.54+.35*f+.10*Math.cos(f*7-u*5);miniMotionStamp(2,1,d,0,0,size,strength)}
  }
  ctx.restore();
  // Source materialization and terminal shards are local accents, not hitboxes.
- if(!impact)miniMotionStamp(2,0,q.x,q.y-24,q.a,42+22*f,.64+.30*f);
+ if(!impact&&!newArt)miniMotionStamp(2,0,q.x,q.y-24,q.a,42+22*f,.64+.30*f);
 }
 function miniMotionCast(b,t){
  if(!miniMotionReady()||!b.mini||b.elder||b.secretBoss||!['warden','choir'].includes(b.kind))return false;
@@ -88,7 +106,8 @@ function miniMotionBody(b,t){
  if(b.kind==='choir'&&b.volley)return true; // actual fan rendered above body
  if(!(b.marks?.length||b.lanes?.length))return false;
  const q=b.marks?.[0]??b.lanes?.[0],f=clamp(1-q.left/q.total,0,1);
- miniMotionStamp(b.kind==='warden'?2:3,0,b.x,b.y-26,b.dir??0,40+14*f,.65+.34*f);return true
+ const row=b.kind==='warden'?(wardenMotionReady()&&b.marks?.length?0:2):3;
+ miniMotionStamp(row,0,b.x,b.y-26,b.dir??0,40+14*f,.65+.34*f);return true
 }
 function miniMotionChoirShot(b,a,t){
  if(!miniMotionReady()||b.kind!=='void'||b.ishBoss||b.secretBoss)return false;

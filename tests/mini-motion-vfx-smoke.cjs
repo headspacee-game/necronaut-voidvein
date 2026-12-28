@@ -23,3 +23,13 @@ assert.ok(r('miniMotionChoirShot({kind:"void",x:0,y:0,vx:295},0,1)'));assert.equ
 const src=fs.readFileSync('web/mini-motion-vfx.js','utf8');assert.ok(!src.includes('Math.random')&&!src.includes('.stroke('));
 const atlas=fs.readFileSync('web/mini-motion-atlas.png');assert.equal(atlas.readUInt32BE(16),640);assert.equal(atlas.readUInt32BE(20),640);for(const n of ['mini-motion-vfx.js','mini-motion-atlas.png'])for(const f of ['web/index.html','web/sw.js'])assert.ok(fs.readFileSync(f,'utf8').includes(n+'?v=020d3minimotion'));
 console.log('Mini-boss original generated phases, actual timing/damage/angles, exact LOS clips, major boss exclusion, contacts/lab/reset and precache verified');
+/* Revised Warden-only atlas. Choir must continue using the original pixels.
+   Beam native cropped aspect ratio is preserved and its housing is not repeated. */
+r('wardenMotionAtlas.naturalHeight=320');calls.length=0;
+assert.ok(r('miniMotionCast({mini:true,kind:"warden",lanes:[{x:10,y:20,r:39,length:300,a:0,left:.5,total:1.05}]},0)'));
+assert.ok(calls.filter(v=>v[0]==='img').every(v=>v[1]===224&&v[2]===205&&v[3]===96&&v[4]===74&&Math.abs(v[7]/v[8]-96/74)<1e-8));
+calls.length=0;assert.ok(r('miniMotionCast({mini:true,kind:"warden",beamFx:[{x:10,y:20,r:39,length:300,a:0,at:0}]},.02)'));
+assert.ok(calls.some(v=>v[0]==='img'&&v[1]===384&&v[2]===205));
+calls.length=0;r('miniMotionVolley({mini:true,kind:"choir",x:0,y:0,volley:{count:11,a:0,fan:true,left:.1,total:.86}},0)');assert.ok(calls.filter(v=>v[0]==='img').every(v=>v[2]===480&&v[3]===160));
+const wardenAtlas=fs.readFileSync('web/warden-motion-atlas.png');assert.equal(wardenAtlas.readUInt32BE(16),640);assert.equal(wardenAtlas.readUInt32BE(20),320);
+for(const f of ['web/index.html','web/sw.js'])assert.ok(fs.readFileSync(f,'utf8').includes('warden-motion-atlas.png?v=020d3wardenmotion'));
