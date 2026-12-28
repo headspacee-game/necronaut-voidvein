@@ -43,7 +43,9 @@ run('game.sanity=90;game.coil=1');yes('activeBuild(game).includes("Некрон�
 run('game.sanity=55');yes('activeBuild(game).includes("Гибрид")');
 run('game.sanity=30');yes('activeBuild(game).includes("Мутант")');
 run('const p=game.p;const gr={x:p.x+24,y:p.y,hp:100},sp={...gr,x:p.x+55,special:true};game.enemies=[gr,sp]');
-yes('mutationBranches.aim(game,gr,90)===sp&&mutationBranches.aim(game,gr,40)===gr');
+yes('mutationBranches.aim(game,gr,90)===gr&&mutationBranches.aim(game,gr,40)===gr');
+run('gr.x=p.x+50;sp.x=p.x+72');yes('mutationBranches.aim(game,gr,90)===sp');
+run('sp.x=p.x+170');yes('mutationBranches.aim(game,gr,190)===gr');
 yes('mutationBranches.factor(game,gr)===.94&&mutationBranches.factor(game,sp)===1.12');
 yes('["mini","elder","secretBoss","archonNode","missionPod"].every(k=>mutationBranches.factor(game,{[k]:true})===1)');
 run('p.hp=100;hurt(12);game.t=1;p.hit=0;hurt(20);p.hit=0;hurt(20)');

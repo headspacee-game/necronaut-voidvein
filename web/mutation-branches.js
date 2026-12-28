@@ -3,7 +3,7 @@
 const mutationBranches=(()=>{
  const options={
   eye:[
-   ['hunter','Охотник','Прицел на особых и Глушителя · урон по ним +12%','По рядовым −6%'],
+   ['hunter','Охотник','Приоритет близких особых · урон по ним +12%','По рядовым −6%'],
    ['colony','Колония','Убийство метит до 3 соседей на 4 с · урон +16% · КД 1,5 с','Без метки −5% · метки не цепляются']
   ],
   flesh:[
@@ -34,10 +34,11 @@ const mutationBranches=(()=>{
   btn('Только мутация · без ветви',once(()=>commit(null)));
   btn('Назад к выбору',once(back)).className='skip'
  }
- function priority(e){return ordinarySynergyTarget(e)&&(e.special||e.jammer)}
+ function priority(e){return ordinarySynergyTarget(e)&&(e.special||e.jammer||e.kind==='surgeon'||e.kind==='shepherd')}
  function aim(g,first,range,list){
   if(g.branches?.eye!=='hunter'||!ordinarySynergyTarget(first)||priority(first))return first;
-  const target=(list||targets(g,g.p,range)).find(priority);
+  const near=dist(g.p,first);if(near<45)return first;
+  const target=(list||targets(g,g.p,range)).find(e=>priority(e)&&dist(g.p,e)<=Math.min(range,near+70,near*1.6));
   return target||first
  }
  function factor(g,e){
