@@ -74,9 +74,10 @@ assert.match(fs.readFileSync('web/sw.js','utf8'),/jammer\.webp/);
 console.log('Jammer: unique spawn, tougher HP, charge, damage, slow, dash, walls, range, stun, stagger, non-stacking, boss phase, reset and sprite cache passed');
 // Verify actual Phaser pose selection through the scene method, without a browser.
 env.Phaser={Scene:class{}};
+vm.runInContext(fs.readFileSync('web/voyage-art.js','utf8'),env);
 vm.runInContext(fs.readFileSync('web/ship.js','utf8').split('runtime=new Phaser.Game')[0],env);
 run('globalThis.scene=new Ship();globalThis.frames=[];scene.load={image(){},spritesheet(k,path,opt){frames.push([k,path,opt.frameWidth,opt.frameHeight])}};scene.preload()');
-assert.equal(run('JSON.stringify(frames[0])'),'["jammer","jammer.webp",128,128]');
+assert.equal(run('JSON.stringify(frames.find(q=>q[0]==="jammer"))'),'["jammer","jammer.webp",128,128]');
 run('start();globalThis.j=enemy("jammer");globalThis.sprite={stop(){return this},setTexture(k,f){this.k=k;this.f=f;return this},setDisplaySize(){return this},setOrigin(){return this},setFlipX(){return this},setPosition(){return this},setDepth(){return this},setRotation(){return this}};scene.units=new Map([[j,sprite]]);game.t=100;j.pulseAt=101.4;scene.pose(j,false)');
 assert.equal(run('sprite.k'),'jammer');
 assert.equal(run('sprite.f'),4);

@@ -3,10 +3,10 @@
 // luminance ranges, then composited on the ship's existing global floor grid.
 const SHIP_ART_CELL=24,SHIP_ART_WORLD_TILE=72;
 const SHIP_ART_STYLES=[
- {target:[55,57,59],contrast:.52,light:[152,139,112],wall:['#152225','#303c3d','#626b60']},
- {target:[57,64,67],contrast:.50,light:[126,158,168],wall:['#19282c','#3a4b4d','#778986']},
- {target:[59,53,49],contrast:.43,light:[164,137,101],wall:['#231e1f','#39302e','#77654f']},
- {target:[57,58,51],contrast:.49,light:[142,147,108],wall:['#1b241f','#383e32','#6e745b']}
+ {target:[49,57,65],contrast:.52,light:[86,164,215],wall:['#152225','#303c3d','#626b60']},
+ {target:[51,66,67],contrast:.50,light:[104,196,184],wall:['#19282c','#3a4b4d','#778986']},
+ {target:[56,51,50],contrast:.43,light:[206,127,61],wall:['#231e1f','#39302e','#77654f']},
+ {target:[54,56,54],contrast:.49,light:[165,149,104],wall:['#1b241f','#383e32','#6e745b']}
 ];
 const SHIP_PROP_TRIM=[[10,31,121,114],[16,10,111,118],[15,34,112,117],[15,13,113,117],[19,16,109,113],[13,18,116,110],[14,11,116,110],[7,17,119,103],[8,17,119,109],[7,18,120,113],[8,7,113,116],[9,22,117,110]];
 // Wall fixtures are clipped into shallow visual niches only. The actual

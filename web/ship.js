@@ -89,6 +89,7 @@ function basicEnemyGait(state,o,t,moving,stride){
 class Ship extends Phaser.Scene {
  preload(){
 
+  voyageArt.load(this);
   this.load.image('walk','walk.webp');
   this.load.spritesheet('jammer','jammer.webp',{frameWidth:128,frameHeight:128});
   this.load.spritesheet('ecosystemEnemies','ecosystem-enemies.png?v=024ecosystem',{frameWidth:160,frameHeight:160});
@@ -208,6 +209,7 @@ class Ship extends Phaser.Scene {
  }
  create(){
   this.units=new Map();this.steps=[];this.lastStep=0;this.clock=0;this.feet={};
+  voyageArt.prepare(this);
   for(let row=0;row<4;row++)for(let col=0;col<4;col++)
    this.cut('walk','walk'+row+col,col*250,row*250,250,250);
   const mut=this.textures.get('mutant').getSourceImage(),mw=Math.floor(mut.width/4),mh=Math.floor(mut.height/4);
@@ -267,6 +269,7 @@ class Ship extends Phaser.Scene {
   this.props.forEach(s=>s.destroy());
   this.props=fixtures.map(o=>{
    if(generated){
+    const station=voyageArt.station(this,o);if(station)return station;
     const id=shipArtPropIndex(shipWorld.zone(o.x,o.y),o.k),q=shipArtPropSource(id),w=Math.max(o.r*1.95,o.w??o.r*2.22);
     return this.add.image(o.x,o.y+o.r*.48,'shipPart'+id).setOrigin(.5,1).setDisplaySize(w,w*q.h/q.w).setFlipX(id===9&&Math.floor(o.x/3+o.y/3)%2!==0).setDepth(o.y+1)
    }
@@ -307,6 +310,7 @@ class Ship extends Phaser.Scene {
   for(const o of all)if(!o.secretBoss&&!o.archonNode)this.pose(o,o===p);
   // Props remain opaque. Display-list depth uses their footprint coordinate.
   this.props.forEach(s=>s.setAlpha(1));
+  for(const s of this.props)voyageArt.advance(s,game.t);
   if(game.moving&&!game.dashActive&&game.t>this.lastStep+.165){
    this.steps.push({x:p.x+7*Math.sin(game.t*19),y:p.y+23,t:game.t});this.lastStep=game.t
   }
@@ -327,6 +331,7 @@ class Ship extends Phaser.Scene {
   const mutant=game.accepted,lash=mutant&&game.lashPose&&game.t-game.lashPose.at<.38;
   if(lash&&!moving&&!dash)walk.face=heroFacing(Math.cos(game.lashPose.angle),Math.sin(game.lashPose.angle),walk.face);
   const pose=mutant?mutantFrame(walk.face,moving||dash,walk.distance,dash,lash):heroFrame(walk.face,moving||dash,walk.distance,dash);
+  if(!mutant)voyageArt.dress(this,game,pose);
   if(s.texture.key!==pose.key||s.anims.isPlaying)s.stop().setTexture(pose.key);
   // A planted foot is the collision and depth reference, including when standing behind a prop.
   const recoil=Math.max(0,1-(game.t-(o.fired??-10))/.115)*(o.weaponKick||0),hurt=o.hit>.54;
@@ -386,6 +391,7 @@ class Ship extends Phaser.Scene {
   room(game?.t??this.clock);
   if(!game)return;
   const p=game.p,t=game.t;
+  voyageArt.ground(this);
   pixelAnomaly(game.anomaly,t);
   if(typeof drawMindSurfaceMarks==='function')drawMindSurfaceMarks(game);
   ctx.imageSmoothingEnabled=false;
