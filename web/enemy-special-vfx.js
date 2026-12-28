@@ -2,15 +2,11 @@
 // Art-only committed hostile attack snapshots. The engine is the sole source
 // of hits, LOS, radius and timing; this module never changes combat state.
 const specialEnemyAtlas=typeof Image==='function'?new Image():null;
-if(specialEnemyAtlas)specialEnemyAtlas.src='enemy-special-vfx.png?v=190d154dev129';
-const specialEnemyCrops=[
- [6,18,116,91],[6,36,116,56],[6,32,116,64],
- [12,47,105,73],[6,45,116,58],[6,33,116,63],
- [6,56,94,50],[6,46,116,58],[6,39,116,50],
- [6,40,74,50],[6,44,116,63],[6,35,116,58],
- [6,45,116,39],[6,43,116,58],[38,42,84,42],
- [6,39,116,49],[6,31,116,65],[6,34,116,59]
-];
+if(specialEnemyAtlas)specialEnemyAtlas.src='hostile-special-vfx.png?v=190d166hostile';
+// Every generated cell is centered on a common 128-pixel anchor.
+const specialEnemyCrops=Array.from({length:18},()=>[6,6,116,116]);
+const legacyEnemyAtlas=typeof Image==='function'?new Image():null;
+if(legacyEnemyAtlas)legacyEnemyAtlas.src='enemy-special-vfx.png?v=190d154dev129';
 const SPECIAL_ENEMY_FX={leech:{row:0,life:.70},whisperer:{row:1,life:.78},decoy:{row:1,life:.36},shellTrail:{row:2,life:.39},shellImpact:{row:2,life:.55},jammer:{row:3,life:.72},warden:{row:4,life:.80},choir:{row:5,life:.80}};
 const specialSightCache=new WeakMap();
 function specialEnemyArtReady(){return !!(specialEnemyAtlas?.complete&&specialEnemyAtlas.naturalWidth===384&&specialEnemyAtlas.naturalHeight===768)}
@@ -25,10 +21,11 @@ function specialEnemyFxRecord(g,kind,q,contact=null){
 }
 function specialEnemyFxReset(g){g.specialEnemyFx=[]}
 function specialEnemyFxTick(g){if(g.specialEnemyFx?.length)g.specialEnemyFx=g.specialEnemyFx.filter(q=>g.t-q.at<q.life)}
-function specialEnemyStamp(row,col,x,y,a,w,alpha){
- if(alpha<=0)return;const [sx,sy,sw,sh]=specialEnemyCrops[row*3+col],h=w*sh/sw;
+const legacyEnemyCrops=[[6,18,116,91],[6,36,116,56],[6,32,116,64],[12,47,105,73],[6,45,116,58],[6,33,116,63],[6,56,94,50],[6,46,116,58],[6,39,116,50],[6,40,74,50],[6,44,116,63],[6,35,116,58],[6,45,116,39],[6,43,116,58],[38,42,84,42],[6,39,116,49],[6,31,116,65],[6,34,116,59]];
+function specialEnemyStamp(row,col,x,y,a,w,alpha,legacy=false){
+ if(alpha<=0)return;const atlas=legacy?legacyEnemyAtlas:specialEnemyAtlas;if(!atlas?.complete||atlas.naturalWidth!==384||atlas.naturalHeight!==768)return;const [sx,sy,sw,sh]=(legacy?legacyEnemyCrops:specialEnemyCrops)[row*3+col],h=w*sh/sw;
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a);
- ctx.drawImage(specialEnemyAtlas,sx+col*128,sy+row*128,sw,sh,-w/2,-h/2,w,h);ctx.restore()
+ ctx.drawImage(atlas,sx+col*128,sy+row*128,sw,sh,-w/2,-h/2,w,h);ctx.restore()
 }
 // Jammer uses the player's physical radius in clearPath; reusing the radius-2
 // Ish mask would falsely show paths behind tight corners. The conservative
@@ -65,19 +62,19 @@ function drawSpecialArea(q,g){
  // committed hit; no scaled full ring. Dimming fragments move inward after
  // hit so the tail cannot imply a new expanding damaging zone.
  const row=q.row,width=q.kind==='jammer'?42:q.kind==='warden'?48:q.kind==='choir'?47:44,edge=q.r-width*.24;
- const r=contact||reduced?edge:edge*(1-.18*u),n=Math.max(8,Math.ceil(2*Math.PI*edge/(low?34:(q.kind==='jammer'?27:23)))),col=contact?1:2;
+ const r=contact||reduced?edge:edge*(1-.18*u),n=Math.max(8,Math.ceil(2*Math.PI*edge/(low?35:25))),col=contact?1:2;
  for(let i=0;i<n;i++){
   const a=i*Math.PI*2/n,offset=reduced?0:Math.sin(i*12.7+u*5)*(contact?2:6),p=r+offset;
-  specialEnemyStamp(row,col,q.x+Math.cos(a)*p,q.y+Math.sin(a)*p,a+((q.kind==='jammer'||q.kind==='warden')?Math.PI/2:0),width,fade*(contact?.88:.58));
+  specialEnemyStamp(row,col,q.x+Math.cos(a)*p,q.y+Math.sin(a)*p,a+((q.kind==='jammer'||q.kind==='warden')?Math.PI/2:0),width,fade*(contact?.78:.46));
  }
  // An inner fragmented texture makes the whole instantaneous disc legible,
  // but sparse enough to keep player and enemy silhouettes visible.
  const innerCount=Math.max(4,Math.floor(n/(low?4:3)));
  for(let i=0;i<innerCount;i++){
   const a=i*Math.PI*2/innerCount+.45,p=q.r*(contact?.40+.12*Math.sin(i*2.7):.40);
-  specialEnemyStamp(row,contact?0:2,q.x+Math.cos(a)*p,q.y+Math.sin(a)*p,a,width*.88,fade*(contact?.48:.29));
+  specialEnemyStamp(row,contact?0:2,q.x+Math.cos(a)*p,q.y+Math.sin(a)*p,a,width*1.03,fade*(contact?.68:.38));
  }
- specialEnemyStamp(row,col,q.x,q.y,q.kind==='leech'?q.a:0,q.kind==='jammer'?46:q.kind==='warden'?68:q.kind==='choir'?66:56,fade*(contact?.90:.48));ctx.restore()
+ specialEnemyStamp(row,col,q.x,q.y,q.kind==='leech'?q.a:0,q.kind==='jammer'?46:q.kind==='warden'?68:q.kind==='choir'?66:56,fade*(contact?1:.50));ctx.restore()
 }
 function drawSpecialEnemyGround(g){
  if(!specialEnemyArtReady())return;
@@ -115,4 +112,23 @@ function drawSpecialEnemyAir(g){
   }
   specialEnemyStamp(q.row,age<.15?1:2,q.contact.x,q.contact.y-14,a,32,f*.85)
  }
+}
+// Read-only hostile projectile and body-local effects. Elder/Archon paths are excluded.
+function drawGeneratedHostileShot(b,a,t){
+ if(b.ishBoss||b.secretBoss||!specialEnemyArtReady()||!['acid','void'].includes(b.kind))return false;
+ const row=b.kind==='acid'?0:5,dx=Math.cos(a),dy=Math.sin(a),y=b.y-13;
+ specialEnemyStamp(row,2,b.x-dx*13,y-dy*13,a,20,.48);
+ specialEnemyStamp(row,1,b.x,y,a,b.kind==='acid'?24:26,.96);
+ return true
+}
+function drawGeneratedEnemyBody(e,t,x,y,a){
+ if(e.elder||e.mini||e.secretBoss||e.archonNode||!specialEnemyArtReady()||!['charger','spitter','shellback'].includes(e.special))return false;
+ const row=e.special==='spitter'?0:2,wind=e.state==='windup',charge=e.state==='charge',age=t-(e.attackAt??-10);
+ if(wind){
+  const progress=clamp(1-e.wind/(e.windTotal||.7),0,1);
+  specialEnemyStamp(row,0,x,y,a,27+progress*9,.52+progress*.39);return true
+ }
+ if(charge){specialEnemyStamp(row,2,x-Math.cos(a)*25,y-Math.sin(a)*25,a,32,.65);return true}
+ if(age>=0&&age<.23){specialEnemyStamp(row,age<.115?1:2,x,y,a,32,1-age/.23);return true}
+ return false
 }

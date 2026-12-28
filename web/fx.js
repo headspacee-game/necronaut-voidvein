@@ -183,7 +183,7 @@ function drawExtras(g){
 }
 function projectiles(){
  const g=game;
- for(const b of g.hostileShots){if(b.ishBoss&&typeof drawIshVaalProjectile==='function'&&drawIshVaalProjectile(b,g.t))continue;let a=Math.atan2(b.vy,b.vx);const pal=b.kind==='acid'?'acid':b.kind==='void'?'shard':'spit';fxSprite('spit',b.x,b.y-13,3,a,pal);fxSprite('smoke',b.x-Math.cos(a)*12,b.y-13-Math.sin(a)*12,1.6,a,pal,.55)}
+ for(const b of g.hostileShots){if(b.ishBoss&&typeof drawIshVaalProjectile==='function'&&drawIshVaalProjectile(b,g.t))continue;let a=Math.atan2(b.vy,b.vx);if(!b.ishBoss&&typeof drawGeneratedHostileShot==='function'&&drawGeneratedHostileShot(b,a,g.t))continue;const pal=b.kind==='acid'?'acid':b.kind==='void'?'shard':'spit';fxSprite('spit',b.x,b.y-13,3,a,pal);fxSprite('smoke',b.x-Math.cos(a)*12,b.y-13-Math.sin(a)*12,1.6,a,pal,.55)}
  if(typeof drawIshVaalShotImpacts==='function')drawIshVaalShotImpacts(g,g.t);
  drawExtras(g);
  for(const b of g.shots){
@@ -342,6 +342,7 @@ function enemyChargeBody(e,t){
  }
  const a=e.attackDir||0,dx=Math.cos(a),dy=Math.sin(a);
  const x=e.x+dx*(e.special==='charger'?14:18),y=e.y+dy*14-15;
+ if(typeof drawGeneratedEnemyBody==='function'&&drawGeneratedEnemyBody(e,t,x,y,a))return;
  if(wind){
   const f=clamp(1-e.wind/(e.windTotal||.7),0,1);
   const palette=e.special==='charger'?'danger':'acid';

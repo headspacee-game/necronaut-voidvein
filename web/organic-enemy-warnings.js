@@ -38,11 +38,11 @@ function organicWarningTerrain(kind,x,y,w,h,f,local=false){
  const a=organicWarningKind(kind);ctx.save();ctx.globalAlpha=local?.20+.08*f:.075+.055*f;ctx.fillStyle=a.dark;ctx.fillRect(x,y,w,h);if(local){ctx.globalAlpha=.09+.07*f;ctx.fillStyle=a.mid;ctx.fillRect(x,y,w,h)}
  ctx.globalAlpha=.76+.20*f;ctx.fillStyle=pattern;ctx.fillRect(x,y,w,h);ctx.restore();return true
 }
-function organicCue(kind,x,y,a,extent,alpha){
+function organicCue(kind,x,y,a,extent,alpha,legacy=false){
  const cfg=organicWarningKind(kind);
- if(kind==='charger'&&typeof clarityStamp==='function'&&clarityStamp(0,x,y,a,extent,alpha))return;
+ if(kind==='charger'&&!(typeof specialEnemyArtReady==='function'&&specialEnemyArtReady())&&typeof clarityStamp==='function'&&clarityStamp(0,x,y,a,extent,alpha))return;
  if(cfg.atlas==='melee'&&typeof meleeStamp==='function'&&meleeStamp(cfg.row,0,x,y,a,extent,alpha)){ctx.save();ctx.globalCompositeOperation='screen';meleeStamp(cfg.row,0,x,y,a,extent,alpha*.50);ctx.restore();return}
- if(typeof specialEnemyArtReady==='function'&&specialEnemyArtReady()){ctx.save();if(kind==='spitter'||kind==='leech')ctx.globalCompositeOperation='screen';specialEnemyStamp(cfg.row,0,x,y,a,extent,alpha);ctx.restore();return}
+ if(typeof specialEnemyArtReady==='function'&&specialEnemyArtReady()){ctx.save();if(kind==='spitter'||kind==='leech')ctx.globalCompositeOperation='screen';specialEnemyStamp(cfg.row,0,x,y,a,extent,alpha,legacy);ctx.restore();return}
  // Missing image still leaves a readable textured exact footprint.
  const pal=kind==='spitter'||kind==='leech'||kind==='brood'?'acid':kind==='jammer'||kind==='whisperer'||kind==='choir'||kind==='jammer-melee'?'shard':'danger';
  if(typeof fxSprite==='function')fxSprite('shard',x,y,1.8,a,pal,alpha*.8)
@@ -73,17 +73,18 @@ function organicCircleWarning(anchor,x,y,r,f,kind,los=2,fake=false){
  }
  const innerCount=Math.max(3,Math.floor(n/5));
  for(let i=0;i<innerCount;i++){const a=i*Math.PI*2/innerCount+.4,d=r*(.34+.13*Math.sin(i*7)),w=kind==='jammer'?35:32;organicCue(kind,x+Math.cos(a)*d,y+Math.sin(a)*d,a,w,.27+.36*progress)}
- organicCue(kind,x,y,0,r>110?48:38,.44+.32*progress);ctx.restore();return true
+ organicCue(kind,x,y,0,Math.min(68,r*.84),.40+.40*progress);ctx.restore();return true
 }
 // Caller may already clip a capsule or a sector. In local lane coordinates,
 // the same ground texture remains visible from the first moment of windup.
 function organicWarningLanePattern(reach,r,f,kind){
  const progress=clamp(f,0,1);organicWarningTerrain(kind,0,-r,reach,r*2,progress,true);
- const spacing=kind==='spitter'?19:23;
+ // The generated anticipation sprites overlap into a coherent sweep.
+ const spacing=kind==='spitter'?16:20;
  for(let d=8;d<reach+6;d+=spacing){const variant=Math.sin(d*.27),side=variant<0?-1:1;
-  organicCue(kind,d,side*(r-8),.16*variant,kind==='spitter'?40:34,.50+.39*progress);
+  organicCue(kind,d,side*(r-8),.16*variant,kind==='spitter'?42:38,.42+.45*progress);
   organicCue(kind,d+8,-side*(r-10),-.20*variant,32,.53+.40*progress);
-  if(d%Math.round(spacing*2)<spacing+8)organicCue(kind,d+2,0,0,40,.46+.43*progress)
+  organicCue(kind,d+2,0,0,45,.38+.44*progress)
  }
  organicCue(kind,Math.min(reach-5,17),0,0,39,.52+.40*progress);
  if(kind==='charger'&&reach>12)organicCue(kind,reach-7,0,0,42,.80+.18*progress)
