@@ -46,3 +46,6 @@ for(const [type,row,first] of [['phantomHit',0,1],['hunterHit',1,1],['phantomFad
 }
 const code=fs.readFileSync('web/mind-vfx.js','utf8');assert.ok(!code.includes('Math.random')&&!code.includes('pixelRing('),'render code may not perturb gameplay RNG or use stock rings');assert.equal(stack.length,0);assert.equal(pen.globalAlpha,1);
 console.log('Full generated coherent animation phases, actual-only contact/harmless dissolve, exact clipping, uniform frame geometry and no gameplay RNG consumption verified');
+/* Pattern lifetime is context-local and per palette, not per rendered frame. */
+r(`globalThis.patternCalls=0; const c1={createPattern(){patternCalls++;return {id:patternCalls}}},c2={createPattern:c1.createPattern};mindMatteTiles.set(0,{});mindMatteTiles.set(1,{});globalThis.patternProof=mindMattePattern(c1,0)===mindMattePattern(c1,0)&&mindMattePattern(c1,1)!==mindMattePattern(c1,0)&&mindMattePattern(c2,0)!==mindMattePattern(c1,0)`);
+assert.equal(r('patternProof'),true);assert.equal(r('patternCalls'),3);

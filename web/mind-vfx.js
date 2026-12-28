@@ -51,9 +51,15 @@ function mindMatteTile(row){
  for(let i=0;i<d.length;i+=4){const l=((d[i]*.21+d[i+1]*.72+d[i+2]*.07)*d[i+3]/255)/255,v=Math.round(12*l);d[i]=palette[0]+v;d[i+1]=palette[1]+v;d[i+2]=palette[2]+v;d[i+3]=78+Math.round(l*40)}
  p.putImageData(im,0,0);mindMatteTiles.set(row,c);return c;
 }
+const mindMattePatterns=new WeakMap();
+function mindMattePattern(pen,row){
+ const tile=mindMatteTile(row);if(!tile||typeof pen.createPattern!=='function')return null;
+ let patterns=mindMattePatterns.get(pen);if(!patterns){patterns=[];mindMattePatterns.set(pen,patterns)}
+ return patterns[row]||(patterns[row]=pen.createPattern(tile,'repeat'));
+}
 function mindFootprint(pen,row,r,alpha=1){
  pen.save();mindCircle(pen,r);pen.globalAlpha*=alpha;
- const tile=mindMatteTile(row),pattern=tile&&typeof pen.createPattern==='function'?pen.createPattern(tile,'repeat'):null;
+ const pattern=mindMattePattern(pen,row);
  pen.fillStyle=pattern||['#102f2d50','#37261350','#2c173b50'][row];
  if(typeof pen.fillRect==='function')pen.fillRect(-r,-r,r*2,r*2);else{pen.beginPath();pen.arc(0,0,r,0,Math.PI*2);pen.fill()}
  pen.restore();
