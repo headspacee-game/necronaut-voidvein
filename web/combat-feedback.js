@@ -177,12 +177,14 @@ function feedbackPlayerLabel(x,y,text,color,alpha){
  ctx.fillStyle=color;ctx.fillText(text,x,y);ctx.restore();
 }
 function drawSynergyFeedback(g){
+ if(typeof drawDeepStatuses==='function')drawDeepStatuses(g);
  if(!g.synergyFx?.length)return;
- const palette={conductor:['organic',0,2,'#9de9ed'],thermal:['mechanical',3,2,'#ffc397'],rupture:['blades',0,3,'#e1c7f5']};
+ const palette={conductor:['organic',0,2,'#9de9ed'],thermal:['mechanical',3,2,'#ffc397'],rupture:['blades',0,3,'#e1c7f5'],spore:[null,0,0,'#c7c28c'],cinder:[null,0,0,'#e7b78b'],echo:[null,0,0,'#c5c6e1']};
  for(const q of g.synergyFx){
   const u=(g.t-q.at)/.65,spec=palette[q.key];if(!spec||u<0||u>=1)continue;
   const [id,row,col,color]=spec,alpha=Math.min(1,(1-u)*2);
-  if(u<.55&&typeof weaponCinemaStamp==='function')weaponCinemaStamp(id,row,u<.28?col:3,q.x,q.y-15,q.a+(q.key==='rupture'?.55:0),q.key==='rupture'?52:43,Math.max(0,1-u/.55)*.88);
+  if(typeof drawDeepSynergy==='function')drawDeepSynergy(q,u);
+  if(id&&u<.55&&typeof weaponCinemaStamp==='function')weaponCinemaStamp(id,row,u<.28?col:3,q.x,q.y-15,q.a+(q.key==='rupture'?.55:0),q.key==='rupture'?52:43,Math.max(0,1-u/.55)*.88);
   if(q.label)feedbackPlayerLabel(q.x,q.y-44-(feedbackReducedMotion()?0:u*8),WEAPON_SYNERGIES[q.key].label,color,alpha);
  }
 }
