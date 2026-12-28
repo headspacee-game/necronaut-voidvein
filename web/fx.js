@@ -61,7 +61,7 @@ function drawTidalWave(q,g){
  const hasMask=typeof ishClipSight==='function';if(hasMask)ishClipSight(q,c.waveRange+2);
  for(let j=0;j<n;j++){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-9),y=q.y+Math.sin(a)*(rad-9);
   if(!hasMask&&!clearPath(q,{x:q.x+Math.cos(a)*rad,y:q.y+Math.sin(a)*rad},2))continue;
-  if(!rangedStamp(j%3===0?4:3,x,y,a+Math.PI/2,43,j%3===0?16:21,fade))fxSprite('shard',x,y,1.3,a+Math.PI/2,'arc',fade*.85);
+  if(!(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('organic',3,rad>=c.waveRange?3:1,x,y,a+Math.PI/2,40,fade))&&!rangedStamp(j%3===0?4:3,x,y,a+Math.PI/2,43,j%3===0?16:21,fade))fxSprite('shard',x,y,1.3,a+Math.PI/2,'arc',fade*.85);
  }
  if(rad>=c.waveRange)for(let j=0;j<n;j+=3){const a=j*Math.PI*2/n,x=q.x+Math.cos(a)*(rad-7),y=q.y+Math.sin(a)*(rad-7);if(clearPath(q,{x,y},2))rangedStamp(5,x,y,a+Math.PI/2,25,8,fade*.45)}
  ctx.restore();
@@ -73,6 +73,7 @@ const bladeDistinctionArt=typeof Image==='function'?new Image():null;
 if(bladeDistinctionArt)bladeDistinctionArt.src='blade-distinction.png?v=190d147bladearea';
 const bladeCrops=[[8,65,139,34],[3,58,153,45],[9,67,143,28]];
 function bladeStamp(i,x,y,a,w,alpha){
+ if(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('blades',0,i,x,y,a,w,alpha))return true;
  if(!bladeDistinctionArt?.complete||!bladeDistinctionArt.naturalWidth)return false;
  const [sx,sy,sw,sh]=bladeCrops[i];ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha*=alpha;ctx.translate(Math.round(x),Math.round(y));ctx.rotate(a);
  const h=w*sh/sw;ctx.drawImage(bladeDistinctionArt,sx+i*160,sy,sw,sh,-w/2,-h/2,w,h);ctx.restore();return true
@@ -200,6 +201,7 @@ function projectiles(){
  const contactAccents=new Set();
  for(const f of g.impacts){
   const u=(g.t-f.at)/f.life;
+  if(typeof weaponCinemaContact==='function'){const key=f.kind+':'+Math.round(f.x/8)+':'+Math.round(f.y/8)+':'+Math.floor(f.at/.055);if(contactAccents.has(key))continue;if(weaponCinemaContact(f,u,g)){contactAccents.add(key);continue}}
   if(typeof projectileFrames==='function'&&projectileFrames()&&['rifle','shotgun','disc','flame'].includes(f.kind)){
    const key=f.kind+':'+Math.round(f.x/8)+':'+Math.round(f.y/8)+':'+Math.floor(f.at/.055);
    if(!contactAccents.has(key)){contactAccents.add(key);drawNewContact(f,u,g)}continue;

@@ -207,6 +207,7 @@ function drawCombatFeedbackAir(g){
  }
  const event=bestMutationFeedback(f);
  if(event&&g.t-event.at<.58){
+  if(typeof weaponCinemaMutation==='function'&&weaponCinemaMutation(event,p,g))return;
   const u=(g.t-event.at)/.58,alpha=(1-u)*.94,spec=FEEDBACK_MUTATION[event.kind];
   ctx.save();ctx.globalAlpha=alpha;
   for(let i=0;i<(reduce?3:6);i++){

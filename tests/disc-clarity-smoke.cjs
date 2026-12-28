@@ -24,6 +24,6 @@ draws.length=0;run('d.x=400;g.t=.125;drawClearDisc(d,g)');assert.equal(draws.fil
 reduced=true;draws.length=0;run('d.x=419;g.t=.150;drawClearDisc(d,g)');assert.ok(draws.every(q=>q[0]!=='bitmap'||q[1]===0));assert.ok(draws.some(q=>q[0]==='rotate'&&q[1]===0));reduced=false;
 draws.length=0;assert.equal(run('drawClearDiscContact({x:100,y:100,angle:0,life:.30},.1)'),true);assert.ok(draws.some(q=>q[0]==='bitmap'&&q[1]===2));assert.equal(stack.length,0);assert.equal(ctx.globalAlpha,1);
 run('clearDiscArt.complete=false;clearDiscCells=null');assert.equal(run('drawClearDisc(d,g)'),false,'old render fallback');
-const sw=fs.readFileSync('web/sw.js','utf8'),html=fs.readFileSync('web/index.html','utf8');for(const f of ['disc-clarity-vfx.png','disc-clarity-vfx.js'])assert.ok(sw.includes(f+'?v=190d158dev130final')&&html.includes(f+'?v=190d158dev130final'));
+const sw=fs.readFileSync('web/sw.js','utf8'),html=fs.readFileSync('web/index.html','utf8');for(const f of ['disc-clarity-vfx.png','disc-clarity-vfx.js']){const v=f.endsWith('.js')?'190d166weaponcinema':'190d158dev130final';assert.ok(sw.includes(f+'?v='+v)&&html.includes(f+'?v='+v))}
 const png=fs.readFileSync('web/disc-clarity-vfx.png');assert.equal(png.readUInt32BE(16),384);assert.equal(png.readUInt32BE(20),128);
 console.log('Disc visual: one wheel, real cached path segments, actual ricochet turn, reduced motion, blocked/teleport reset, single contact spark and fallback passed');

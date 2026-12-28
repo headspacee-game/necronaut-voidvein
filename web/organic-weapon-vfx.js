@@ -55,10 +55,11 @@ function drawGeneratedElectricalArc(f,t){
  const head=points[n],root=points[0],rootAngle=organicAngle(root,points[Math.min(n,1)]),tipAngle=organicAngle(points[Math.max(0,n-1)],head);
  // Entire committed chain is visible immediately. A blocked link is dark on
  // the far side of the obstruction, but its actual committed impact remains.
- organicStamp(0,root,rootAngle,29,alpha*.95);
+ if(!(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('organic',0,0,root.x,root.y,rootAngle,30,alpha*.95)))organicStamp(0,root,rootAngle,29,alpha*.95);
  for(let i=1;i<=n;i++){
   const a=points[i-1],b=points[i];if(!organicSegmentAllowed(a,b))continue;
-  organicStamp(1,organicMid(a,b),organicAngle(a,b),34,alpha*(reduced?.87:.78+.22*Math.sin(i*3+phase)**2));
+  const p=organicMid(a,b),angle=organicAngle(a,b),opacity=alpha*(reduced?.87:.78+.22*Math.sin(i*3+phase)**2);
+  if(!(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('organic',0,1,p.x,p.y,angle,37,opacity)))organicStamp(1,p,angle,34,opacity);
  }
  if(!reduced&&n>=4&&u<.55){
   for(const [i,sign] of [[Math.floor(n*.32),-1],[Math.floor(n*.7),1]]){
@@ -67,8 +68,7 @@ function drawGeneratedElectricalArc(f,t){
    if(organicGroundClear(q.g,g))organicStamp(1,{x:q.x+Math.cos(a)*d*.5,y:q.y+Math.sin(a)*d*.5},a,19,alpha*.6)
   }
  }
- organicStamp(2,head,tipAngle,28,alpha);
- organicEndBurst(3,head,tipAngle,25,alpha*.85*clamp(1-Math.max(0,u-.22)/.40,0,1),u,reduced);return true
+ if(!(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('organic',0,u<.55?2:3,head.x,head.y,tipAngle,34,alpha))) {organicStamp(2,head,tipAngle,28,alpha);organicEndBurst(3,head,tipAngle,25,alpha*.85*clamp(1-Math.max(0,u-.22)/.40,0,1),u,reduced)}return true
 }
 function drawGeneratedOrganicLash(f,t){
  if(!organicWeaponReady())return false;
@@ -83,13 +83,15 @@ function drawGeneratedOrganicLash(f,t){
  // Separate root/shaft/tip sprites overlap, each at a bounded native scale.
  // The articulated curve retracts by removing distance, never by stretching
  // one image to the total attack length.
- organicStamp(row,root,rootAngle,mutant?39:33,alpha);
+ const heroRow=mutant?2:1;
+ if(!(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('organic',heroRow,0,root.x,root.y,rootAngle,mutant?39:33,alpha)))organicStamp(row,root,rootAngle,mutant?39:33,alpha);
  for(let i=1;i<=n;i++){
   const a=points[i-1],b=points[i];if(!organicSegmentAllowed(a,b))continue;
   const fraction=(i-.5)/n,scale=fraction<.40?1:fraction<.75?.90:.80;
-  organicStamp(row+1,organicMid(a,b),organicAngle(a,b),(mutant?34:32)*scale,alpha);
+  const p=organicMid(a,b),angle=organicAngle(a,b),size=(mutant?38:36)*scale;
+  if(!(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('organic',heroRow,1,p.x,p.y,angle,size,alpha)))organicStamp(row+1,p,angle,(mutant?34:32)*scale,alpha);
  }
  if(n>1&&organicSegmentAllowed(points[n-1],head))organicStamp(row+2,head,tipAngle,mutant?33:30,alpha);
- if(u<=.29||reduced)organicEndBurst(row+3,{x:f.tx,y:f.ty+(f.hitOffset??-10)},tipAngle,mutant?30:26,alpha*(1-Math.max(0,u-.12)*1.8),u,reduced);
+ if(u<=.29||reduced){const p={x:f.tx,y:f.ty+(f.hitOffset??-10)};if(!(typeof weaponCinemaStamp==='function'&&weaponCinemaStamp('organic',heroRow,u<.22?2:3,p.x,p.y,tipAngle,mutant?35:32,alpha)))organicEndBurst(row+3,p,tipAngle,mutant?30:26,alpha*(1-Math.max(0,u-.12)*1.8),u,reduced)}
  return true
 }
