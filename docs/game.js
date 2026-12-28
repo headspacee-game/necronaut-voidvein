@@ -93,9 +93,12 @@ let clearance=clearanceCache[0]=makeClearance();
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 let runtime;
 function arenaScale(){return clamp(Math.min(vw/W,vh/H),.64,1.5)}
-function compactViewport(w,h){return w>h&&h<=520}
-function fit(){const app=$('app');app.setAttribute('data-compact-hud',String(compactViewport(app.clientWidth,app.clientHeight)));const d=settings.quality==='low'?.8:Math.min(settings.quality==='high'?2:1.5,Math.max(1,window.devicePixelRatio||1));vw=canvas.clientWidth;vh=canvas.clientHeight;if(runtime)runtime.scale.resize(Math.round(vw*d),Math.round(vh*d));else{canvas.width=Math.round(vw*d);canvas.height=Math.round(vh*d)}ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=false;scale=arenaScale();}
+function compactPortraitViewport(w,h){return w<=h&&w<=540}
+function compactViewport(w,h){return compactPortraitViewport(w,h)||(w>h&&h<=520)}
+function fit(){const app=$('app');app.setAttribute('data-compact-hud',String(compactViewport(app.clientWidth,app.clientHeight)));app.setAttribute('data-compact-portrait',String(compactPortraitViewport(app.clientWidth,app.clientHeight)));const d=settings.quality==='low'?.8:Math.min(settings.quality==='high'?2:1.5,Math.max(1,window.devicePixelRatio||1));vw=canvas.clientWidth;vh=canvas.clientHeight;if(runtime)runtime.scale.resize(Math.round(vw*d),Math.round(vh*d));else{canvas.width=Math.round(vw*d);canvas.height=Math.round(vh*d)}ctx.setTransform(d,0,0,d,0,0);ctx.imageSmoothingEnabled=false;scale=arenaScale();}
 window.addEventListener('resize',fit);fit();
+// HUD status wrapping may change the actual canvas box without a window resize.
+if(typeof ResizeObserver==='function')new ResizeObserver(()=>{if(canvas.clientWidth!==vw||canvas.clientHeight!==vh)fit()}).observe(canvas);
 function blocked(x,y,r){if(shipWorld)return shipWorld.blocked(x,y,r);return x<0||x>=W||y<0||y>=H||clearance[Math.floor(y)*W+Math.floor(x)]<3*r+2}
 function labProtected(g){return !!(shipWorld?.labUnlocked&&shipWorld.lab.area?.(g.p?.x,g.p?.y))}
 function labOverlap(x,y,r=0){return !!shipWorld?.lab?.overlaps?.(x,y,r)}
@@ -123,7 +126,7 @@ let lastTap=null;function clearInput(){lastTap=null;$('dashMarker').hidden=true;
 function visibleGame(on){gameAudio.setScene(mode==='artifact'?'upgrade':mode);$('app').setAttribute('data-mode',mode);hud.hidden=!on;stick.hidden=true;$('xpHud').hidden=!on;$('sanityHud').hidden=!on;const dynamic=touch()&&settings.dashMode==='dynamic';$('dash').hidden=dynamic;$('dynamicDashStatus').hidden=!dynamic;overlay.hidden=mode==='playing';fit();}
 function btn(label,action,primary=false){const b=document.createElement('button');b.textContent=label;if(primary)b.className='primary';b.addEventListener('click',()=>{unlock();sfx('click');action()});panel.append(b);return b}
 function html(s){panel.innerHTML=s}
-function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Рекорд сохраняется только в этом браузере.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Таблица лидеров',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">0.20.0　·　PAGES</div>')}
+function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Рекорд сохраняется только в этом браузере.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Таблица лидеров',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">0.20.1　·　PAGES</div>')}
 function clearBriefingPanel(){panel.classList.remove('briefingPanel');panel.removeAttribute?.('role');panel.removeAttribute?.('aria-modal');panel.removeAttribute?.('aria-labelledby')}
 function requestRun(){
  if(briefingSeen){start('ship');return}
@@ -232,7 +235,8 @@ function compactMissionHint(g){
 function compactCombatStatus(g,anomalyWarning,warning,hint){
  const n=sanityPoints(g),b=g.secretBoss,archon=b?.hp>0&&typeof archonCompactStatus==='function'?archonCompactStatus(b,g.t):warning;
  const ship=g.shipEvent?(g.shipEvent.type==='arc'?'Перегрузка':g.shipEvent.type==='steam'?'Пар':'Хладагент')+(g.shipEvent.arm>g.t?'!':''):'';
- return [archon,ship,anomalyWarning,g.jammedUntil>g.t?'Замедление −35%':'',n===0?'Метки · Охотник · урон +50%':n<=30?'Метки · призраки':n<=50?'Призраки':'',n<=10&&!g.accepted?'−2 HP/4с':'',sanityMoveFactor(g)<1?'Ход −20%':'',g.pool?'Зона +рассудок':''].filter(Boolean).join(' · ')
+ const deck=shipWorld?.lab?.contains(g.p.x,g.p.y)?'V-07':['Центр','Медблок','Реактор','Грузовой'][g.deck];
+ return [deck,archon,ship,anomalyWarning,g.jammedUntil>g.t?'Замедление −35%':'',n===0?'Метки · Охотник · урон +50%':n<=30?'Метки · призраки':n<=50?'Призраки':'',n<=10&&!g.accepted?'−2 HP/4с':'',sanityMoveFactor(g)<1?'Ход −20%':'',g.pool?'Зона +рассудок':''].filter(Boolean).join(' · ')
 }
 function missionNotice(g,text){g.mission.notice={text,until:g.t+4}}
 function escapeHint(g){
@@ -678,7 +682,7 @@ function reactionStep(e,g,dt){
 }
 function muzzle(g,kind,a,evo=false){
  const p=g.p;p.fired=g.t;p.aim=a;p.weaponKick=kind==='shotgun'?1:.58;
- g.flashes.push({x:p.x+Math.cos(a)*28,y:p.y-30+Math.sin(a)*28,a,kind,evo,at:g.t,life:kind==='shotgun'?.26:.20});
+ if(kind!=='rifle')g.flashes.push({x:p.x+Math.cos(a)*28,y:p.y-30+Math.sin(a)*28,a,kind,evo,at:g.t,life:kind==='shotgun'?.26:.20});
  if(kind==='shotgun')g.shake=Math.max(g.shake,.095);
 }
 const ACID_POOL={radius:52,grace:.45,duration:4.5,interval:.85,damage:6};
@@ -786,7 +790,7 @@ function thirdEyeBonus(g){return (g.mutations.eye||0)*thirdEyeDamagePercent(g)}
 // Static bonuses stay in damageMult; compute the Eye stacks from current sanity on every hit.
 function baseDamageMultiplier(g){return g.damageMult+thirdEyeBonus(g)/100}
 const mutations=[
-{id:'eye',name:'Третий глаз',desc:g=>`Бонус к базовому урону +${THIRD_EYE_DAMAGE_PERCENT}% при рассудке ≥10 / +${THIRD_EYE_CRITICAL_DAMAGE_PERCENT}% ниже 10 (за каждый выбор) · рассудок −20`,apply:g=>applySanityChoice(g,'eye')},
+{id:'eye',name:'Третий глаз',desc:g=>`Урон +${THIRD_EYE_DAMAGE_PERCENT}%. При рассудке ниже 10: +${THIRD_EYE_CRITICAL_DAMAGE_PERCENT}%`,apply:g=>applySanityChoice(g,'eye')},
 {id:'flesh',name:'Чужая плоть',desc:g=>'Макс. HP +35 · лечит 35 HP · скорость −15 (мин. 90)',apply:g=>{g.maxHp+=35;g.p.hp=Math.min(g.maxHp,g.p.hp+35);g.speed=Math.max(90,g.speed-15)}},
 {id:'parasite',name:'Паразит реактора',desc:g=>'Перезарядка автоатак −12% базовой (мин. 50%) · макс. рассудок −10 (мин. 50)',apply:g=>{g.cooldownMult=Math.max(.5,g.cooldownMult-.12);applySanityChoice(g,'parasite')}}
 ];
@@ -1124,7 +1128,7 @@ function synergyEquipment(g){
 function equipment(g){
  const weapons=arsenal(g).map(k=>'<div><b>'+(evolved(g,k)?'✦ '+recipes[k][1]:gear[k][1])+' · '+g[k]+'/5</b><small>'+(evolved(g,k)?recipes[k][2]:gear[k][2])+(k==='shotgun'?' · базовый интервал '+shotgunInterval(g.shotgun).toFixed(1).replace('.',',')+' с':'')+'</small>'+(!evolved(g,k)&&recipe(g,k)?'<small>'+recipe(g,k)+'</small>':'')+'</div>').join('');
  const relics=ownedArtifacts(g);
- return '<div class="gearList">'+weapons+'</div>'+synergyEquipment(g)+(relics.length?'<h3 class="artifactHeading">Артефакты · '+relics.length+'/2</h3><div class="gearList">'+relics.map(a=>'<div data-rarity="'+a.rarity+'"><b>'+a.name+' · '+rarities[a.rarity].label+'</b><small>'+a.desc+'</small></div>').join('')+'</div>':'')
+ return '<div class="gearList">'+weapons+'</div>'+synergyEquipment(g)+(relics.length?'<h3 class="artifactHeading">Артефакты · '+relics.length+'/2</h3><div class="gearList">'+relics.map(a=>'<div data-rarity="'+a.rarity+'"><b>'+a.name+' · <span class="artifactRarity">'+rarities[a.rarity].label+'</span></b><small>'+a.desc+'</small></div>').join('')+'</div>':'')
 }
 const weaponUpgradeText={
  shotgun:g=>g.shotgun?'Урон каждой дробины +2'+(g.shotgun===2?' · базовый интервал 1,4 с':''):'5 дробин по 8 базового урона · интервал 1,2 с · отталкивает',
@@ -1163,7 +1167,7 @@ function collectArtifactContainer(g){
  }
  for(const a of drawArtifacts(g)){
   const b=btn('',()=>take(a));b.className='upgrade artifact';b.setAttribute('data-rarity',a.rarity);
-  b.innerHTML='<strong>'+a.name+' · '+rarities[a.rarity].label+'</strong><span>'+a.desc+'</span>'
+  b.innerHTML='<strong>'+a.name+' · <span class="artifactRarity">'+rarities[a.rarity].label+'</span></strong><span>'+a.desc+'</span>'
  }
  btn('Пропустить',()=>take(null)).className='skip';
  return true
@@ -1199,7 +1203,7 @@ function offer(g,previous=[]){
  }
  for(const u of cards){
   const id=u.id,b=btn('',()=>take(u));
-  const evoHint=recipes[id]?recipe(g,id):Object.keys(recipes).filter(k=>recipes[k][0]===id&&g[k]&&!evolved(g,k)).map(k=>gear[k][0]+' 5 → '+recipes[k][1]).join(' '),hint=[evoHint,gear[id]?synergyHint(g,id):''].filter(Boolean).join(' · ');
+  const evoHint=recipes[id]?recipe(g,id):Object.keys(recipes).filter(k=>recipes[k][0]===id&&g[k]&&!evolved(g,k)).map(k=>gear[k][0]+' 5 → '+recipes[k][1]).join(' '),hint=[id==='eye'?'рассудок −20':'',evoHint,gear[id]?synergyHint(g,id):''].filter(Boolean).join(' · ');
   b.className='upgrade'+(mutation?' mutation':'');
   b.innerHTML='<strong>'+u.name+(gear[id]?' · '+(g[id]+1)+'/5':'')+'</strong><span>'+u.desc(g)+'</span>'+(hint?'<small>'+hint+'</small>':'')
  }

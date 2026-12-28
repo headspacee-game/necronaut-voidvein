@@ -12,6 +12,17 @@ function basicEnemyRegistration(frames){
 function basicEnemyFacing(cos,flipped){
  return cos<-.18?true:cos>.18?false:flipped;
 }
+// Ish-Vaal's approved side-view atlas faces right, and elderStep intentionally
+// does not maintain a movement direction. Face the target visually instead;
+// during a committed cast retain its actual aim, independent of player motion.
+function elderBodyFlip(b,p,t,previous=false){
+ const lane=b.lanes?.[0],mark=b.marks?.[0],volley=b.volley;
+ if(!lane&&!mark&&!volley&&b.recoverUntil>t)return previous;
+ const a=lane?.a??volley?.a??Math.atan2((mark??p).y-b.y,(mark??p).x-b.x);
+ // No front/back frames exist. Keep the last side near the vertical axis
+ // rather than flipping every frame or rotating the whole creature.
+ return basicEnemyFacing(Math.cos(a),previous)
+}
 function basicEnemyMoving(state,o,t){
  if(state.x===undefined||Math.hypot(o.x-state.x,o.y-state.y)>.12){
   state.x=o.x;state.y=o.y;state.last=t;
@@ -347,7 +358,7 @@ class Ship extends Phaser.Scene {
    return
   }
   const size=variant?.size??({leech:92,shellback:123,whisperer:122,carrier:117,brood:48,warden:165,choir:156})[o.kind]??[105,o.fast?76:85,105,206][row],dir=o.dir||0;
-  const wind=o.state==='windup'||!!(o.elder||o.mini)&&(o.marks?.length>0||o.lanes?.length>0||!!o.volley),stunned=o.stunUntil>game.t,stagger=o.recoilUntil>game.t,gait=!!variant||o.kind==='fast',facing=(gait?basicEnemyFacing(Math.cos(dir),s.flipX):Math.cos(dir)<0)?-1:1;
+  const wind=o.state==='windup'||!!(o.elder||o.mini)&&(o.marks?.length>0||o.lanes?.length>0||!!o.volley),stunned=o.stunUntil>game.t,stagger=o.recoilUntil>game.t,gait=!!variant||o.kind==='fast',facing=(o.elder?elderBodyFlip(o,game.p,game.t,s.flipX):gait?basicEnemyFacing(Math.cos(dir),s.flipX):Math.cos(dir)<0)?-1:1;
   const moving=gait?basicEnemyMoving(s.basicMotion??={},o,game.t):true;
   if(variant){
    const walk=mode==='playing'&&moving&&!wind&&!stunned&&!stagger&&o.state!=='recover'&&!(o.recoverUntil>game.t);
