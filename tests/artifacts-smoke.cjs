@@ -104,7 +104,7 @@ for(const level of [2,3,4,5,6,7,8,9,10,11,15]){
 run('start();game.rifle=5');
 for(const [level, sanity, damage, picks] of [[5,80,1.1,1],[10,60,1.2,2]]){
  run(`buttons=[];game.level=${level-1};game.xp=game.xpNeed;levelUp();globalThis.eyeCard=buttons.find(b=>b.innerHTML?.includes("Третий глаз"))`);
- assert.ok(run('eyeCard.innerHTML.includes("+10% при рассудке ≥10 / +20% ниже 10")&&eyeCard.innerHTML.includes("рассудок −20")'));
+ assert.ok(run('eyeCard.innerHTML.includes("<span>Урон +10%. При рассудке ниже 10: +20%</span>")&&eyeCard.innerHTML.includes("рассудок −20")'));
  run('eyeCard.listeners.click()');
  assert.equal(run('game.sanity'),sanity);
  assert.equal(run('game.damageMult'),1);

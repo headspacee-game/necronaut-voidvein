@@ -34,9 +34,9 @@ assert.ok(coverage.hit>1000&&coverage.hidden===0,JSON.stringify(coverage));conso
 // Contact data is cosmetic; each damage event remains a single established hit.
 for(const fps of [30,60]){
  const phases=rr(`(()=>{const dt=1/${fps},count={rifle:0,shotgun:0,contact:0,flameContact:0,flame:0};start("ship");game.rifle=0;game.spawn=Infinity;game.nextAnomaly=Infinity;game.nextPool=Infinity;game.t=.1;
- muzzle(game,'rifle',0);muzzle(game,'shotgun',0);const e={x:868,y:570,hp:100,r:15};game.enemies=[e];damageEnemy(e,20,'disc',0);damageEnemy(e,4,'flame',0);const damage=100-e.hp,flame={k:'flame',x:768,y:570,a:0,range:170,evo:false,until:game.t+.23};game.effects.push(flame);game.enemies=[];
+ muzzle(game,'rifle',0);if(game.flashes.length||game.p.weaponKick!==.58)throw Error('rifle muzzle or recoil regression');muzzle(game,'rifle',0,true);if(game.flashes.length||game.p.weaponKick!==.58)throw Error('evolved rifle muzzle or recoil regression');muzzle(game,'shotgun',0);const e={x:868,y:570,hp:100,r:15};game.enemies=[e];damageEnemy(e,20,'disc',0);damageEnemy(e,4,'flame',0);const damage=100-e.hp,flame={k:'flame',x:768,y:570,a:0,range:170,evo:false,until:game.t+.23};game.effects.push(flame);game.enemies=[];
  for(let i=0;i<60;i++){count.rifle+=+game.flashes.some(e=>e.kind==='rifle');count.shotgun+=+game.flashes.some(e=>e.kind==='shotgun');count.contact+=+game.impacts.some(e=>e.kind==='disc');count.flameContact+=+game.impacts.some(e=>e.kind==='flame');count.flame+=+game.effects.includes(flame);step(dt)}return {count,damage}})()`);
- const expected={rifle:Math.round(.20*fps),shotgun:Math.ceil(.26*fps),contact:Math.round(.30*fps),flameContact:Math.ceil(.24*fps),flame:Math.ceil(.23*fps)};
+ const expected={rifle:0,shotgun:Math.ceil(.26*fps),contact:Math.round(.30*fps),flameContact:Math.ceil(.24*fps),flame:Math.ceil(.23*fps)};
  for(const k of Object.keys(expected))assert.ok(Math.abs(phases.count[k]-expected[k])<=1,JSON.stringify({fps,k,phases,expected}));
  assert.equal(phases.damage,24);console.log('Visible event frames',fps,phases.count,'single combined damage',phases.damage);
 }
