@@ -185,6 +185,7 @@ function projectiles(){
  const g=game;
  for(const b of g.hostileShots){if(b.ishBoss&&typeof drawIshVaalProjectile==='function'&&drawIshVaalProjectile(b,g.t))continue;let a=Math.atan2(b.vy,b.vx);if(!b.ishBoss&&typeof drawGeneratedHostileShot==='function'&&drawGeneratedHostileShot(b,a,g.t))continue;const pal=b.kind==='acid'?'acid':b.kind==='void'?'shard':'spit';fxSprite('spit',b.x,b.y-13,3,a,pal);fxSprite('smoke',b.x-Math.cos(a)*12,b.y-13-Math.sin(a)*12,1.6,a,pal,.55)}
  if(typeof drawIshVaalShotImpacts==='function')drawIshVaalShotImpacts(g,g.t);
+ if(typeof miniMotionDrawShotContacts==='function')miniMotionDrawShotContacts(g);
  drawExtras(g);
  for(const b of g.shots){
   if(typeof drawNewBullet==='function'&&drawNewBullet(b,g))continue;
@@ -358,6 +359,7 @@ function enemyChargeBody(e,t){
 }
 function drawBossCast(b,t){
  if(b.elder&&typeof drawIshVaalCast==='function'&&drawIshVaalCast(b,t))return;
+ if(typeof miniMotionCast==='function'&&miniMotionCast(b,t))return;
  for(const q of b.marks??[]){if(!b.elder&&typeof drawOrganicMiniMark==='function'&&drawOrganicMiniMark(b,q,t))continue;drawVoidMark({...q,r:q.r+R},t,true)}
  for(const q of b.lanes??[]){
   if(!b.elder&&typeof drawOrganicMiniLane==='function'&&drawOrganicMiniLane(b,q,t))continue;
@@ -390,7 +392,7 @@ function drawBossCast(b,t){
 function bossBodyFx(b,t){
  const y=b.y-(b.elder?33:25),recover=b.recoverUntil>t,cast=b.marks?.length||b.lanes?.length||b.volley;
  if(recover){fxSprite('spark',b.x,y,3.8,0,'venom',.93);tileLight(b.x,y,91,'#86dabb',.40)}
- else if(cast){if(!(b.elder&&typeof drawIshVaalBody==='function'&&drawIshVaalBody(b,t)))fxSprite('spark',b.x,y,3.5,t,'shard',.9);tileLight(b.x,y,92,b.elder?'#89b88b':'#b67adb',.35)}
+ else if(cast){if(!(b.elder&&typeof drawIshVaalBody==='function'&&drawIshVaalBody(b,t))&&!(typeof miniMotionBody==='function'&&miniMotionBody(b,t)))fxSprite('spark',b.x,y,3.5,t,'shard',.9);tileLight(b.x,y,92,b.elder?'#89b88b':'#b67adb',.35)}
  if(b.mini){
   const w=92,by=b.y-85;
   rect(b.x-w/2-2,by-2,w+4,10,'#0b0e12');rect(b.x-w/2,by,w,6,'#37263c');

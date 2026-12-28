@@ -90,6 +90,7 @@ function drawSpecialEnemyGround(g){
    const f=1-age/q.life;specialEnemyStamp(1,2,q.x,q.y,0,35,f*.32);continue
   }
   if(q.kind==='jammer'&&g.boss)continue;
+  if(typeof miniMotionAreaImpact==='function'&&miniMotionAreaImpact(q,g))continue;
   drawSpecialArea(q,g);
  }
 }
@@ -101,6 +102,7 @@ function drawSpecialEnemyAir(g){
  for(const e of g.enemies){
   const v=e.volley;if(e.hp<=0||e.elder||e.secretBoss||!e.mini||!v||!['warden','choir'].includes(e.kind))continue;
   if(typeof fixtures!=='undefined'&&fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))continue;
+  if(typeof miniMotionVolley==='function'&&miniMotionVolley(e,g.t))continue;
   const f=clamp(1-v.left/v.total,0,1),row=e.kind==='warden'?4:5,rad=57+10*f;
   for(let j=0;j<v.count;j++){if(v.gaps&&j%4===2)continue;const a=v.a+(v.fan?(j-(v.count-1)/2)*.23:j*2*Math.PI/v.count),x=e.x+Math.cos(a)*rad,y=e.y+Math.sin(a)*rad-19;
    specialEnemyStamp(row,0,x,y,a,27+7*f,.72+.26*f);
@@ -124,11 +126,13 @@ function drawSpecialEnemyAir(g){
    for(let i=0;i<n;i++){const u=(i+.5)/n;specialEnemyStamp(0,age<.18?1:2,q.x+dx*u,q.y+dy*u-12,a,36,f*.9)}
    ctx.restore()
   }
+  if(typeof miniMotionReady==='function'&&miniMotionReady()&&['warden','choir'].includes(q.kind)){miniMotionStamp(miniMotionMarkRow(q.kind),2,q.contact.x,q.contact.y-14,a,34,f*.72);continue}
   specialEnemyStamp(q.row,age<.15?1:2,q.contact.x,q.contact.y-14,a,32,f*.85)
  }
 }
 // Read-only hostile projectile and body-local effects. Elder/Archon paths are excluded.
 function drawGeneratedHostileShot(b,a,t){
+ if(typeof miniMotionChoirShot==='function'&&miniMotionChoirShot(b,a,t))return true;
  if(b.ishBoss||b.secretBoss||!specialEnemyArtReady()||!['acid','void'].includes(b.kind))return false;
  const row=b.kind==='acid'?0:5,dx=Math.cos(a),dy=Math.sin(a),y=b.y-13;
  specialEnemyStamp(row,2,b.x-dx*13,y-dy*13,a,20,.48);
