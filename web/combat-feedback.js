@@ -61,7 +61,7 @@ function mutationFeedbackText(e){
  if(!e)return '';
  switch(e.kind){
  case 'eyeChoice':return 'Третий глаз: всего +'+e.value+'%';
- case 'flesh':return 'Чужая плоть · +35 макс. HP';
+ case 'flesh':return 'Чужая плоть · +'+e.value+' макс. HP';
  case 'parasite':return 'Паразит реактора · перезарядка';
  case 'dash':return 'Рывок −'+String(Math.round(e.value*10)/10).replace('.',',')+' с';
  case 'acceptance':return 'Принятие Бездны';

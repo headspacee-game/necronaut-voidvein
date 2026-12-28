@@ -140,3 +140,27 @@ assert.ok(rewardStylesheet);
 assert.ok(fs.readFileSync('web/sw.js','utf8').includes(`'/${rewardStylesheet[1]}'`));
 assert.match(fs.readFileSync('web/rewards.css','utf8'),/\.choiceSanity\{position:sticky/);
 assert.match(fs.readFileSync('web/ship.js','utf8'),/drawArtifactContainers\(game\)/);
+
+// Actual repeated mutation picks, not direct mutation-count fixtures.
+run('start();game.rifle=5;game.shotgun=5;game.speed=180');
+let eyeTotal=0,fleshTotal=0;
+for(let n=1;n<=19;n++){
+ const eye=n<=5?10:n<=10?7:4,flesh=n<=5?35:n<=10?30:15;
+ run('setSanity(game,100);game.level=4;game.xp=game.xpNeed;buttons=[];levelUp()');
+ assert.ok(run('buttons.find(b=>b.innerHTML.includes("Третий глаз")).innerHTML.includes("Урон +'+eye+'%. При рассудке ниже 10: +'+(2*eye)+'%")'));
+ run('buttons.find(b=>b.innerHTML.includes("Третий глаз")).listeners.click()');eyeTotal+=eye;
+ assert.equal(run('game.sanity'),80);assert.equal(run('game.mutations.eye'),n);assert.equal(run('thirdEyeBonus(game)'),eyeTotal);
+ run('setSanity(game,9.99)');assert.equal(run('thirdEyeBonus(game)'),2*eyeTotal);
+ run('setSanity(game,10)');assert.equal(run('thirdEyeBonus(game)'),eyeTotal);
+ assert.ok(run('evolved(game,"rifle")'));
+ assert.ok(Math.abs(run('baseDamageMultiplier(game)')-(1+eyeTotal/100))<1e-10);
+ const initialHP=run('game.maxHp');run('game.p.hp=20;game.level=4;game.xp=game.xpNeed;buttons=[];levelUp()');
+ assert.ok(run('buttons.find(b=>b.innerHTML.includes("Чужая плоть")).innerHTML.includes("HP +'+flesh+'")'));
+ run('buttons.find(b=>b.innerHTML.includes("Чужая плоть")).listeners.click()');fleshTotal+=flesh;
+ assert.equal(run('game.maxHp'),initialHP+flesh);assert.equal(run('game.p.hp'),20+flesh);assert.equal(run('game.mutations.flesh'),n);assert.equal(run('game.speed'),Math.max(90,180-15*n));assert.ok(run('evolved(game,"shotgun")'));
+}
+assert.equal(eyeTotal,121);assert.equal(fleshTotal,460);
+run('takeArtifact(game,artifacts.find(a=>a.id==="bonePlate"))');assert.equal(run('game.maxHp'),575);
+assert.ok(run('mutationSummary(game).includes("+460 макс. HP")'));
+run('start()');assert.equal(run('nextEyeBonus(game)'),10);assert.equal(run('nextFleshGain(game)'),35);assert.equal(run('thirdEyeBonus(game)'),0);
+console.log('19 real Eye/Flesh picks, dynamic next card, sanity 9.99/10, exact health/heal, movement floor, evolutions, relics and restart passed');

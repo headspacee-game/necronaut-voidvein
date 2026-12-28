@@ -126,7 +126,7 @@ let lastTap=null;function clearInput(){lastTap=null;$('dashMarker').hidden=true;
 function visibleGame(on){gameAudio.setScene(mode==='artifact'?'upgrade':mode);$('app').setAttribute('data-mode',mode);hud.hidden=!on;stick.hidden=true;$('xpHud').hidden=!on;$('sanityHud').hidden=!on;const dynamic=touch()&&settings.dashMode==='dynamic';$('dash').hidden=dynamic;$('dynamicDashStatus').hidden=!dynamic;overlay.hidden=mode==='playing';fit();}
 function btn(label,action,primary=false){const b=document.createElement('button');b.textContent=label;if(primary)b.className='primary';b.addEventListener('click',()=>{unlock();sfx('click');action()});panel.append(b);return b}
 function html(s){panel.innerHTML=s}
-function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Будет виден в общей таблице рекордов.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Таблица лидеров',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">0.20.1　·　СЕКТОР 07</div>')}
+function menu(){clearBriefingPanel();useShipWorld(false);setDeck(0);panel.classList.remove('levelMenu');mode='menu';clearInput();game=null;$('app').style.setProperty('--infection','0');$('app').setAttribute('data-corruption','stable');visibleGame(false);html('<div class="menuMark"><div class="sector">СОБОР БЕЗДНЫ / СЕКТОР 07</div><h1 class="wordmark" aria-label="NECRONAUT: VOIDVEIN">NECRONAUT<span class="wordmarkSub">: VOIDVEIN</span></h1><p>Запусти системы корабля, одолей Иш-Ваала и доберись до эвакуационного шлюза.</p></div>');const form=document.createElement('div');form.className='nickForm';form.innerHTML='<label for="nickname">Никнейм</label><input id="nickname" maxlength="20" autocomplete="off" placeholder="Введите никнейм"><small>Будет виден в общей таблице рекордов.</small><div class="nickError" role="status"></div>';panel.append(form);const nick=form.querySelector('input');nick.value=ranking.nick;nick.oninput=()=>{if(ranking.valid(nick.value))ranking.save(nick.value);form.querySelector('.nickError').textContent=''};btn('Начать забег',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Никнейм: 2–20 букв, цифр, пробелов, дефисов или подчёркиваний.';nick.focus();return}requestRun()},true);if(readLabProgress().cleared){btn('Протокол «Абордаж» · дробовик',()=>{if(!ranking.save(nick.value)){form.querySelector('.nickError').textContent='Введите никнейм.';nick.focus();return}start('ship','shotgun')});const archive=document.createElement('p');archive.className='statNote';archive.textContent='Архив V-07: экипаж слышал сигнал из глубины корпуса. Образец был не источником, а приёмником.';panel.append(archive)}btn('Таблица лидеров',()=>leaderboard('menu'));btn('Бестиарий',()=>openFieldGuide());btn('Управление' ,()=>controls('menu'));btn('Настройки',()=>options('menu'));window.necroShell?.mount(panel,true);panel.insertAdjacentHTML('beforeend','<div class="version">0.20.2-dev.1　·　СЕКТОР 07</div>')}
 function clearBriefingPanel(){panel.classList.remove('briefingPanel');panel.removeAttribute?.('role');panel.removeAttribute?.('aria-modal');panel.removeAttribute?.('aria-labelledby')}
 function requestRun(){
  if(briefingSeen){start('ship');return}
@@ -784,14 +784,19 @@ const upgrades=[
 {id:'focus',name:'Якорь сознания',desc:g=>'Восстановить до 40 очков рассудка',apply:g=>applySanityChoice(g,'focus')},
 {id:'heal',name:'Настойка смотрителя',desc:g=>'Лечит до 30 HP',apply:g=>g.p.hp=Math.min(g.maxHp,g.p.hp+30)}
 ];
-const THIRD_EYE_DAMAGE_PERCENT=10,THIRD_EYE_CRITICAL_DAMAGE_PERCENT=20;
-function thirdEyeDamagePercent(g){return sanityPoints(g)<10?THIRD_EYE_CRITICAL_DAMAGE_PERCENT:THIRD_EYE_DAMAGE_PERCENT}
-function thirdEyeBonus(g){return (g.mutations.eye||0)*thirdEyeDamagePercent(g)}
+// Preserve early builds: five full choices for Eye and Flesh.
+// The next five and all later choices have diminishing returns.
+const EYE_STACK=Object.freeze([10,7,4]),FLESH_STACK=Object.freeze([35,30,15]);
+function mutationStackStep(n,steps,first=5,second=10){return n<first?steps[0]:n<second?steps[1]:steps[2]}
+function mutationStackTotal(n,steps,first=5,second=10){return Math.min(n,first)*steps[0]+Math.min(second-first,Math.max(0,n-first))*steps[1]+Math.max(0,n-second)*steps[2]}
+function nextEyeBonus(g){return mutationStackStep(g.mutations.eye||0,EYE_STACK,5,10)}
+function nextFleshGain(g){return mutationStackStep(g.mutations.flesh||0,FLESH_STACK)}
+function thirdEyeBonus(g){return mutationStackTotal(g.mutations.eye||0,EYE_STACK,5,10)*(sanityPoints(g)<10?2:1)}
 // Static bonuses stay in damageMult; compute the Eye stacks from current sanity on every hit.
 function baseDamageMultiplier(g){return g.damageMult+thirdEyeBonus(g)/100}
 const mutations=[
-{id:'eye',name:'Третий глаз',desc:g=>`Урон +${THIRD_EYE_DAMAGE_PERCENT}%. При рассудке ниже 10: +${THIRD_EYE_CRITICAL_DAMAGE_PERCENT}%`,apply:g=>applySanityChoice(g,'eye')},
-{id:'flesh',name:'Чужая плоть',desc:g=>'Макс. HP +35 · лечит 35 HP · скорость −15 (мин. 90)',apply:g=>{g.maxHp+=35;g.p.hp=Math.min(g.maxHp,g.p.hp+35);g.speed=Math.max(90,g.speed-15)}},
+{id:'eye',name:'Третий глаз',desc:g=>`Урон +${nextEyeBonus(g)}%. При рассудке ниже 10: +${2*nextEyeBonus(g)}%`,apply:g=>applySanityChoice(g,'eye')},
+{id:'flesh',name:'Чужая плоть',desc:g=>`Макс. HP +${nextFleshGain(g)} · лечит ${nextFleshGain(g)} HP · скорость −15 (мин. 90)`,apply:g=>{const gain=nextFleshGain(g);g.maxHp+=gain;g.p.hp=Math.min(g.maxHp,g.p.hp+gain);g.speed=Math.max(90,g.speed-15)}},
 {id:'parasite',name:'Паразит реактора',desc:g=>'Перезарядка автоатак −12% базовой (мин. 50%) · макс. рассудок −10 (мин. 50)',apply:g=>{g.cooldownMult=Math.max(.5,g.cooldownMult-.12);applySanityChoice(g,'parasite')}}
 ];
 // Artifacts are run-local rewards; rarity is weighted per remaining item.
@@ -823,7 +828,7 @@ function takeArtifact(g,a){
  if(!artifacts.includes(a)||hasArtifact(g,a.id)||ownedArtifacts(g).length>=2)return false;
  g.artifacts??={};g.artifacts[a.id]=true;a.apply(g);return true
 }
-function mutationSummary(g){return (g.accepted?"Принятие Бездны · щупальца лечат 2 HP каждые 3 с при попадании. ":"")+(mutations.filter(m=>g.mutations[m.id]).map(m=>m.name+' ×'+g.mutations[m.id]+(m.id==='eye'?' (+'+thirdEyeBonus(g)+'% баз. урона)':'')).join(', ')||(g.accepted?'':'нет'))}
+function mutationSummary(g){return (g.accepted?"Принятие Бездны · щупальца лечат 2 HP каждые 3 с при попадании. ":"")+(mutations.filter(m=>g.mutations[m.id]).map(m=>m.name+' ×'+g.mutations[m.id]+(m.id==='eye'?' (+'+thirdEyeBonus(g)+'% баз. урона)':m.id==='flesh'?' (+'+mutationStackTotal(g.mutations.flesh,FLESH_STACK)+' макс. HP)':'')).join(', ')||(g.accepted?'':'нет'))}
 function sanityPoints(g){return g.sanity}
 function sanityDisplay(g){
  const v=g.sanity;
@@ -1194,7 +1199,7 @@ function offer(g,previous=[]){
    const before=arsenal(g).filter(k=>evolved(g,k)),links=activeSynergies(g);
    u.apply(g);
    if(u.id!=='stabilize'){const counts=mutation?g.mutations:g.upgradeCounts;counts[u.id]=(counts[u.id]||0)+1;}
-   if(mutation&&['eye','flesh','parasite'].includes(u.id)&&typeof recordMutationFeedback==='function')recordMutationFeedback(g,u.id==='eye'?'eyeChoice':u.id,u.id==='eye'?thirdEyeBonus(g):0);else sfx('upgrade');
+   if(mutation&&['eye','flesh','parasite'].includes(u.id)&&typeof recordMutationFeedback==='function')recordMutationFeedback(g,u.id==='eye'?'eyeChoice':u.id,u.id==='eye'?thirdEyeBonus(g):u.id==='flesh'?mutationStackStep(g.mutations.flesh-1,FLESH_STACK):0);else sfx('upgrade');
    const gained=arsenal(g).find(k=>evolved(g,k)&&!before.includes(k));
    if(gained){g.evoNotice={text:recipes[gained][1],until:g.t+3};sfx('level')}
    const discovered=activeSynergies(g).find(id=>!links.includes(id));if(discovered)g.synergyNotice={text:'Синергия: '+WEAPON_SYNERGIES[discovered].name,until:g.t+3.4};
