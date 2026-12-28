@@ -74,3 +74,22 @@ assert.equal(atlas.readUInt32BE(16),atlas.readUInt32BE(20));
 assert.ok(atlas.readUInt32BE(16)%2===0&&atlas.readUInt32BE(16)>=128);
 assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/mutation-branches.png?v=023a'));
 console.log('Mutation branches: real choices, rollback, stale clicks, RNG, stack boundaries, targeting, shield, marks, heal limits and reset passed');
+/* Generated live combat art is independent of the menu icon sheet. It
+   consumes only committed event times and leaves run state unchanged. */
+const calls=[],stack=[],images=[];
+const pen={globalAlpha:1,imageSmoothingEnabled:true,save(){stack.push([this.globalAlpha,this.imageSmoothingEnabled])},restore(){[this.globalAlpha,this.imageSmoothingEnabled]=stack.pop()},drawImage(image,...a){calls.push([image.src,this.globalAlpha,...a])}};
+const ev2={Math,ctx:pen,Image:class{constructor(){images.push(this);this.complete=true}set src(v){this.url=v;this.naturalWidth=v.includes('effects')?480:1254;this.naturalHeight=v.includes('effects')?640:1254}get src(){return this.url}},clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),ordinarySynergyTarget:e=>!e.mini&&!e.elder&&!e.secretBoss&&!e.archonNode&&!e.missionPod,dist:(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),canTargetEnemy:()=>true,clearPath:()=>true,feedbackReducedMotion:()=>false};
+vm.createContext(ev2);const vis=s=>vm.runInContext(s,ev2);vis(fs.readFileSync('web/mutation-branches.js','utf8'));
+vis('globalThis.r={t:10,p:{x:120,y:200,hp:100},branches:{eye:"hunter",flesh:"shell",until:13.9},enemies:[{x:160,y:220,hp:100,r:18,special:true},{x:160,y:220,hp:100,r:18,special:true,mini:true}]}');
+const beforeDraw=vis('JSON.stringify(r)');vis('mutationBranches.draw(r)');
+assert.equal(vis('JSON.stringify(r)'),beforeDraw);assert.ok(calls.every(c=>c[0].includes('mutation-branch-effects.png')));assert.ok(calls.some(c=>c[3]===0&&c[4]===160&&c[5]===160),'hunter cells');
+assert.ok(calls.some(c=>c[3]===320&&c[4]===160&&c[8]===84),'body-local shell with transparent center');
+calls.length=0;vis('r.t=11;r.branches={eye:"colony",flesh:"shell",blocked:10.9};r.enemies[0].sporeUntil=14.9;mutationBranches.draw(r)');
+assert.ok(calls.some(c=>c[3]===160&&c[4]===160),'actual spore onset');assert.ok(calls.some(c=>c[2]===320&&c[3]===320),'actual cracked shell');
+calls.length=0;vis('r.branches={flesh:"regen",healed:10.8};mutationBranches.draw(r)');assert.ok(calls.some(c=>c[3]===480&&c[4]===160),'actual healing pulse');
+calls.length=0;vis('r.t=12;mutationBranches.draw(r)');assert.equal(calls.length,0,'no lingering unearned heal art');
+images[1].complete=false;calls.length=0;vis('r.branches={eye:"hunter"};mutationBranches.draw(r)');assert.ok(calls.every(c=>c[0].includes('mutation-branches.png')),'missing generated atlas fallback');
+assert.equal(stack.length,0);assert.equal(pen.globalAlpha,1);assert.equal(pen.imageSmoothingEnabled,true);
+const combatAtlas=fs.readFileSync('web/mutation-branch-effects.png');assert.equal(combatAtlas.readUInt32BE(16),480);assert.equal(combatAtlas.readUInt32BE(20),640);
+for(const f of ['web/index.html','web/sw.js'])assert.ok(fs.readFileSync(f,'utf8').includes('mutation-branch-effects.png?v=023fx1'));
+console.log('Mutation live art: real phase timing, body-local pixels, exact state invariance, boss exclusion, fallback and preload checked');

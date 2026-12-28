@@ -12,8 +12,10 @@ const mutationBranches=(()=>{
   ]
  };
  const all=Object.values(options).flat(),sheet='mutation-branches.png?v=023a';
- const image=typeof Image==='function'?new Image():null;
+ const image=typeof Image==='function'?new Image():null,combatImage=typeof Image==='function'?new Image():null;
+ const combatSheet='mutation-branch-effects.png?v=023fx1';
  if(image)image.src=sheet;
+ if(combatImage)combatImage.src=combatSheet;
  function eligible(g,id){return !!options[id]&&g.mutations[id]>=1&&!g.branches?.[id]}
  function summary(g){
   return all.filter(([id])=>[g.branches?.eye,g.branches?.flesh].includes(id)).map(([,name,effect,cost])=>' · '+name+': '+effect+' / '+cost).join('')
@@ -74,37 +76,63 @@ const mutationBranches=(()=>{
  }
  function draw(g){
   const s=g.branches,t=g.t,p=g.p;
-  if(!s||!image?.naturalWidth||p.hp<=0)return;
-  const w=image.naturalWidth/2,h=image.naturalHeight/2;
+  if(!s||p.hp<=0)return;
+  const combatReady=!!(combatImage?.complete&&combatImage.naturalWidth===480&&combatImage.naturalHeight===640);
+  if(!combatReady&&!image?.naturalWidth)return;
+  const w=(image?.naturalWidth||0)/2,h=(image?.naturalHeight||0)/2;
+  const reduced=typeof feedbackReducedMotion==='function'&&feedbackReducedMotion();
   ctx.save();ctx.imageSmoothingEnabled=false;
+  // Menu art remains unchanged and is only the fallback when the new
+  // generated in-combat atlas is not available.
   function glyph(i,x,y,size,alpha){
    ctx.globalAlpha=alpha;
    ctx.drawImage(image,(i%2)*w,(i>>1)*h,w,h,Math.round(x-size/2),Math.round(y-size/2),size,size)
+  }
+  function frame(row,col,x,y,size,alpha,anchorY){
+   if(alpha<=0)return;
+   ctx.globalAlpha=clamp(alpha,0,1);
+   const filter=ctx.filter;if(typeof filter==='string'&&(row===0||row===3))ctx.filter=row===0?'brightness(1.28) saturate(1.02)':'brightness(1.26) saturate(.88)';
+   ctx.drawImage(combatImage,col*160,row*160,160,160,Math.round(x-size/2),Math.round(y-size*anchorY),size,size);
+   if(typeof filter==='string')ctx.filter=filter;
+  }
+  function phase(row,u,x,y,size,alpha,anchorY=.5){
+   const f=clamp(u,0,2),i=Math.floor(f),part=f-i;
+   frame(row,i,x,y,size,alpha*(i===2?1:1-part),anchorY);
+   if(i<2&&part>.015)frame(row,i+1,x,y,size,alpha*part,anchorY);
   }
   if(s.eye)for(const e of g.enemies){
    if(!ordinarySynergyTarget(e)||e.hp<=0)continue;
    const y=e.y-(e.jammer?111:e.kind==='whisperer'?84:e.special?58:48);
    if(e.sporeUntil>t){
-    const u=Math.min(1,(t+4-e.sporeUntil)/.32),o=e.sporeOrigin;
-    if(u<1&&o&&!feedbackReducedMotion()){
-     const x=o.x+(e.x-o.x)*u,py=o.y+(y-o.y)*u-28*Math.sin(Math.PI*u);
-     glyph(1,x,py,12+8*u,.85);
-     ctx.fillStyle='#ff9ecb';
-     for(let i=1;i<=3;i++)rect(x+(o.x-e.x)*i*.04,py+i*3,4-i,4-i,'#d487ed')
-    }else glyph(1,e.x,y,18,Math.min(.94,3*(e.sporeUntil-t)))
+    const left=e.sporeUntil-t;
+    if(combatReady){
+     // Growth clings to the flank, instead of floating above the target.
+     const r=e.r||16,age=4-left,active=age<.30?age/.30:left<.35?1+(1-left/.35):1;
+     const pulse=reduced?1:1+.045*Math.sin(t*7+e.x*.017+e.y*.01);
+     phase(1,active,e.x+r*.44,e.y-(e.jammer?55:e.kind==='whisperer'?38:e.special?26:Math.max(14,r*.92)),(33+r*.27)*pulse,Math.min(.94,3*left),.8);
+    }else glyph(1,e.x,y,18+Math.max(0,left-3.7)*25,Math.min(.94,3*left));
    }
-   if(s.eye==='hunter'&&priority(e)&&dist(e,p)<=350&&canTargetEnemy(g,e)&&clearPath(p,e,2))glyph(0,e.x,y,22,.95)
-  }
-  if(s.until>t)glyph(2,p.x+22,p.y-21,24,Math.min(.96,(s.until-t)*3));
-  if(t-s.blocked<.38){
-   const u=(t-s.blocked)/.38;
-   glyph(2,p.x+22,p.y-21,24+(feedbackReducedMotion()?0:u*48),1-u);
-   if(!feedbackReducedMotion())for(let i=0;i<6;i++){
-    const a=i*Math.PI/3,r=12+u*26;
-    rect(p.x+22+Math.cos(a)*r,p.y-21+Math.sin(a)*r,4,3,'#87d9ef')
+   if(s.eye==='hunter'&&priority(e)&&dist(e,p)<=350&&canTargetEnemy(g,e)&&clearPath(p,e,2)){
+    const cycle=(t+Math.abs(e.x*.013+e.y*.019))%2.8;
+    const blink=reduced?1:cycle<.09?1+cycle/.09:cycle<.18?2-(cycle-.09)/.09:cycle<.27?1-(cycle-.18)/.09:cycle<.36?(cycle-.27)/.09:1;
+    if(combatReady)phase(0,blink,e.x,y,44,1);else glyph(0,e.x,y,22,.95)
    }
   }
-  if(t-s.healed<.85)glyph(3,p.x+18,p.y-24-(feedbackReducedMotion()?0:(t-s.healed)*32),24,1-(t-s.healed)/.85);
+  if(s.until>t){
+   const left=s.until-t,age=4-left;
+   if(combatReady)phase(2,age<.28?age/.28:1,p.x,p.y-23,84,Math.min(.96,left*3));
+   else glyph(2,p.x+22,p.y-21,24,Math.min(.96,left*3))
+  }
+  const blockedAge=t-s.blocked;
+  if(blockedAge>=0&&blockedAge<.38){
+   if(combatReady)phase(2,2,p.x,p.y-23,84+17*blockedAge/.38,1-blockedAge/.38);
+   else glyph(2,p.x+22,p.y-21,24+blockedAge*48,1-blockedAge/.38);
+  }
+  const healedAge=t-s.healed;
+  if(healedAge>=0&&healedAge<.85){
+   if(combatReady){const f=healedAge<.12?healedAge/.12:healedAge<.38?1:1+clamp((healedAge-.38)/.47,0,1);phase(3,f,p.x,p.y-22-healedAge*5,85+10*healedAge,Math.min(.98,(.85-healedAge)/.47))}
+   else glyph(3,p.x+18,p.y-24-healedAge*32,24,1-healedAge/.85);
+  }
   ctx.restore()
  }
  return {eligible,summary,choose,aim,factor,killed,incoming,draw}
