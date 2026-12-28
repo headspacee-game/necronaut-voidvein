@@ -1,8 +1,8 @@
 'use strict';
 // Run-local choices on the same ship. No persistent unlocks or separate mode.
 const ROUTE_ALTERNATIVES=Object.freeze({
- reactor:Object.freeze({deck:2,x:740,y:260,r:48,row:0,size:105,label:'Живое сердце',standard:'Штатный запуск',alt:'Заражённое сердце',normal:'3 реле, затем 22 с разогрева.',benefit:'Соберите 3 осколка с отмеченных врагов и отдайте сердцу. Запуск 8 с. Биоубийство лечит 6 HP раз в 6 с; макс. рассудок −10 (мин. 50).',guards:['grunt','spitter','charger']}),
- med:Object.freeze({deck:1,x:940,y:650,r:48,row:1,size:96,label:'Опасный образец',standard:'Штатные капсулы',alt:'Перевезти образец',normal:'Откройте 2 капсулы, уничтожьте 3 заражённых, заберите коды.',benefit:'Доставьте образец к консоли, пока его охрана преследует вас. При взятии −20 рассудка, удары при перевозке дополнительно −3 (макс. −12). Один раз после пережитого удара, HP ≤35% и рассудок ≤30: +35 HP.',guards:['leech','grunt']}),
+ reactor:Object.freeze({deck:2,x:740,y:260,r:48,row:0,size:105,label:'Живое сердце',standard:'Штатный запуск',alt:'Заражённое сердце',normal:'3 реле, затем 22 с разогрева.',benefit:'Соберите 3 осколка с отмеченных врагов и отдайте сердцу. Запуск 8 с. Биоубийство лечит 6 HP раз в 6 с; макс. рассудок −10 (мин. 50).',guards:['grunt','spitter','fast']}),
+ med:Object.freeze({deck:1,x:940,y:650,r:48,row:1,size:96,label:'Опасный образец',standard:'Штатные капсулы',alt:'Перевезти образец',normal:'Откройте 2 капсулы, уничтожьте 3 заражённых, заберите коды.',benefit:'Доставьте образец к консоли, пока его охрана преследует вас. При взятии −12 рассудка, удары при перевозке дополнительно −2 (макс. −8). Один раз после пережитого удара, HP ≤35% и рассудок ≤30: +35 HP.',guards:['leech','grunt']}),
  cargo:Object.freeze({deck:3,x:1160,y:490,r:48,row:2,size:100,label:'Военное хранилище',standard:'Штатная ячейка',alt:'Резервная энергоячейка',normal:'Возьмите обычную ячейку, отнесите её к шлюзу.',benefit:'Взломайте хранилище и одолейте охрану, затем возьмите резервную ячейку в южном складе. После установки: при получении урона и рассудке ≥70 рывок готов (раз в 15 с); макс. HP −15 (мин. 40).',guards:['shellback','charger','grunt']})
 });
 const ROUTE_CARGO_PICKUP={deck:3,x:940,y:740,r:44,label:'Резервная ячейка'};
@@ -92,7 +92,7 @@ function missionRouteKilled(g,e,kind){
 function missionRouteHurt(g){
  const routes=g.mission?.routes;if(!routes||g.p.hp<=0)return;
  const med=routes.med,cargo=routes.cargo;
- if(med.stage==='carrying'&&(med.exposure||0)<12){const loss=Math.min(3,12-(med.exposure||0));med.exposure=(med.exposure||0)+loss;setSanity(g,g.sanity-loss)}
+ if(med.stage==='carrying'&&(med.exposure||0)<8){const loss=Math.min(2,8-(med.exposure||0));med.exposure=(med.exposure||0)+loss;setSanity(g,g.sanity-loss)}
  if(med.stage==='complete'&&!med.reserveUsed&&g.p.hp<=g.maxHp*.35&&sanityPoints(g)<=30){
   med.reserveUsed=true;const gain=Math.min(35,g.maxHp-g.p.hp);g.p.hp+=gain;g.evoNotice={text:'Образец · +'+gain+' HP',until:g.t+3};sfx('xp')
  }
@@ -119,7 +119,7 @@ function missionRouteTick(g){
   if(r.choice!=='alt')continue;
   if(r.stage==='available'&&missionRouteInRange(g,q)&&!g.dashActive){
    r.stage=key==='med'?'carrying':'combat';r.queue=[...a.guards];
-   if(key==='med'){setSanity(g,g.sanity-20);r.exposure=0;missionRouteMessage(g,'Образец взят · доставьте к консоли')}
+   if(key==='med'){setSanity(g,g.sanity-12);r.exposure=0;missionRouteMessage(g,'Образец взят · доставьте к консоли')}
    else missionRouteMessage(g,key==='reactor'?'Уничтожьте отмеченных врагов · соберите осколки':'Тревога · уничтожьте охрану');
   }
   if(r.stage==='combat'||r.stage==='carrying')missionRouteSpawn(g,key);

@@ -30,7 +30,7 @@ run('quietRoutes();oldChoice.listeners.click()');yes('mode==="playing"&&!game.mi
 run('chooseRoute(missionRoutePoint("reactor"),"upgrade mutation missionRouteAlternative");pause();globalThis.snapshot=JSON.stringify(game.mission.routes);step(2);stepEscape(game,2)');yes('JSON.stringify(game.mission.routes)===snapshot');run('resume()');
 run('quietRoutes();alternateRoute("reactor");game.abyss=1;game.p.hp=60;globalThis.e={hp:1,x:game.p.x+30,y:game.p.y,kind:"grunt"};damageEnemy(e,30,"abyss")');yes('game.p.hp===66&&game.maxSanity===90');
 run('damageEnemy({hp:1,x:game.p.x+30,y:game.p.y,kind:"grunt"},30,"abyss")');yes('game.p.hp===66');run('game.t+=6;damageEnemy({hp:1,x:game.p.x+30,y:game.p.y,kind:"grunt"},30,"abyss")');yes('game.p.hp===72');
-run('quietRoutes();chooseRoute(missionRoutePoint("med"),"upgrade mutation missionRouteAlternative");game.p.hit=0;hurt(10)');yes('game.sanity===68&&game.mission.routes.med.exposure===3');run('visit(escapePoint("med"));setSanity(game,0);game.p.hp=50;game.p.hit=0;hurt(20)');yes('game.p.hp===55&&game.mission.routes.med.reserveUsed');
+run('quietRoutes();chooseRoute(missionRoutePoint("med"),"upgrade mutation missionRouteAlternative");game.p.hit=0;hurt(10)');yes('game.sanity===77&&game.mission.routes.med.exposure===2');run('visit(escapePoint("med"));setSanity(game,0);game.p.hp=50;game.p.hit=0;hurt(20)');yes('game.p.hp===55&&game.mission.routes.med.reserveUsed');
 run('game.p.hp=50;game.p.hit=0;hurt(20)');yes('game.p.hp===20');
 run('quietRoutes();alternateRoute("cargo");game.dashCd=2;game.p.hit=0;hurt(10)');yes('game.maxHp===85&&game.dashCd===0');run('game.dashCd=2;game.p.hit=0;hurt(10)');yes('game.dashCd===2');
 run('game.t+=15;setSanity(game,100);game.p.hit=0;hurt(10)');yes('game.dashCd===0');
