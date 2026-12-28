@@ -81,7 +81,7 @@ function drawSpecialEnemyGround(g){
  if(!specialEnemyArtReady())return;
  for(const q of g.specialEnemyFx??[]){const age=g.t-q.at;if(age<0||age>=q.life)continue;
   if(q.kind==='shellTrail'){
-   const f=1-age/q.life;specialEnemyStamp(2,2,q.x,q.y,q.a,42,f*.55);continue
+   const f=1-age/q.life;specialEnemyStamp(2,age<.08?1:2,q.x,q.y,q.a,age<.08?44:42,f*(age<.08?.76:.52));continue
   }
   if(q.kind==='shellImpact'){const f=1-age/q.life;specialEnemyStamp(2,age<.18?1:2,q.x,q.y,q.a,43,f*.87);continue}
   if(q.kind==='decoy'){
@@ -95,11 +95,24 @@ function drawSpecialEnemyGround(g){
 }
 function drawSpecialEnemyAir(g){
  if(!specialEnemyArtReady())return;
+ // Mini-boss prefire is attached to the caster above its large sprite, not
+ // hidden under its feet. Display only the actual committed volley angles.
+ // These short local cues are not a projectile or a new damaging region.
+ for(const e of g.enemies){
+  const v=e.volley;if(e.hp<=0||e.elder||e.secretBoss||!e.mini||!v||!['warden','choir'].includes(e.kind))continue;
+  if(typeof fixtures!=='undefined'&&fixtures.some(o=>e.y<o.y&&Math.abs(e.x-o.x)<o.r&&e.y>o.y-o.h))continue;
+  const f=clamp(1-v.left/v.total,0,1),row=e.kind==='warden'?4:5,rad=57+10*f;
+  for(let j=0;j<v.count;j++){if(v.gaps&&j%4===2)continue;const a=v.a+(v.fan?(j-(v.count-1)/2)*.23:j*2*Math.PI/v.count),x=e.x+Math.cos(a)*rad,y=e.y+Math.sin(a)*rad-19;
+   specialEnemyStamp(row,0,x,y,a,27+7*f,.72+.26*f);
+   ctx.save();ctx.globalCompositeOperation='screen';specialEnemyStamp(row,0,x,y,a,26+7*f,.24+.19*f);ctx.restore();
+  }
+ }
  for(const e of g.enemies){if(e.hp<=0||e.kind!=='shellback'||e.state!=='charge')continue;
   const a=e.attackDir??e.dir??0,x=e.x+Math.cos(a)*(e.r*.82),y=e.y+Math.sin(a)*(e.r*.82)-8;
   // Chitin wave is attached to the committed front; rear and recover weakness
   // remain untouched. Existing windup and guard rendering stay active.
-  specialEnemyStamp(2,1,x,y,a,50,.94);
+  specialEnemyStamp(2,1,x,y,a,50,.98);
+  specialEnemyStamp(2,0,x-Math.cos(a)*13,y-Math.sin(a)*13,a,34,.70);
  }
  for(const q of g.specialEnemyFx??[]){if(!q.contact)continue;const age=g.t-q.at;if(age<0||age>.35||q.kind==='decoy')continue;
   const f=1-age/.35,a=Math.atan2(q.contact.y-q.y,q.contact.x-q.x);
