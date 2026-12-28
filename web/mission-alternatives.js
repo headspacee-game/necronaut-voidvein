@@ -44,6 +44,7 @@ function missionRouteOffer(g,key,q){
  html('<div class="levelInfo">АЛЬТЕРНАТИВНАЯ ЗАДАЧА</div><h2>'+decks[a.deck].name+'</h2><p>Выберите один путь. Оба засчитываются и дают 25 XP.</p>');
  const native=btn('',()=>missionRouteClose(g,key,'standard',q),true);native.className='upgrade missionRouteStandard';native.innerHTML='<strong>'+a.standard+'</strong><span>'+a.normal+'</span>';
  const altered=btn('',()=>missionRouteClose(g,key,'alt',q));altered.className='upgrade mutation missionRouteAlternative';altered.innerHTML='<strong>'+a.alt+'</strong><span>'+a.benefit+'</span>';
+ if(typeof livingShip!=='undefined'){native.innerHTML+='<small>'+livingShip.hint(key,false)+'</small>';altered.innerHTML+='<small>'+livingShip.hint(key,true)+'</small>'}
  btn('Позже',()=>missionRouteClose(g,key,null,q)).className='skip';
  return true
 }

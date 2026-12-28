@@ -301,8 +301,8 @@ class Ship extends Phaser.Scene {
   const b=shipWorld?.bounds??{left:0,top:0,right:W,bottom:H},width=b.right-b.left,height=b.bottom-b.top;
   const tx=duel?duel.x-worldw/2:worldw>=width?b.left+(width-worldw)/2:clamp(p.x-worldw/2,b.left,b.right-worldw);
   const ty=duel?duel.y-worldh/2:worldh>=height?b.top+(height-worldh)/2:clamp(p.y-worldh/2,b.top,b.bottom-worldh);
-  const ease=this.follow===p&&oldScale===scale?1-Math.exp(-delta*(duel ? .025 : .013)):1;
-  this.follow=p;cx+=(tx-cx)*ease;cy+=(ty-cy)*ease;
+  const ease=this.follow===p&&this.transitAt===game.transitAt&&oldScale===scale?1-Math.exp(-delta*(duel ? .025 : .013)):1;
+  this.transitAt=game.transitAt;this.follow=p;cx+=(tx-cx)*ease;cy+=(ty-cy)*ease;
   const kick=settings.shake&&mode==='playing'?game.shake*12:0;
   cam.setZoom(scale*canvas.width/vw).centerOn(cx+worldw/2+kick*(Math.random()-.5),cy+worldh/2+kick*(Math.random()-.5));
   const all=new Set([p,...game.enemies]);

@@ -62,3 +62,15 @@
  #app #panel .branchTitle~.choiceSanity{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:4px 8px;position:static}
  #app #panel .branchTitle~button{font-size:13px;padding:5px}
 }
+
+#app #panel .missionRouteStandard small,#app #panel .missionRouteAlternative small{color:#abd9ec;font-size:13px;line-height:1.2}
+#app #panel .missionRouteAlternative small{color:#efc0c9}
+@media(min-width:610px) and (max-height:520px){
+ #app #panel.levelMenu:has(.missionRouteStandard),#app #panel.levelMenu:has(.stationTitle){max-width:740px;width:94vw;gap:5px;padding:8px}
+ #app #panel.levelMenu:has(.missionRouteStandard){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app #panel.levelMenu:has(.missionRouteStandard)>:not(.upgrade){grid-column:1/-1}
+ #app #panel.levelMenu:has(.missionRouteStandard) button.upgrade{padding:7px;gap:4px;justify-content:start}
+ #app #panel.levelMenu:has(.missionRouteStandard) button.upgrade span{font-size:13px}
+ #app #panel .stationTitle~.choiceSanity{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:4px 8px;position:static}
+}
+@media(min-width:610px) and (max-height:520px){#app #panel .stationTitle~.choiceSanity .choiceHealth{grid-row:1/3;align-content:center;border:0;padding:0}}
