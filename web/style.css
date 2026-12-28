@@ -335,3 +335,34 @@ button.upgrade{border-color:#6e4975;background:linear-gradient(125deg,#3021 0%,#
 #app[data-compact-hud=true] #xpHud #combatFeedback>span{font-size:11px;line-height:1.15;padding:0 3px;max-width:none;white-space:normal;overflow-wrap:break-word;text-overflow:clip}
 #app[data-compact-hud=true][data-ios-viewport=true][data-visible-landscape=true] #hud,
 #app[data-compact-hud=true][data-ios-viewport=true][data-visible-landscape=true] #xpHud{padding-left:6px;padding-right:6px}
+
+/* Narrow portrait: the same concise gameplay state as landscape, no passive build list.
+   Reserved rows avoid moving the playfield when ordinary notices appear/expire. */
+#app[data-compact-portrait=true] #hud:not([hidden]){
+ grid-template-columns:minmax(0,1fr) auto auto 44px;
+ grid-template-rows:auto auto 4px minmax(28px,auto) minmax(15px,auto) minmax(13px,auto);
+ gap:1px 6px;padding:4px max(6px,env(safe-area-inset-right)) 3px max(6px,env(safe-area-inset-left));
+ padding-top:max(4px,env(safe-area-inset-top))
+}
+#app[data-compact-portrait=true] #hud .clock{grid-column:2;grid-row:1/4;font-size:18px}
+#app[data-compact-portrait=true] #hud .kills{grid-column:3;grid-row:1/4}
+#app[data-compact-portrait=true] #hud #pause{grid-column:4;grid-row:1/4}
+#app[data-compact-portrait=true] #hud #sanityHud>div:first-child{flex-wrap:wrap;gap:1px 4px;font-size:11px}
+#app[data-compact-portrait=true] #hud #compactAlert{grid-column:1/-1;grid-row:4;align-self:start;font-size:12px;line-height:1.15}
+#app[data-compact-portrait=true] #hud #compactMission{grid-column:1/-1;grid-row:5;font-size:12px;line-height:1.2}
+#app[data-compact-portrait=true] #hud #compactAction{grid-column:1/-1;grid-row:6;font-size:11px;line-height:1.15}
+@media(max-width:350px){
+ #app[data-compact-portrait=true] #hud:not([hidden]){grid-template-rows:auto auto 4px minmax(28px,auto) minmax(29px,auto) minmax(13px,auto)}
+ #app[data-compact-portrait=true] #hud .clock{font-size:16px}
+ #app[data-compact-portrait=true] #hud .kills small{font-size:8px}
+}
+#app #panel [data-rarity="common"]{--rarity-ink:#a8b9ae}
+#app #panel [data-rarity="rare"]{--rarity-ink:#83b8dc}
+#app #panel [data-rarity="epic"]{--rarity-ink:#c69ae8}
+#app #panel [data-rarity="cursed"]{--rarity-ink:#e58b96}
+#app #panel button.artifact[data-rarity]{border-left:3px solid var(--rarity-ink)}
+#app #panel [data-rarity] .artifactRarity{display:inline;color:var(--rarity-ink);font:inherit}
+
+/* Event/upgrade notices in the portrait bottom bar remain readable, not ellipsized. */
+#app[data-compact-portrait=true] #xpHud #slots{grid-row:1/3}
+#app[data-compact-portrait=true] #xpHud #loadout{grid-column:1/-1;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;min-height:12px}

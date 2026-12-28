@@ -72,7 +72,7 @@ assert.equal(run('collectArtifactContainer(game)'),true);
 assert.equal(run('mode'),'artifact');
 assert.ok(run('panel.innerHTML.includes("Выберите артефакт")&&panel.innerHTML.includes("37 / 100")'));
 assert.equal(run('buttons.length'),4);
-assert.equal(run('buttons.filter(b=>b.className==="upgrade artifact").length'),3);
+assert.equal(run('buttons.filter(b=>b.className==="upgrade artifact").length'),3);assert.ok(run('buttons.slice(0,3).every(b=>b.innerHTML.includes("artifactRarity"))'));
 assert.equal(run('game.artifactContainers.length'),0);
 run('globalThis.oldChoice=buttons[0];oldChoice.listeners.click()');
 assert.equal(run('game.level'),2);assert.equal(run('ownedArtifacts(game).length'),1);
