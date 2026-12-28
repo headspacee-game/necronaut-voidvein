@@ -49,3 +49,9 @@ console.log('Full generated coherent animation phases, actual-only contact/harml
 /* Pattern lifetime is context-local and per palette, not per rendered frame. */
 r(`globalThis.patternCalls=0; const c1={createPattern(){patternCalls++;return {id:patternCalls}}},c2={createPattern:c1.createPattern};mindMatteTiles.set(0,{});mindMatteTiles.set(1,{});globalThis.patternProof=mindMattePattern(c1,0)===mindMattePattern(c1,0)&&mindMattePattern(c1,1)!==mindMattePattern(c1,0)&&mindMattePattern(c2,0)!==mindMattePattern(c1,0)`);
 assert.equal(r('patternProof'),true);assert.equal(r('patternCalls'),3);
+/* Baked textured danger stamp has exact outer coverage and is cached.
+   This fake raster canvas exercises the real generation algorithm. */
+r(`globalThis.stainBuilds=0;globalThis.stainPixels=null;globalThis.document={createElement(){const c={};c.getContext=()=>({drawImage(){},getImageData(){return {data:new Uint8ClampedArray(96*96*4)}},putImageData(im){stainBuilds++;stainPixels=im.data}});return c}};globalThis.stainProof=mindStain(0)===mindStain(0)&&stainBuilds===1`);
+assert.equal(r('stainProof'),true);assert.equal(r('stainPixels[3]'),0,'outside exact radial boundary');
+assert.ok(r('stainPixels[(48*96+48)*4+3]>0'),'visible floor even at warning start');
+assert.ok(r('stainPixels[(48*96+91)*4+3]>stainPixels[(48*96+48)*4+3]'),'broader danger edge reads more strongly');

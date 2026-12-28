@@ -57,11 +57,34 @@ function mindMattePattern(pen,row){
  let patterns=mindMattePatterns.get(pen);if(!patterns){patterns=[];mindMattePatterns.set(pen,patterns)}
  return patterns[row]||(patterns[row]=pen.createPattern(tile,'repeat'));
 }
-function mindFootprint(pen,row,r,alpha=1){
+const mindStains=new Map();
+function mindStain(row){
+ if(mindStains.has(row))return mindStains.get(row);
+ if(typeof document==='undefined'||!mindHazardReady())return null;
+ const n=96,c=document.createElement('canvas');c.width=c.height=n;const p=c.getContext('2d',{willReadFrequently:true});if(!p?.getImageData)return null;
+ // Sample the actual generated energy/cracks at native pixel scale. A broad,
+ // ragged inward stain expresses the danger footprint, not an outlined circle.
+ p.imageSmoothingEnabled=false;p.drawImage(mindHazardImage,320,row*160,160,160,0,0,n,n);
+ const im=p.getImageData(0,0,n,n),d=im.data,palette=[[56,151,134],[168,117,49],[143,83,177]][row];
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const i=(y*n+x)*4,dist=Math.hypot((x+.5-n/2)/(n/2),(y+.5-n/2)/(n/2));
+  if(dist>=1){d[i+3]=0;continue}
+  const signal=((d[i]*.21+d[i+1]*.72+d[i+2]*.07)*d[i+3]/255)/255;
+  const grain=((Math.imul(x+17,73856093)^Math.imul(y+31,19349663))>>>24)/255;const bx=Math.floor(x/3),by=Math.floor(y/3),coarse=((Math.imul(bx+17,73856093)^Math.imul(by+31,19349663))>>>24)/255;
+  const angle=Math.atan2(y+.5-n/2,x+.5-n/2),rough=.055*Math.sin(angle*17)+.038*Math.sin(angle*31+row*2)+.025*Math.cos(angle*43);const rag=.75+rough+coarse*.06+signal*.04,edge=Math.max(0,Math.min(1,(dist-rag)/.12));
+  const shoulder=Math.max(0,1-Math.abs(dist-.90-rough*.45)/.09),mix=.42+.39*edge+.19*coarse;
+  d[i]=Math.round(palette[0]*mix);d[i+1]=Math.round(palette[1]*mix);d[i+2]=Math.round(palette[2]*mix);
+  d[i+3]=Math.round(47+20*grain+coarse*30+signal*24+edge*(40+coarse*35)+shoulder*32);
+ }
+ p.putImageData(im,0,0);mindStains.set(row,c);return c;
+}
+function mindFootprint(pen,row,r,alpha=1,rim=true){
  pen.save();mindCircle(pen,r);pen.globalAlpha*=alpha;
  const pattern=mindMattePattern(pen,row);
  pen.fillStyle=pattern||['#102f2d50','#37261350','#2c173b50'][row];
  if(typeof pen.fillRect==='function')pen.fillRect(-r,-r,r*2,r*2);else{pen.beginPath();pen.arc(0,0,r,0,Math.PI*2);pen.fill()}
+ const stain=rim?mindStain(row):null;
+ if(stain){pen.imageSmoothingEnabled=false;pen.drawImage(stain,-r,-r,r*2,r*2)}
  pen.restore();
 }
 function mindPhase(pen,row,phase,size,angle,alpha=1){
@@ -72,7 +95,7 @@ function mindPhase(pen,row,phase,size,angle,alpha=1){
 function mindGravityDebris(pen,x,y,a,alpha){
  // A real small torn-metal region from the generated collapsing vortex cell.
  pen.save();pen.translate(Math.round(x),Math.round(y));pen.rotate(a);pen.globalAlpha*=alpha;pen.imageSmoothingEnabled=false;
- pen.drawImage(mindHazardImage,3*160+20,160+17,42,45,-14,-15,28,30);pen.restore();
+ pen.drawImage(mindHazardImage,3*160+62,160+23,27,22,-13,-10,26,20);pen.restore();
 }
 function mindAnomaly(a,t,pen=ctx,portrait=false){
  if(!a||!mindHazardReady())return false;
@@ -81,10 +104,10 @@ function mindAnomaly(a,t,pen=ctx,portrait=false){
  pen.save();pen.translate(a.x,a.y);
  // The actual gravity influence extends to 185, but only the inner 100
  // damages. Sparse inward debris conveys attraction, never a second rim.
- if(row===1&&armed&&!portrait){pen.save();mindCircle(pen,185);const n=low?5:9;for(let i=0;i<n;i++){const f=reduce?.58:(i*.618-age*.48%1+1)%1,r=111+f*68,angle=i*2.39-(reduce?0:age*.25);mindGravityDebris(pen,Math.cos(angle)*r,Math.sin(angle)*r,angle+Math.PI,.40+.18*(1-f))}pen.restore()}
+ if(row===1&&armed&&!portrait){pen.save();mindCircle(pen,185);const n=low?5:9;for(let i=0;i<n;i++){const f=reduce?.58:(i*.618-age*.48%1+1)%1,r=111+f*68,angle=i*2.39-(reduce?0:age*.25);mindGravityDebris(pen,Math.cos(angle)*r,Math.sin(angle)*r,angle+Math.PI,.60+.22*(1-f))}pen.restore()}
  // Stable boundary throughout warning and armed phases; no danger is implied
  // beyond the exact gameplay radius, even if a generated fragment extends.
- mindFootprint(pen,row,a.r,armed?.90:.76+.20*u);
+ mindFootprint(pen,row,a.r,armed?.98:.92+.06*u);
  pen.save();mindCircle(pen,a.r);
  const frame=armed?(reduce?2:1.88+.12*Math.cos(age*3.4)):u;
  const angle=row===1&&!reduce?Math.max(0,age)*.48:0;
@@ -97,9 +120,9 @@ function mindMark(q,t,pen=ctx){
  if(!mindHazardReady())return false;
  const f=clamp(1-q.left,0,1),r=q.r,extra=typeof R==='number'?R:15;
  pen.save();pen.translate(q.x,q.y);
- // The low-sanity floor mark physically occupies r=72. Subtle textured
- // contact tolerance reaches r+R=87 (no second bright attack circle).
- mindFootprint(pen,2,r+extra,.48);mindFootprint(pen,2,r,.90);pen.save();mindCircle(pen,r);
+ // The low-sanity floor mark physically occupies r=72. Textured
+ // contact tolerance reaches r+R=87: show the true danger edge there, not a second rim.
+ mindFootprint(pen,2,r+extra,.98);mindFootprint(pen,2,r,.36,false);pen.save();mindCircle(pen,r);
  mindPhase(pen,2,f,r*2.22,0,.91+.09*f);pen.restore();pen.restore();return true;
 }
 function drawMindGroundFx(g){
