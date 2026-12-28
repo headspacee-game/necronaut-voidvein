@@ -58,23 +58,24 @@ function drawSpecialArea(q,g){
  const contact=age<.21,fade=contact?1:Math.max(0,1-(age-.21)/(q.life-.21));if(fade<=0)return;
  ctx.save();specialEnemyClip(q);
  if(contact&&q.kind==='leech')ctx.globalCompositeOperation='screen';
- // Fixed-size overlapping generated lobes cover the real outer edge at the
- // committed hit; no scaled full ring. Dimming fragments move inward after
- // hit so the tail cannot imply a new expanding damaging zone.
- const row=q.row,width=q.kind==='jammer'?42:q.kind==='warden'?48:q.kind==='choir'?47:44,edge=q.r-width*.24;
- const r=contact||reduced?edge:edge*(1-.18*u),n=Math.max(8,Math.ceil(2*Math.PI*edge/(low?35:25))),col=contact?1:2;
- for(let i=0;i<n;i++){
-  const a=i*Math.PI*2/n,offset=reduced?0:Math.sin(i*12.7+u*5)*(contact?2:6),p=r+offset;
-  specialEnemyStamp(row,col,q.x+Math.cos(a)*p,q.y+Math.sin(a)*p,a+((q.kind==='jammer'||q.kind==='warden')?Math.PI/2:0),width,fade*(contact?.78:.46));
+ // Radial bursts are clustered branches and fractured terrain, not a wreath of
+ // equally spaced dots. Preserve the exact committed clip while the brightest
+ // generated fragments appear throughout the strike. The edge stays dim.
+ const row=q.row,col=contact?1:2,arms=low?4:6;
+ const width=q.kind==='jammer'?54:q.kind==='warden'?60:q.kind==='choir'?59:54;
+ const rotation=q.a||.27,spread=contact||reduced?1:1-.20*u;
+ for(let arm=0;arm<arms;arm++){
+  const a=rotation+arm*Math.PI*2/arms+.20*Math.sin(arm*17.1);
+  const reach=q.r*(.78+.18*Math.sin(arm*7.7))*spread;
+  const n=Math.max(1,Math.ceil(reach/(width*.53)));
+  for(let i=1;i<=n;i++){
+   const d=reach*i/n,f=i/n,bend=(arm%2?1:-1)*Math.sin(f*Math.PI)*.17*q.r,
+    x=q.x+Math.cos(a)*d-Math.sin(a)*bend,y=q.y+Math.sin(a)*d+Math.cos(a)*bend;
+   const opacity=fade*(contact?(.90-.33*f):(.52-.23*f));
+   specialEnemyStamp(row,col,x,y,a+(arm%2?.28:-.24),width*(.97-.16*f),opacity);
+  }
  }
- // An inner fragmented texture makes the whole instantaneous disc legible,
- // but sparse enough to keep player and enemy silhouettes visible.
- const innerCount=Math.max(4,Math.floor(n/(low?4:3)));
- for(let i=0;i<innerCount;i++){
-  const a=i*Math.PI*2/innerCount+.45,p=q.r*(contact?.40+.12*Math.sin(i*2.7):.40);
-  specialEnemyStamp(row,contact?0:2,q.x+Math.cos(a)*p,q.y+Math.sin(a)*p,a,width*1.03,fade*(contact?.68:.38));
- }
- specialEnemyStamp(row,col,q.x,q.y,q.kind==='leech'?q.a:0,q.kind==='jammer'?46:q.kind==='warden'?68:q.kind==='choir'?66:56,fade*(contact?1:.50));ctx.restore()
+ specialEnemyStamp(row,col,q.x,q.y,rotation,Math.min(68,q.r*1.25),fade*(contact?1:.50));ctx.restore()
 }
 function drawSpecialEnemyGround(g){
  if(!specialEnemyArtReady())return;

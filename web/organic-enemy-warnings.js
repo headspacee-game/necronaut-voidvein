@@ -69,10 +69,12 @@ function organicCircleWarning(anchor,x,y,r,f,kind,los=2,fake=false){
  const edge=r-9,n=Math.max(8,Math.ceil(2*Math.PI*edge/(r>110?24:19))),size=r>110?37:30;
  for(let i=0;i<n;i++){
   const a=i*Math.PI*2/n,offset=2+2*Math.sin(i*11.7),d=edge-offset;
-  organicCue(kind,x+Math.cos(a)*d,y+Math.sin(a)*d,a+Math.PI/2+.24*Math.sin(i*5),size,.52+.40*progress)
+  organicCue(kind,x+Math.cos(a)*d,y+Math.sin(a)*d,a+Math.PI/2+.24*Math.sin(i*5),size,.38+.32*progress)
  }
  const innerCount=Math.max(3,Math.floor(n/5));
- for(let i=0;i<innerCount;i++){const a=i*Math.PI*2/innerCount+.4,d=r*(.34+.13*Math.sin(i*7)),w=kind==='jammer'?35:32;organicCue(kind,x+Math.cos(a)*d,y+Math.sin(a)*d,a,w,.27+.36*progress)}
+ for(let i=0;i<innerCount;i++){const a=i*Math.PI*2/innerCount+.4,d=r*(.34+.13*Math.sin(i*7)),w=kind==='jammer'?35:32;organicCue(kind,x+Math.cos(a)*d,y+Math.sin(a)*d,a,w,.32+.44*progress)}
+ // Interior branching anticipation makes the exact hazard feel organic; edge remains readable.
+ for(let arm=0;arm<5;arm++){const a=arm*Math.PI*2/5+.31,d=r*(.48+.11*Math.sin(arm*3.9));organicCue(kind,x+Math.cos(a)*d,y+Math.sin(a)*d,a,Math.min(49,r*.62),.38+.35*progress)}
  organicCue(kind,x,y,0,Math.min(68,r*.84),.40+.40*progress);ctx.restore();return true
 }
 // Caller may already clip a capsule or a sector. In local lane coordinates,
