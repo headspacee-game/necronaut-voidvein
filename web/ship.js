@@ -91,6 +91,7 @@ class Ship extends Phaser.Scene {
 
   this.load.image('walk','walk.webp');
   this.load.spritesheet('jammer','jammer.webp',{frameWidth:128,frameHeight:128});
+  this.load.spritesheet('ecosystemEnemies','ecosystem-enemies.png?v=024ecosystem',{frameWidth:160,frameHeight:160});
   this.load.spritesheet('enemyMeleePoses','enemy-melee-poses.png?v=190d154dev129',{frameWidth:160,frameHeight:160});
   this.load.image('mutant','mutant.webp');
   this.load.image('motion','motion.webp');
@@ -335,6 +336,12 @@ class Ship extends Phaser.Scene {
    .setPosition(o.x-Math.cos(o.aim||0)*recoil*5,o.y+8-Math.sin(o.aim||0)*recoil*5).setDepth(o.y).setRotation(0);
  }
  pose(o,hero){
+  if(!hero&&typeof ecoKind==='function'&&ecoKind(o)&&this.textures.exists('ecosystemEnemies')){
+   let s=this.units.get(o);if(!s){s=this.add.sprite(o.x,o.y,'ecosystemEnemies',o.kind==='surgeon'?4:12);this.units.set(o,s)}
+   const size=o.kind==='surgeon'?110:118,frame=ecoBodyFrame(o,s,game.t);
+   s.stop().setTexture('ecosystemEnemies',frame).setDisplaySize(size,size).setOrigin(.5,145/160).setPosition(o.x,o.y+18).setDepth(o.y).setRotation(0).setFlipX(basicEnemyFacing(Math.cos(o.dir||0),s.flipX));
+   return
+  }
   const row=hero?0:o.elder?3:o.special==='charger'?2:1,variant=hero?null:basicEnemyVisual(o),beast=({leech:0,shellback:1,whisperer:2,carrier:3,brood:0})[o.kind],mini=o.kind==='warden'?0:o.kind==='choir'?1:null,cycle=mini!=null?'miniCycle'+mini:beast!=null?'beastCycle'+beast:(variant?.cycle??'cycle'+row);
   let s=this.units.get(o);
   if(!s){
@@ -343,6 +350,7 @@ class Ship extends Phaser.Scene {
    this.units.set(o,s)
   }
   if(hero){this.heroPose(o,s);return}
+  if(o.ecoRaised)s.setTint(0xdfb57b);
   const melee=o.melee,mp=typeof meleeProfile==='function'&&meleeProfile(o);
   if(melee&&mp&&this.textures?.exists?.('enemyMeleePoses')){
    const phase=melee.phase==='windup'?0:melee.phase==='strike'?1:2,frame=mp.row*3+phase,size=[85,76,117,48,104][mp.row],foot=o.jammer?o.y:o.y+size*(142/160-.5);
@@ -386,7 +394,7 @@ class Ship extends Phaser.Scene {
    if(o.k===0&&!(shipWorld&&typeof shipArtFloorReady==='function'&&shipArtFloorReady()))tileLight(o.x,o.y+6,90,'#406f51',.35)
   }
   for(const [o,s] of this.units){
-   const hero=o===p,r=o.elder?58:hero?22:o.kind==='brood'?9:19,y=o.y+(o.elder?70:hero?7:o.jammer?0:o.kind==='brood'?9:25);
+   const hero=o===p,r=o.elder?58:hero?22:o.kind==='brood'?9:19,y=o.y+(o.elder?70:hero?7:o.jammer?0:typeof ecoKind==='function'&&ecoKind(o)?18:o.kind==='brood'?9:25);
    ctx.fillStyle='#080d0dbb';ctx.beginPath();ctx.ellipse(o.x+3,y,r,r*.29,0,0,7);ctx.fill();
    if(hero){tileLight(p.x,p.y-13,154,game.accepted?'#82609b':'#b88c44',.43);if(game.accepted)mutantEmergence(game)}
 
@@ -401,7 +409,7 @@ class Ship extends Phaser.Scene {
   if(typeof drawSecretBoss==="function")drawSecretBoss(game);
   for(const [o] of this.units)if(o.hit>0)tileLight(o.x,o.y,39,'#cfa76a',.36);
   for(const f of game.flashes){const u=1-(t-f.at)/f.life;tileLight(f.x,f.y,f.kind==='shotgun'?94:64,f.evo?'#91e3c3':'#ffb460',u*.45)}
-  projectiles();if(typeof drawMindAir==='function')drawMindAir(game);if(typeof drawEnemyMeleeAir==='function')drawEnemyMeleeAir(game);if(typeof drawSpecialEnemyAir==='function')drawSpecialEnemyAir(game);if(typeof drawCombatFeedbackAir==='function')drawCombatFeedbackAir(game);drawMissionCarrier(game);
+  projectiles();if(typeof drawMindAir==='function')drawMindAir(game);if(typeof drawEnemyMeleeAir==='function')drawEnemyMeleeAir(game);if(typeof drawSpecialEnemyAir==='function')drawSpecialEnemyAir(game);if(typeof drawEcosystemAir==='function')drawEcosystemAir(game);if(typeof drawCombatFeedbackAir==='function')drawCombatFeedbackAir(game);drawMissionCarrier(game);
   drawEncounterObject(game);drawArtifactContainers(game);jammerArt(game);
   for(const e of game.enemies){
    if(e.secretBoss||e.archonNode)continue;

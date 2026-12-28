@@ -713,7 +713,7 @@ function acidPoolStep(g){
 function canTargetEnemy(g,e){return e.hp>0&&(e.secretBoss||e.archonNode||!labProtected(g)&&!labOverlap(e.x,e.y,e.r||0))&&(!(e.secretBoss||e.archonNode)||(typeof archonTargetable==='function'&&archonTargetable(g,e)))}
 // Early progression is paced by high-value ordinary crystals only. Opening
 // low-value drops, objectives, minis and elder rewards stay exactly as before.
-function ordinarySynergyTarget(e){return !!e&&!e.elder&&!e.mini&&!e.secretBoss&&!e.archonNode&&!e.missionPod}
+function ordinarySynergyTarget(e){return !!e&&!e.elder&&!e.mini&&!e.secretBoss&&!e.archonNode&&!e.missionPod&&!e.ecoRaised}
 function enemyCrystalValue(e,g){
  const n=e.xp??(e.elder?60:e.special?32:e.fast?18:24);
  if(n<28||!ordinarySynergyTarget(e))return n;
@@ -812,11 +812,11 @@ function phantomEcho(g,hitTargets){
  for(const e of victims)damageEnemy(e,DEEP_SYNERGY.echoPower,'phantomEcho');
 }
 function clearDeepStatuses(g){for(const e of g.enemies){e.sporeCarry=null;e.infection=null}}
-function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){
+function damageEnemy(e,amount,kind='rifle',angle=null,blast=null,ecoTransfer=null){
  if(e.hp<=0)return;
  const g=game;
  if(!canTargetEnemy(g,e))return;
- const raw=Math.round(amount*baseDamageMultiplier(g)*sanityDamageFactor(g,kind));
+ const raw=ecoTransfer??Math.round(amount*baseDamageMultiplier(g)*sanityDamageFactor(g,kind));
  if(e.archonNode){damageArchonNode(g,e,raw);return;}
  // Chitin absorbs part of a heavy hit. Small hits keep their full value.
  const incoming=angle??Math.atan2(e.y-g.p.y,e.x-g.p.x);
@@ -824,15 +824,18 @@ function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){
  if(armored)e.guardUntil=g.t+.22;
  const rearBonus=e.kind==='shellback'&&e.state==='recover'&&Math.cos(incoming-(e.dir||0))>.34?1.35:1;
  const bossDmg=raw>35?Math.round(35+15*(1-Math.exp(-(raw-35)/38))):raw;
- const dmg=Math.min(e.hp,e.secretBoss?secretBossDamage(e,raw,g.t):e.elder?Math.round(bossDmg*(e.recoverUntil>g.t?1.3:1)):e.mini?Math.max(1,Math.min(65,Math.round(raw*(e.recoverUntil>g.t?1.4:.66)))):armored?Math.max(1,Math.round(raw*.32)):Math.round(raw*rearBonus));
+ let dmg=Math.min(e.hp,e.secretBoss?secretBossDamage(e,raw,g.t):e.elder?Math.round(bossDmg*(e.recoverUntil>g.t?1.3:1)):e.mini?Math.max(1,Math.min(65,Math.round(raw*(e.recoverUntil>g.t?1.4:.66)))):armored?Math.max(1,Math.round(raw*.32)):Math.round(raw*rearBonus));
  if(dmg<=0)return;
- e.hp-=dmg;g.dealt+=dmg;e.hit=.14;e.healthUntil=g.t+1.6;markWeaponSynergy(g,e,kind);
+ const transfer=ecoTransfer==null&&typeof ecoRedirect==='function'?ecoRedirect(g,e,dmg):null;
+ if(transfer){dmg-=transfer.amount;damageEnemy(transfer.source,0,'ecoLink',null,null,transfer.amount)}
+ if(typeof ecoInterruptDamage==='function')ecoInterruptDamage(e,g,kind,dmg);
+ e.hp-=dmg;g.dealt+=dmg;e.hit=.14;e.healthUntil=g.t+1.6;if(ecoTransfer==null)markWeaponSynergy(g,e,kind);
  angle=angle??Math.atan2(e.y-g.p.y,e.x-g.p.x);
- combatReaction(e,kind,angle,blast);primeShovedInfection(g,e,kind,angle,blast);spreadCinders(g,e,kind,angle);
+ if(ecoTransfer==null){combatReaction(e,kind,angle,blast);primeShovedInfection(g,e,kind,angle,blast);spreadCinders(g,e,kind,angle)}
  const color=armored?'#a4c6d6':({shotgun:'#e5ad68',coil:'#8eeaf0',pulse:'#a3ede0',flame:'#ff9355',abyss:'#c3a3db',lash:'#dab0e7',disc:'#9ce3cf',blades:'#dbdec2',infection:'#a1b67c',phantomEcho:'#a6bad1'})[kind]||'#d0e9d8';
  if(g.impacts.length<128)g.impacts.push({x:e.x,y:e.y-(e.elder?5:10),angle,kind,color,at:g.t,life:kind==='flame'?.24:['rifle','shotgun','disc'].includes(kind)?.30:.19,damage:dmg,killed:e.hp===0,armored});
  if(e.lastImpactSound==null||g.t-e.lastImpactSound>.06){sfx('impact');e.lastImpactSound=g.t}
- burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(e.secretBoss){defeatSecretBoss(g,e);return}if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}g.kills++;const routeKill=typeof missionRouteKilled==='function'&&missionRouteKilled(g,e,kind);mutantDashRefund(g,kind);if(e.missionPod){if(!routeKill&&g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else if(!e.lateElder)g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:enemyCrystalValue(e,g)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
+ burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(typeof ecoDead==='function')ecoDead(g,e);if(e.ecoRaised){burst(e.x,e.y,'#bb9067',12);sfx('kill');return}if(e.secretBoss){defeatSecretBoss(g,e);return}if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}g.kills++;const routeKill=ecoTransfer==null&&typeof missionRouteKilled==='function'&&missionRouteKilled(g,e,kind);if(ecoTransfer==null&&!e.missionRoute)mutantDashRefund(g,kind);if(e.missionPod){if(!routeKill&&g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else if(!e.lateElder)g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:enemyCrystalValue(e,g)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
 const upgrades=[
 {id:'rifle',name:'Рельсовая винтовка',desc:g=>'Базовый урон выстрела +5',apply:g=>g.rifle++},
 {id:'speed',name:'Сапоги контрабандиста',desc:g=>'Скорость передвижения +15',apply:g=>g.speed+=15},
@@ -1437,7 +1440,7 @@ function enemyStats(kind,t,ordinary=true){
   charger:{hp:175,speed:108,damage:18,r:17,xp:38},spitter:{hp:135,speed:89,damage:12,r:14,xp:32},
   leech:{hp:94,speed:147,damage:9,r:12,xp:29},shellback:{hp:190,speed:79,damage:20,r:20,xp:44},
   whisperer:{hp:126,speed:75,damage:10,r:15,xp:39},carrier:{hp:155,speed:87,damage:15,r:19,xp:38},
-  jammer:{hp:340,speed:102,damage:18,r:18,xp:32},brood:{hp:28,speed:170,damage:7,r:8,xp:4},warden:{hp:760,speed:92,damage:24,r:27,xp:95},choir:{hp:980,speed:78,damage:22,r:24,xp:125}}[kind];
+  surgeon:{hp:102,speed:91,damage:0,r:17,xp:34},shepherd:{hp:114,speed:77,damage:0,r:17,xp:34},jammer:{hp:340,speed:102,damage:18,r:18,xp:32},brood:{hp:28,speed:170,damage:7,r:8,xp:4},warden:{hp:760,speed:92,damage:24,r:27,xp:95},choir:{hp:980,speed:78,damage:22,r:24,xp:125}}[kind];
  const hp=base.hp+Math.round(growth*(kind==='charger'?1.3:kind==='spitter'?1.15:1));
  const ramp=['warden','choir','brood'].includes(kind)?0:.08*clamp((t-60)/120,0,1);
  return {...base,hp:Math.round(Math.round(hp*(1+ramp))*(1+hpPressure)),damage:lateThreatDamage({latePressure:pressure},base.damage),speed:base.speed+tier*5,xp:base.xp+tier*4,...(pressure?{latePressure:pressure,lateHpPressure:hpPressure}:{})}
@@ -1471,7 +1474,7 @@ function enemy(kind,forcedPoint=null,missionPod=false){
  if(kind==='warden'||kind==='choir')Object.assign(e,{mini:true,special:kind,state:'chase',cd:1.3,marks:[],lanes:[],turn:0});
  if(['charger','spitter','leech','whisperer'].includes(kind))Object.assign(e,{special:kind,state:'chase',cd:.6,wind:0,attackDir:0,chargeLeft:0,struck:false});
  if(kind==='jammer'){e.jammer=true;resetJammer(e,g.t)}
- g.enemies.push(e);return e
+ g.enemies.push(e);if(typeof ecoSpawned==='function')ecoSpawned(g,e);return e
 }
 // The brood is queued, not added during the weapon's damage loop.
 function broodBurst(e,g){
@@ -1564,8 +1567,10 @@ function spawnWave(g,dt){
  }
  if(g.spawn<=0){
   if(count()<spawnLimit(g)){
-   const jammer=g.t>=JAMMER.first&&g.t<JAMMER.last&&!g.boss&&!g.labWeapon&&g.t>=(g.nextJammer||0)&&!g.enemies.some(e=>e.hp>0&&e.jammer);
-   if(jammer){
+   const jammer=g.t>=JAMMER.first&&g.t<JAMMER.last&&!g.boss&&!g.labWeapon&&g.t>=(g.nextJammer||0)&&!g.enemies.some(e=>e.hp>0&&(e.jammer||(typeof ecoKind==='function'&&ecoKind(e))));
+   const ecoPick=typeof ecoSpawnKind==='function'?ecoSpawnKind(g):null;
+   if(ecoPick)enemy(ecoPick);
+   else if(jammer){
     const e=enemy('jammer');
     if(e){g.nextJammer=g.t+JAMMER.respawn;g.evoNotice={text:'Глушитель · выйди из кольца',until:g.t+3}}
    }else enemy()
@@ -2022,12 +2027,12 @@ function drawElder(b,t){
  ctx.restore();
 }
 
-function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=dt;enforceLabIsolation(g);spawnWave(g,dt);let {x,y}=inputDir(),m=Math.max(1,Math.hypot(x,y));g.dashCd=Math.max(0,g.dashCd-dt);g.moving=Math.hypot(x,y)>.1;if(g.moving){let len=Math.hypot(x,y);g.moveDir={x:x/len,y:y/len};p.dir=Math.atan2(y,x)}if(!dashMove(g,dt)){const speed=g.speed*dt*Math.min(g.zoneSlow,g.jammedUntil>g.t?JAMMER.slow:1)*sanityMoveFactor(g);move(p,x/m*speed,y/m*speed,R)}updateAnomaly(g,dt);shipStep(g,dt);if(mode!=='playing')return;labMissionStep(g,dt);enforceLabIsolation(g);stepLateTwins(g);mindStep(g,dt);powerStep(g);p.hit=Math.max(0,p.hit-dt);g.fire=Math.max(0,g.fire-dt);if(g.rifle>0&&g.fire<=0){let target=null,best=350;for(const e of g.enemies){let d=dist(p,e);if(canTargetEnemy(g,e)&&d<=best&&clearPath(p,e,2)){target=e;best=d}}if(target){let a=Math.atan2(target.y-p.y,target.x-p.x);p.dir=a;g.shots.push({x:p.x+Math.cos(a)*17,y:p.y+Math.sin(a)*17,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:.7,pierce:evolved(g,"rifle")?new Set():null});g.fire=(evolved(g,"rifle")?.4:.5)*attackCooldown(g);muzzle(g,'rifle',a,evolved(g,'rifle'));sfx('rifle')}}
+function step(dt){const g=game;if(mode!=='playing'||!g)return;const p=g.p;g.t+=dt;enforceLabIsolation(g);if(typeof ecoBoundary==='function')ecoBoundary(g);spawnWave(g,dt);let {x,y}=inputDir(),m=Math.max(1,Math.hypot(x,y));g.dashCd=Math.max(0,g.dashCd-dt);g.moving=Math.hypot(x,y)>.1;if(g.moving){let len=Math.hypot(x,y);g.moveDir={x:x/len,y:y/len};p.dir=Math.atan2(y,x)}if(!dashMove(g,dt)){const speed=g.speed*dt*Math.min(g.zoneSlow,g.jammedUntil>g.t?JAMMER.slow:1)*sanityMoveFactor(g);move(p,x/m*speed,y/m*speed,R)}updateAnomaly(g,dt);shipStep(g,dt);if(mode!=='playing')return;labMissionStep(g,dt);enforceLabIsolation(g);stepLateTwins(g);mindStep(g,dt);powerStep(g);p.hit=Math.max(0,p.hit-dt);g.fire=Math.max(0,g.fire-dt);if(g.rifle>0&&g.fire<=0){let target=null,best=350;for(const e of g.enemies){let d=dist(p,e);if(canTargetEnemy(g,e)&&d<=best&&clearPath(p,e,2)){target=e;best=d}}if(target){let a=Math.atan2(target.y-p.y,target.x-p.x);p.dir=a;g.shots.push({x:p.x+Math.cos(a)*17,y:p.y+Math.sin(a)*17,vx:Math.cos(a)*620,vy:Math.sin(a)*620,life:.7,pierce:evolved(g,"rifle")?new Set():null});g.fire=(evolved(g,"rifle")?.4:.5)*attackCooldown(g);muzzle(g,'rifle',a,evolved(g,'rifle'));sfx('rifle')}}
 if(!g.nav||g.t>=g.nav.until)g.nav=navField(p);enemyMeleeBoundary(g);
-for(const e of g.enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);if(e.secretBoss||e.archonNode||labProtected(g))continue;if(e.elder){elderStep(e,g,dt);continue}if(e.mini){miniStep(e,g,dt);continue}const reacting=reactionStep(e,g,dt);if(jammerStep(g,e,dt)||reacting){cancelEnemyMelee(e,g);continue}if(stepEnemyMelee(e,g,dt))continue;if(e.special)specialEnemy(e,g,dt);else if(e.kind==='shellback')shellbackStep(e,p,dt);else if(e.kind==='carrier')carrierStep(e,p,dt);else if(e.fast)skitter(e,p,dt);else chase(e,p,dt);for(const other of g.enemies){if(e.state==='windup'||e.state==='charge'||other===e||other.hp<=0||other.archonNode)continue;let d=dist(other,e),min=(other.r+e.r)*.75;if(d>0&&d<min)move(e,(e.x-other.x)/d*(min-d)*.15,(e.y-other.y)/d*(min-d)*.15,e.r)}}
+for(const e of g.enemies){if(e.hp<=0)continue;e.hit=Math.max(0,e.hit-dt);if(e.secretBoss||e.archonNode||labProtected(g))continue;if(e.elder){elderStep(e,g,dt);continue}if(e.mini){miniStep(e,g,dt);continue}const reacting=reactionStep(e,g,dt);if(jammerStep(g,e,dt)||reacting){cancelEnemyMelee(e,g);if(reacting&&typeof ecoCancel==='function')ecoCancel(e,g);continue}if(typeof ecoStep==='function'&&ecoStep(e,g,dt))continue;if(stepEnemyMelee(e,g,dt))continue;if(e.special)specialEnemy(e,g,dt);else if(e.kind==='shellback')shellbackStep(e,p,dt);else if(e.kind==='carrier')carrierStep(e,p,dt);else if(e.fast)skitter(e,p,dt);else chase(e,p,dt);for(const other of g.enemies){if(e.state==='windup'||e.state==='charge'||other===e||other.hp<=0||other.archonNode)continue;let d=dist(other,e),min=(other.r+e.r)*.75;if(d>0&&d<min)move(e,(e.x-other.x)/d*(min-d)*.15,(e.y-other.y)/d*(min-d)*.15,e.r)}}
 rangedWeaponBoundary(g);fireExtras(g,dt);stepTidalWave(g,dt);
 if(g.coil>0){g.coilCd=Math.max(0,g.coilCd-dt);if(g.coilCd<=0){const targets=g.enemies.filter(e=>canTargetEnemy(g,e)&&dist(p,e)<=220&&clearPath(p,e,2)).sort((a,b)=>dist(p,a)-dist(p,b)).slice(0,hasArtifact(g,'arcRelic')?4:3);if(targets.length){g.coilCd=2*attackCooldown(g);let from=p;for(const e of targets){const source=from===p||clearPath(from,e,2)?from:p;g.arcs.push({x:source.x,y:source.y,tx:e.x,ty:e.y,sourceOffset:source===p?-24:source.elder?-5:-10,hitOffset:e.elder?-5:-10,duration:WEAPON_FX_LIFE.coil,life:WEAPON_FX_LIFE.coil});damageEnemy(e,18+(g.coil-1)*6,'coil');from=e}sfx('coil')}}}
-for(const b of g.shots){b.life-=dt;if(b.life<=0)continue;let dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/7));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,2)){b.life=0;sfx('wall');burst(b.x,b.y,'#83ced4',4);break}for(const e of g.enemies){if(canTargetEnemy(g,e)&&!b.pierce?.has(e)&&dist(b,e)<e.r+3){damageEnemy(e,b.power??(20+(g.rifle-1)*5),b.pellet?'shotgun':'rifle',Math.atan2(b.vy,b.vx),b.blast);if(b.pierce)b.pierce.add(e);else{b.life=0;break}}}}}g.enemies=g.enemies.filter(e=>e.hp>0);hatchBrood(g);g.shots=g.shots.filter(b=>b.life>0);
+for(const b of g.shots){b.life-=dt;if(b.life<=0)continue;let dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/7));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(blocked(b.x,b.y,2)){b.life=0;sfx('wall');burst(b.x,b.y,'#83ced4',4);break}for(const e of g.enemies){if(canTargetEnemy(g,e)&&!b.pierce?.has(e)&&dist(b,e)<e.r+3){damageEnemy(e,b.power??(20+(g.rifle-1)*5),b.pellet?'shotgun':'rifle',Math.atan2(b.vy,b.vx),b.blast);if(b.pierce)b.pierce.add(e);else{b.life=0;break}}}}}g.enemies=g.enemies.filter(e=>e.hp>0);hatchBrood(g);if(typeof ecoAfterEnemies==='function')ecoAfterEnemies(g);g.shots=g.shots.filter(b=>b.life>0);
 for(const b of g.hostileShots){b.life-=dt;if(b.life<=0)continue;const dx=b.vx*dt,dy=b.vy*dt,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/6));for(let i=0;i<n&&b.life>0;i++){b.x+=dx/n;b.y+=dy/n;if(ordinaryBlocked(b.x,b.y,5)){b.life=0;if(b.ishBoss)(g.ishShotFx??=[]).push({x:b.x,y:b.y,a:Math.atan2(b.vy,b.vx),at:g.t});if(b.kind==='acid'&&typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'acidImpact',{x:b.x,y:b.y,a:Math.atan2(b.vy,b.vx)});if(typeof miniMotionShotContact==='function')miniMotionShotContact(g,b,false);burst(b.x,b.y,'#ecae72',4);break}if(!labProtected(g)&&dist(b,p)<R+5){b.life=0;if(b.ishBoss)(g.ishShotFx??=[]).push({x:b.x,y:b.y,a:Math.atan2(b.vy,b.vx),at:g.t});const hit=!g.dashActive&&hurt(b.damage);if(b.kind==='acid'&&typeof specialEnemyFxRecord==='function')specialEnemyFxRecord(g,'acidImpact',{x:b.x,y:b.y,a:Math.atan2(b.vy,b.vx)});if(typeof miniMotionShotContact==='function')miniMotionShotContact(g,b,hit);break}}}if(typeof miniMotionTick==='function')miniMotionTick(g);g.hostileShots=g.hostileShots.filter(b=>b.life>0);g.ishShotFx=(g.ishShotFx??[]).filter(q=>g.t-q.at<.28);acidPoolStep(g);
 if(p.hit<=0&&!g.dashActive){let e=g.enemies.find(e=>(e.secretBoss||e.elder&&!labProtected(g))&&!e.archonNode&&!(e.stunUntil>g.t)&&dist(p,e)<R+e.r);if(e)hurt(e.damage)}if(p.hp<=0){setLabCombatLock(g,false);updateHud();finish(false);return}if(g.labBoss&&!g.enemies.length){updateHud();finish(true);return}
 tickEncounter(g,dt);
@@ -2277,7 +2282,7 @@ function drawAcidPools(g){
 }
 function drawGround(){
  const p=game.p;
-drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);if(typeof drawSpecialEnemyGround==='function')drawSpecialEnemyGround(game);if(typeof drawMindSurfaceMarks!=='function'){for(const q of game.visions)if(typeof mindMark!=='function'||!mindMark(q,game.t))drawVoidMark(q,game.t,false);if(typeof drawMindGroundFx==='function')drawMindGroundFx(game);}
+drawShipFeatures(game);drawEscapeSites(game);if(typeof drawSecretLabEffects==='function')drawSecretLabEffects(game);drawMind(game);drawEncounterGround(game);drawAcidPools(game);if(typeof drawEcosystemGround==='function')drawEcosystemGround(game);if(typeof drawSpecialEnemyGround==='function')drawSpecialEnemyGround(game);if(typeof drawMindSurfaceMarks!=='function'){for(const q of game.visions)if(typeof mindMark!=='function'||!mindMark(q,game.t))drawVoidMark(q,game.t,false);if(typeof drawMindGroundFx==='function')drawMindGroundFx(game);}
 for(const o of game.pickups){if(typeof drawFeedbackPickup==='function'){drawFeedbackPickup(o,game);continue}if(o.lucid){ctx.strokeStyle='#efffff';ctx.lineWidth=2;ctx.strokeRect(o.x-8,o.y-8,16,16)}rect(o.x-5,o.y-5,10,10,'#0f231c');rect(o.x-3,o.y-4,6,8,'#acdcca');rect(o.x-1,o.y-3,2,5,'#ffffff')}drawPulseRings(game);if(typeof drawEnemyMeleeGround==='function')drawEnemyMeleeGround(game);
  for(const e of game.enemies){
   if(e.secretBoss||e.archonNode)continue;if(e.elder){drawElder(e,game.t);continue}

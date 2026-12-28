@@ -10,7 +10,7 @@ vm.runInContext(fs.readFileSync('web/game.js','utf8'),env);
 const run=s=>vm.runInContext(s,env);
 vm.runInContext(fs.readFileSync('web/bestiary.js','utf8'),env);
 assert.equal(run('fieldGuide.events.map(x=>x.id).join()'),run('Object.keys(encounterDefs).join()'));
-for(const kind of ['grunt','fast','charger','spitter','leech','shellback','whisperer','carrier','jammer','brood','warden','choir','elder','phantom','hunter']){
+for(const kind of ['grunt','fast','charger','spitter','leech','shellback','whisperer','carrier','jammer','brood','warden','choir','elder','phantom','hunter','surgeon','shepherd']){
  assert.ok(run(`fieldGuide.enemies.some(entry=>entry.id===${JSON.stringify(kind)})`));
 }
 run(`
@@ -39,7 +39,7 @@ run(`
  for(const section of Object.keys(fieldGuide))openFieldGuide(section);
  runtime=undefined;
 `);
-assert.equal(run('guideCards.length'),25);
+assert.equal(run('guideCards.length'),27);
 assert.equal(run('guideCards.every(card=>card.title&&card.painted)'),true);
 assert.equal(run('guideCards.find(card=>card.id==="phantom").stroke'),'#c7ffe6');
 assert.equal(run('guideCards.find(card=>card.id==="hunter").stroke'),'#ffbc7f');
