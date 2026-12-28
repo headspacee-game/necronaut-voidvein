@@ -145,7 +145,7 @@ const check=document.createElement('label');check.innerHTML='<input type="checkb
 function back(from){if(from==='paused')pause();else menu()}
 function start(runMode,starter='rifle'){const progress=readLabProgress();useShipWorld(runMode==='ship',runMode==='ship'&&progress.unlocked);if(!shipWorld)setDeck(0);game={seamless:!!shipWorld,deck:0,mission:shipWorld?newEscapeMission():null,nickname:ranking.nick,p:{x:768,y:570,hp:100,dir:0,hit:0},enemies:[],shots:[],particles:[],flashes:[],impacts:[],blastId:0,t:0,spawn:.6,fire:0,kills:0,dealt:0,taken:0,shake:0,flash:0,xp:0,level:1,xpNeed:20,pickups:[],shotgun:0,disc:0,flame:0,blades:0,abyss:0,ready:{},effects:[],discs:[],rolls:3,rifle:1,coil:0,pulse:0,pulseCd:0,coilCd:0,speed:180,maxHp:100,upgradeCounts:{},rings:[],arcs:[],nav:null,sanity:100,maxSanity:100,accepted:false,depth:0,decay:0,ghosts:[],ghostAt:0,hunter:null,pool:null,nextPool:38,whisperAt:0,visions:[],visionCd:2,anomaly:null,nextAnomaly:15,anomalyCount:0,mutations:{},stabilizations:0,artifacts:{},artifactContainers:[],artifactReward:null,encounters:{next:0,seen:[],history:[],active:null,pending:null,fx:null},damageMult:1,cooldownMult:1,zoneSlow:1,minSanity:100,dashCd:0,dashLeft:0,dashDir:{x:1,y:0},moveDir:{x:1,y:0},dashActive:false,hostileShots:[],ishShotFx:[],acidPools:[],trails:[],firstCharger:false,firstSpitter:false};
  game.secretLabUnlocked=!!(shipWorld&&progress.unlocked);game.secretCard=false;game.secretLabDefeated=false;game.secretStarter=!!(shipWorld&&progress.cleared&&starter==='shotgun');if(game.secretStarter){game.rifle=0;game.shotgun=1} mode='playing';clearInput();musicTimer=0;visibleGame(true);updateHud();sfx('start');}
-function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+missionObjective(game)+'<br>'+(labHint(game)||escapeHint(game))+'</p>':'')+equipment(game)+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+(game.t>300?'<br>Угроза растёт: новые обычные враги крепче, волны чаще. Условия эвакуации прежние.':'')+(game.power?'<br>Реактор: '+powerModes[game.power].name+' · '+powerModes[game.power].desc:'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
+function pause(){if(!game)return;mode='paused';clearInput();visibleGame(false);html('<h2>Пауза</h2>'+(game.mission?'<p class="statNote">'+missionObjective(game)+'<br>'+(labHint(game)||escapeHint(game))+'</p>':'')+equipment(game)+(typeof missionRouteSummary==='function'?missionRouteSummary(game):'')+'<p class="statNote">Рассудок: '+sanityDisplay(game)+'<br>'+buildSummary(game)+(!game.accepted&&game.depth>=10?'<br>Зов Бездны · '+Math.floor(game.depth)+' / 60 с ниже 10 очков':'')+(game.t>300?'<br>Угроза растёт: новые обычные враги крепче, волны чаще. Условия эвакуации прежние.':'')+(game.power?'<br>Реактор: '+powerModes[game.power].name+' · '+powerModes[game.power].desc:'')+'<br>Мутации: '+mutationSummary(game)+(encounterStatus(game)?'<br>'+encounterStatus(game):'')+'</p>');btn('Продолжить',resume,true);btn('Управление',()=>controls('paused'));btn('Настройки',()=>options('paused'));window.necroShell?.mount(panel,true);btn('Главное меню',()=>{mode='confirm';html('<h2>Покинуть забег?</h2><p>Прогресс текущего забега будет потерян.</p>');btn('Покинуть',menu);btn('Отмена',pause,true)})}
 function resume(){mode='playing';clearInput();visibleGame(true)}
 function fmt(t){const n=Math.floor(t);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 // Prototype timings; the provisional 3:00 combat ramp is a minimum, not a deadline.
@@ -186,8 +186,9 @@ function escapeAvailable(g,phase){
  if(phase==='breach')return ['boss'];
  if(phase!=='systems')return [];
  const m=g.mission;
- return [...['relay1','relay2','relay3'].filter(id=>!m.relays[id]),...['pod1','pod2'].filter(id=>!m.pods[id]),
-  !m.med&&medWaveReady(m)?'med':null,!m.cargo?(m.carryingCell?'socket':'cargo'):null].filter(Boolean)
+ const ids=[...['relay1','relay2','relay3'].filter(id=>!m.relays[id]),...['pod1','pod2'].filter(id=>!m.pods[id]),
+  !m.med&&medWaveReady(m)?'med':null,!m.cargo?(m.carryingCell?'socket':'cargo'):null].filter(Boolean);
+ return typeof missionRouteAvailable==='function'?missionRouteAvailable(g,ids):ids
 }
 function escapeHud(g){
  const m=g.mission;if(!m)return '';
@@ -203,7 +204,7 @@ function escapeHud(g){
  const reactor=s.reactor?'Реактор ✓':m.reactorAt!==null?'Реактор '+Math.ceil(m.reactorAt-g.t)+' с':'Реактор'+(central?' ↑':'')+' реле '+relays+'/3';
  const med=m.med?'Медблок ✓':medWaveReady(m)?'Медблок: коды':pods<2?'Медблок'+(central?' ←':'')+' капсулы '+pods+'/2':'Медблок: враги '+(3-m.podDefeated)+(m.podQueue.length?' · ожидают '+m.podQueue.length:'');
  const cargo=m.cargo?'Питание ✓':m.carryingCell?'Ячейка → шлюз':'Грузовой'+(central?' →':'')+' ячейка';
- return reactor+' · '+med+' · '+cargo
+ return (typeof missionRouteLabel==='function'?[missionRouteLabel(g,'reactor',reactor),missionRouteLabel(g,'med',med),missionRouteLabel(g,'cargo',cargo)]:[reactor,med,cargo]).join(' · ')
 }
 function missionObjective(g){if(g.secretBoss?.hp>0&&typeof archonObjective==='function')return archonObjective(g,g.secretBoss);return escapeHud(g)+(g.secretLabDefeated?' · архив V-07':g.secretCard?' · пропуск V-07':'')}
 function compactMission(g){
@@ -218,7 +219,7 @@ function compactMission(g){
  const reactor=s.reactor?'Реактор ✓':m.reactorAt!==null?'Реактор '+Math.ceil(m.reactorAt-g.t)+' с':'Реле '+relays+'/3'+(central?' ↑':'');
  const med=m.med?'Мед ✓':medWaveReady(m)?'Мед: коды':pods<2?'Капсулы '+pods+'/2'+(central?' ←':''):'Мед: враги '+(3-m.podDefeated)+(m.podQueue.length?' (очередь '+m.podQueue.length+')':'');
  const cargo=m.cargo?'Питание ✓':m.carryingCell?'Ячейка → шлюз':'Ячейка'+(central?' →':'');
- return [reactor,med,cargo,g.secretLabDefeated?'Архив V-07':g.secretCard?'Пропуск V-07':''].filter(Boolean).join(' · ')
+ return [...(typeof missionRouteLabel==='function'?[missionRouteLabel(g,'reactor',reactor),missionRouteLabel(g,'med',med),missionRouteLabel(g,'cargo',cargo)]:[reactor,med,cargo]),g.secretLabDefeated?'Архив V-07':g.secretCard?'Пропуск V-07':''].filter(Boolean).join(' · ')
 }
 function compactMissionHint(g){
  if(g.secretBoss?.hp>0)return '';
@@ -226,6 +227,7 @@ function compactMissionHint(g){
  if(g.secretLabDefeated&&g.evoNotice?.until>g.t)return 'Вывезите архив V-07';
  if(g.secretLabUnlocked&&shipWorld?.lab&&dist(g.p,shipWorld.lab.entrance)<160)return 'V-07: шлюзы запрутся при пробуждении';
  if(!g.secretLabUnlocked&&shipWorld?.lab&&dist(g.p,shipWorld.lab.entrance)<160)return 'V-07: нужен пропуск';
+ if(typeof missionRouteHint==='function'&&missionRouteHint(g))return missionRouteHint(g);
  if(m.notice?.until>g.t&&escapePhase(g)==='systems')return '✓ '+m.notice.text;
  if(escapePhase(g)==='systems'&&g.deck===1&&!m.med)return medWaveReady(m)?'Заберите коды в консоли':Object.keys(m.pods).length<2?'Подойдите к капсулам':'Уничтожьте отмеченных врагов';
  if(escapePhase(g)==='systems'&&g.deck===2&&!escapeSystems(g).reactor)return m.reactorAt!==null?'Разогрев идёт в фоне':'Подойдите к реле';
@@ -248,6 +250,7 @@ function escapeHint(g){
  if(m.notice?.until>g.t)return '✓ '+m.notice.text;
  if(phase==='charging')return 'Можно собирать опыт, затем идите к прорыву';
  if(phase!=='systems')return '';
+ if(typeof missionRouteHint==='function'&&missionRouteHint(g))return missionRouteHint(g);
  if(m.carryingCell)return 'Доставьте ячейку к разъёму у южного шлюза (Центр)';
  if(g.deck===2&&!escapeSystems(g).reactor)return m.reactorAt!==null?'Реактор разогревается · выполняйте другие задачи':'Подойдите к оставшимся реле';
  if(g.deck===1&&!m.med)return medWaveReady(m)?'Подойдите к консоли и заберите коды':Object.keys(m.pods).length<2?'Подойдите к капсулам, затем уничтожьте отмеченных врагов':'Уничтожьте отмеченных заражённых'+(m.podQueue.length?' · освободите место для появления':'');
@@ -282,12 +285,14 @@ function stepEscape(g,dt){
  const m=g.mission;
  if(!m||m.escaped||mode!=='playing'||g.p.hp<=0)return;
  if(!m.reactorRewarded&&m.reactorAt!==null&&g.t>=m.reactorAt){
-  m.reactorRewarded=true;g.xp+=ESCAPE.taskXP;g.evoNotice={text:'Реактор готов · +25 XP',until:g.t+4};missionNotice(g,'Реактор готов · +25 XP');sfx('xp')
+  m.reactorRewarded=true;if(typeof missionRouteReactorReady==='function')missionRouteReactorReady(g);g.xp+=ESCAPE.taskXP;g.evoNotice={text:'Реактор готов · +25 XP',until:g.t+4};missionNotice(g,'Реактор готов · +25 XP');sfx('xp')
  }
  if(labProtected(g)||shipWorld?.lab?.locked){m.holding=null;m.hold=0;return}
+ if(typeof missionRouteTick==='function'){missionRouteTick(g);if(mode!=='playing')return}
  spawnPodWave(g);
  const phase=escapePhase(g),id=escapeAvailable(g,phase).find(key=>escapeInRange(g,key));
  if(!id||g.dashActive){m.holding=null;m.hold=0;return}
+ if(typeof missionRouteBeforeInteraction==='function'&&missionRouteBeforeInteraction(g,id))return;
  if(id==='exit'){
   if(m.holding!==id){m.holding=id;m.hold=0}
   m.hold+=dt;if(m.hold+1e-8<ESCAPE.extractHold)return;
@@ -308,7 +313,7 @@ function stepEscape(g,dt){
  }else if(id==='cargo'){
   m.carryingCell=true;message='Ячейка взята · отнесите к южному шлюзу'
  }else if(id==='socket'){
-  m.carryingCell=false;m.cargo=true;g.xp+=ESCAPE.taskXP;message='Питание шлюза восстановлено · +25 XP'
+  m.carryingCell=false;m.cargo=true;if(typeof missionRouteSocket==='function')missionRouteSocket(g);g.xp+=ESCAPE.taskXP;message='Питание шлюза восстановлено · +25 XP'
  }
  if(message){g.evoNotice={text:message,until:g.t+4};missionNotice(g,message);sfx('xp')}
 }
@@ -370,13 +375,13 @@ function renderScoreSave(record){
  retry.onclick=send;send()
 }
 function leaderboard(from){mode='leaderboard';visibleGame(false);html('<h2>Таблица лидеров</h2><p>Эвакуация всегда выше поражения. В каждой группе: устранения × 100 + секунды выживания + 1000 за победу.</p>');const table=document.createElement('div');table.className='leaderTable';panel.append(table);async function show(){table.textContent='Загрузка…';try{const rows=await ranking.get();table.replaceChildren();if(!rows.length){table.textContent='Пока нет рекордов. Станьте первым!';return}const head=document.createElement('div');head.className='leaderRow header';for(const label of ['№','Ник','Очки','Время']){const d=document.createElement('span');d.textContent=label;head.append(d)}table.append(head);rows.forEach((e,i)=>{const row=document.createElement('div');row.className='leaderRow';for(const v of [i+1,e.nickname+(e.won?' · Победа':' · Поражение'),e.score,fmt(e.seconds)]){const d=document.createElement('span');d.textContent=String(v);row.append(d)}table.append(row)})}catch{table.textContent='Таблица временно недоступна.'}}btn('Обновить',show);btn('Назад',()=>{if(from==='result'&&game?.resultRecord){showResult()}else menu()});show()}
-$('pause').onclick=pause;addEventListener('keydown',e=>{if((mode==='playing'||mode==='paused')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Escape'].includes(e.key))e.preventDefault();if(e.key==='Escape'&&!e.repeat){if(mode==='playing')pause();else if(mode==='paused')resume();else if(mode==='controls'||mode==='settings')back(returnMode);else if(mode==='fieldGuide'||mode==='briefing')menu();return}if(mode==='briefing')return;keys.add(e.code);if(mode==='playing'&&!e.repeat&&(e.code==='Space'||e.code==='ShiftLeft'||e.code==='ShiftRight')){e.preventDefault();triggerDash()}});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{if(mode==='playing')pause();clearInput()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pause();gameAudio.visible(document.hidden)});
+$('pause').onclick=pause;addEventListener('keydown',e=>{if((mode==='playing'||mode==='paused')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Escape'].includes(e.key))e.preventDefault();if(e.key==='Escape'&&!e.repeat){if(mode==='playing')pause();else if(mode==='paused')resume();else if(mode==='controls'||mode==='settings')back(returnMode);else if(mode==='fieldGuide'||mode==='briefing')menu();else if(mode==='missionChoice'&&typeof missionRouteDismissChoice==='function')missionRouteDismissChoice();return}if(mode==='briefing')return;keys.add(e.code);if(mode==='playing'&&!e.repeat&&(e.code==='Space'||e.code==='ShiftLeft'||e.code==='ShiftRight')){e.preventDefault();triggerDash()}});addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{if(mode==='playing')pause();clearInput()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pause();gameAudio.visible(document.hidden)});
 function inputDir(){return {x:(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,y:(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+joy.y}}
 function triggerDash(){if(mode!=='playing'||!game||game.dashCd>0)return false;let g=game,dir=inputDir(),m=Math.hypot(dir.x,dir.y);g.dashDir=m>.1?{x:dir.x/m,y:dir.y/m}:{...g.moveDir};g.dashCd=hasArtifact(g,"dashCoil")?2.5:3;g.mutantDashRefunded=false;g.dashLeft=.18;g.dashAt=g.t;g.dashEnd=g.t+.18;g.dashActive=true;sfx('dash');updateHud();return true}
 $('dash').addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){e.preventDefault();triggerDash()}});
 $('dash').onclick=()=>triggerDash();
 function dashMove(g,dt){const p=g.p;g.dashActive=g.dashLeft>0;if(!g.dashActive)return false;const t=Math.min(dt,g.dashLeft),ease=u=>u-.7*Math.sin(2*Math.PI*u)/(2*Math.PI),d=129.6*(ease(1-(g.dashLeft-t)/.18)-ease(1-g.dashLeft/.18)),n=Math.max(1,Math.ceil(d/6));for(let i=0;i<n;i++){let nx=p.x+g.dashDir.x*d/n,ny=p.y+g.dashDir.y*d/n;if(blocked(nx,ny,R)){g.dashLeft=0;g.dashEnd=g.t;break}p.x=nx;p.y=ny;const prev=g.trails.at(-1);if(!prev||dist(prev,p)>7)g.trails.push({x:nx,y:ny,life:.22,a:Math.atan2(g.dashDir.y,g.dashDir.x)})}g.dashLeft=Math.max(0,g.dashLeft-t);return true}
-function hurt(amount){const g=game,p=g.p;if(p.hp<=0||p.hit>0||g.dashActive)return false;let damage=Math.min(p.hp,Math.ceil(amount*(g.sanity<=0?1.5:1)*(g.power==='shield'?.75:1)));p.hp-=damage;g.taken+=damage;if(typeof recordHurtFeedback==='function')recordHurtFeedback(g,damage);setSanity(g,g.sanity-9);p.hit=.65;g.shake=.18;g.flash=.15;sfx('hurt');return true}
+function hurt(amount){const g=game,p=g.p;if(p.hp<=0||p.hit>0||g.dashActive)return false;let damage=Math.min(p.hp,Math.ceil(amount*(g.sanity<=0?1.5:1)*(g.power==='shield'?.75:1)));p.hp-=damage;g.taken+=damage;if(typeof recordHurtFeedback==='function')recordHurtFeedback(g,damage);setSanity(g,g.sanity-9);if(typeof missionRouteHurt==='function')missionRouteHurt(g);p.hit=.65;g.shake=.18;g.flash=.15;sfx('hurt');return true}
 function stickMove(e){const dx=e.clientX-joy.ox,dy=e.clientY-joy.oy,len=Math.hypot(dx,dy),m=stick.offsetWidth*.32;joy.x=dx/Math.max(m,len);joy.y=dy/Math.max(m,len);thumb.style.transform='translate(calc(-50% + '+joy.x*m+'px),calc(-50% + '+joy.y*m+'px))'}
 function showDashMark(e){const marker=$('dashMarker'),r=$('app').getBoundingClientRect();marker.hidden=false;marker.style.left=(e.clientX-r.left)+'px';marker.style.top=(e.clientY-r.top)+'px';marker.className='';void marker.offsetWidth;marker.className='dashPulse'}
 $('dashMarker').addEventListener('animationend',()=>{$('dashMarker').hidden=true});
@@ -774,7 +779,7 @@ function damageEnemy(e,amount,kind='rifle',angle=null,blast=null){
  const color=armored?'#a4c6d6':({shotgun:'#e5ad68',coil:'#8eeaf0',pulse:'#a3ede0',flame:'#ff9355',abyss:'#c3a3db',lash:'#dab0e7',disc:'#9ce3cf',blades:'#dbdec2'})[kind]||'#d0e9d8';
  if(g.impacts.length<128)g.impacts.push({x:e.x,y:e.y-(e.elder?5:10),angle,kind,color,at:g.t,life:kind==='flame'?.24:['rifle','shotgun','disc'].includes(kind)?.30:.19,damage:dmg,killed:e.hp===0,armored});
  if(e.lastImpactSound==null||g.t-e.lastImpactSound>.06){sfx('impact');e.lastImpactSound=g.t}
- burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(e.secretBoss){defeatSecretBoss(g,e);return}if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}g.kills++;mutantDashRefund(g,kind);if(e.missionPod){if(g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else if(!e.lateElder)g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:enemyCrystalValue(e,g)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
+ burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(e.secretBoss){defeatSecretBoss(g,e);return}if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}g.kills++;const routeKill=typeof missionRouteKilled==='function'&&missionRouteKilled(g,e,kind);mutantDashRefund(g,kind);if(e.missionPod){if(!routeKill&&g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else if(!e.lateElder)g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:enemyCrystalValue(e,g)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
 const upgrades=[
 {id:'rifle',name:'Рельсовая винтовка',desc:g=>'Базовый урон выстрела +5',apply:g=>g.rifle++},
 {id:'speed',name:'Сапоги контрабандиста',desc:g=>'Скорость передвижения +15',apply:g=>g.speed+=15},
@@ -2068,6 +2073,7 @@ function drawEncounterObject(g){
 }
 function escapeObjectState(g,id,phase){
  const m=g.mission,q=escapeSites[id];
+ const routeState=typeof missionRouteVisualState==='function'?missionRouteVisualState(g,id):null;if(routeState)return routeState;
  if(q.type==='switch')return m.relays[id]?'done':'ready';
  if(q.type==='pod')return m.pods[id]?'done':'ready';
  if(id==='med')return m.med?'done':medWaveReady(m)?'ready':'locked';
@@ -2129,12 +2135,14 @@ function drawCellShape(x,y,c){
 }
 function drawMissionCarrier(g){
  if(!g.mission)return;
+ if(typeof drawMissionAlternativeCarry==='function')drawMissionAlternativeCarry(g);
  for(const e of g.enemies)if(e.missionPod&&e.hp>0&&visibleRect(e.x-28,e.y-80,e.x+28,e.y+15)){const y=e.y-70;rect(e.x-5,y-2,10,4,'#0b2924');rect(e.x-4,y-4,8,2,'#96e4cc');rect(e.x-2,y+2,4,2,'#96e4cc')}
  if(g.mission.carryingCell){const x=g.p.x+24,y=g.p.y-23;ctx.save();drawCellShape(x,y,'#ecc875');ctx.restore()}
 }
 function drawEscapeSites(g){
  if(!g.mission)return;
  const phase=escapePhase(g);
+ if(typeof drawMissionAlternatives==='function')drawMissionAlternatives(g);
  for(const id of Object.keys(escapeSites)){
   const q=escapePoint(id),{x,y,r}=q;
   if(!visibleRect(x-r,y-r-90,x+r,y+r))continue;
