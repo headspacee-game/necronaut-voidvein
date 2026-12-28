@@ -7,7 +7,7 @@ if(specialEnemyAtlas)specialEnemyAtlas.src='hostile-special-vfx.png?v=190d166hos
 const specialEnemyCrops=Array.from({length:18},()=>[6,6,116,116]);
 const legacyEnemyAtlas=typeof Image==='function'?new Image():null;
 if(legacyEnemyAtlas)legacyEnemyAtlas.src='enemy-special-vfx.png?v=190d154dev129';
-const SPECIAL_ENEMY_FX={leech:{row:0,life:.70},whisperer:{row:1,life:.78},decoy:{row:1,life:.36},shellTrail:{row:2,life:.39},shellImpact:{row:2,life:.55},jammer:{row:3,life:.72},warden:{row:4,life:.80},choir:{row:5,life:.80}};
+const SPECIAL_ENEMY_FX={acidImpact:{row:0,life:.42},leech:{row:0,life:.70},whisperer:{row:1,life:.78},decoy:{row:1,life:.36},shellTrail:{row:2,life:.39},shellImpact:{row:2,life:.55},jammer:{row:3,life:.72},warden:{row:4,life:.80},choir:{row:5,life:.80}};
 const specialSightCache=new WeakMap();
 function specialEnemyArtReady(){return !!(specialEnemyAtlas?.complete&&specialEnemyAtlas.naturalWidth===384&&specialEnemyAtlas.naturalHeight===768)}
 function specialEnemyFxRecord(g,kind,q,contact=null){
@@ -80,6 +80,8 @@ function drawSpecialArea(q,g){
 function drawSpecialEnemyGround(g){
  if(!specialEnemyArtReady())return;
  for(const q of g.specialEnemyFx??[]){const age=g.t-q.at;if(age<0||age>=q.life)continue;
+  if(typeof drawOrdinarySpecialArea==='function'&&drawOrdinarySpecialArea(q,g))continue;
+  if(q.kind==='acidImpact')continue;
   if(q.kind==='shellTrail'){
    const f=1-age/q.life;specialEnemyStamp(2,age<.08?1:2,q.x,q.y,q.a,age<.08?44:42,f*(age<.08?.76:.52));continue
   }
@@ -111,12 +113,14 @@ function drawSpecialEnemyAir(g){
  }
  for(const e of g.enemies){if(e.hp<=0||e.kind!=='shellback'||e.state!=='charge')continue;
   const a=e.attackDir??e.dir??0,x=e.x+Math.cos(a)*(e.r*.82),y=e.y+Math.sin(a)*(e.r*.82)-8;
+  if(typeof drawOrdinaryMotionBody==='function'&&drawOrdinaryMotionBody(e,g.t,x,y,a))continue;
   // Chitin wave is attached to the committed front; rear and recover weakness
   // remain untouched. Existing windup and guard rendering stay active.
   specialEnemyStamp(2,1,x,y,a,50,.98);
   specialEnemyStamp(2,0,x-Math.cos(a)*13,y-Math.sin(a)*13,a,34,.70);
  }
  for(const q of g.specialEnemyFx??[]){if(!q.contact)continue;const age=g.t-q.at;if(age<0||age>.35||q.kind==='decoy')continue;
+  if(typeof drawOrdinaryAreaContact==='function'&&drawOrdinaryAreaContact(q,g))continue;
   const f=1-age/.35,a=Math.atan2(q.contact.y-q.y,q.contact.x-q.x);
   if(q.kind==='leech'&&age<.30){
    // A successful drain traces the actual committed contact, rather than a
@@ -133,6 +137,7 @@ function drawSpecialEnemyAir(g){
 // Read-only hostile projectile and body-local effects. Elder/Archon paths are excluded.
 function drawGeneratedHostileShot(b,a,t){
  if(typeof miniMotionChoirShot==='function'&&miniMotionChoirShot(b,a,t))return true;
+ if(typeof drawOrdinaryAcidShot==='function'&&drawOrdinaryAcidShot(b,a,t))return true;
  if(b.ishBoss||b.secretBoss||!specialEnemyArtReady()||!['acid','void'].includes(b.kind))return false;
  const row=b.kind==='acid'?0:5,dx=Math.cos(a),dy=Math.sin(a),y=b.y-13;
  specialEnemyStamp(row,2,b.x-dx*13,y-dy*13,a,20,.48);
@@ -140,6 +145,8 @@ function drawGeneratedHostileShot(b,a,t){
  return true
 }
 function drawGeneratedEnemyBody(e,t,x,y,a){
+ if(e.kind==='shellback'&&e.state==='charge'&&typeof ordinaryMotionReady==='function'&&ordinaryMotionReady('shellback'))return true;
+ if(typeof drawOrdinaryMotionBody==='function'&&drawOrdinaryMotionBody(e,t,x,y,a))return true;
  if(e.elder||e.mini||e.secretBoss||e.archonNode||!specialEnemyArtReady()||!['charger','spitter','shellback'].includes(e.special))return false;
  const row=e.special==='spitter'?0:2,wind=e.state==='windup',charge=e.state==='charge',age=t-(e.attackAt??-10);
  if(wind){

@@ -98,12 +98,14 @@ function organicCircleWarning(anchor,x,y,r,f,kind,los=2,fake=false){
  const progress=clamp(f,0,1),reduced=typeof feedbackReducedMotion==='function'&&feedbackReducedMotion();
  ctx.save();
  if(fake){
+  if(typeof drawOrdinaryMotionCircle==='function'&&drawOrdinaryMotionCircle(kind,x,y,r,progress,true)){ctx.restore();return true}
   // Decoys never display a bright perimeter or the true filled hazard texture.
   for(let i=0;i<5;i++){const a=i*Math.PI*2/5+.3,rad=r*(.30+.13*Math.sin(i*3));organicCue(kind,x+Math.cos(a)*rad,y+Math.sin(a)*rad,a,26,.17+.08*progress)}
   ctx.restore();return true
  }
  const q=organicWarningSnapshot(anchor,x,y,r,los);ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();
  if(typeof specialEnemySight==='function'){const spans=specialEnemySight(q);if(spans){ctx.beginPath();for(const box of spans)ctx.rect(...box);ctx.clip()}}
+ if(typeof drawOrdinaryMotionCircle==='function'&&drawOrdinaryMotionCircle(kind,x,y,r,progress,false)){ctx.restore();return true}
  organicDangerWash(kind,x-r,y-r,r*2,r*2,progress);
  organicWarningTerrain(kind,x-r,y-r,r*2,r*2,progress);
  // A textured pressure band, clipped inside the actual radius, uses overlapping
@@ -118,7 +120,7 @@ function organicCircleWarning(anchor,x,y,r,f,kind,los=2,fake=false){
  // Interior branching anticipation makes the exact hazard feel organic; edge remains readable.
  for(let arm=0;arm<5;arm++){const a=arm*Math.PI*2/5+.31,d=r*(.48+.11*Math.sin(arm*3.9));organicCue(kind,x+Math.cos(a)*d,y+Math.sin(a)*d,a,Math.min(49,r*.62),.38+.35*progress)}
  organicDangerOrigin(kind,x,y,0,Math.min(68,r*.84),progress);
- ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);organicDangerBoundary(kind,progress);ctx.restore();return true
+ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(kind==='warden'||kind==='choir')organicDangerBoundary(kind,progress);ctx.restore();return true
 }
 // Caller may already clip a capsule or a sector. In local lane coordinates,
 // the same ground texture remains visible from the first moment of windup.
@@ -138,12 +140,12 @@ function organicWarningLanePattern(reach,r,f,kind){
 function drawOrganicEnemyLane(reach,r,f,kind,swept=false){
  if(!organicWarningReady()||reach<0||(!swept&&reach===0))return false;
  organicLaneShape(reach,r,swept);
- ctx.clip();organicDangerWash(kind,swept?-r:0,-r,reach+(swept?2*r:0),r*2,f);organicWarningLanePattern(reach,r,f,kind);
+ ctx.clip();if(typeof drawOrdinaryMotionLane==='function'&&drawOrdinaryMotionLane(reach,r,f,kind,swept))return true;organicDangerWash(kind,swept?-r:0,-r,reach+(swept?2*r:0),r*2,f);organicWarningLanePattern(reach,r,f,kind);
  if(swept){
   const progress=clamp(f,0,1);organicWarningTerrain(kind,-r,-r,r,r*2,progress,true);organicWarningTerrain(kind,reach,-r,r,r*2,progress,true);
   for(const [x,base] of [[0,Math.PI],[reach,0]])for(let i=-1;i<=1;i++){const a=base+i*Math.PI/3,rad=Math.max(0,r-7);organicCue(kind,x+Math.cos(a)*rad,Math.sin(a)*rad,a,32,.54+.40*progress)}
  }
- organicLaneShape(reach,r,swept);organicDangerBoundary(kind,f);
+ organicLaneShape(reach,r,swept);if(kind==='warden'||kind==='choir')organicDangerBoundary(kind,f);
  return true
 }
 function drawOrganicMeleeWarning(e,m,q,f){
@@ -159,7 +161,7 @@ function drawOrganicMeleeWarning(e,m,q,f){
   if(q.half<Math.PI)for(const a of [start,start+total])for(const fraction of [.28,.58,.82])organicCue(kind,m.x+Math.cos(a)*reach*fraction,m.y+Math.sin(a)*reach*fraction,a,29,.38+.29*f);
   organicDangerOrigin(kind,m.x+Math.cos(m.a)*reach*.40,m.y+Math.sin(m.a)*reach*.40,m.a,Math.min(50,reach),f)
  }
- meleeShape(e,m,q);organicDangerBoundary(kind,f);ctx.restore();return true
+ meleeShape(e,m,q);ctx.restore();return true
 }
 function drawOrganicBestiaryWarning(e,g){
  if(!organicWarningReady())return false;

@@ -334,6 +334,7 @@ function enemyChargeBody(e,t){
  const wind=e.state==='windup',charge=e.state==='charge',recent=t-(e.attackAt??-10)<.23;
  if(e.elder||!e.special||(!wind&&!charge&&!recent))return;
  if(e.kind==='leech'||e.kind==='whisperer'){
+  if(typeof drawOrdinaryAreaBody==='function'&&drawOrdinaryAreaBody(e,t))return;
   if(wind){
    const f=clamp(1-e.wind/(e.windTotal||1),0,1),leech=e.kind==='leech',pal=leech?'venom':'shard',y=e.y-(leech?19:34);
    fxSprite('spark',e.x,y,2.4+f*2,0,pal,1);
