@@ -89,6 +89,7 @@ function basicEnemyGait(state,o,t,moving,stride){
 class Ship extends Phaser.Scene {
  preload(){
 
+  bridgeKit.load(this);
   voyageArt.load(this);
   this.load.image('walk','walk.webp');
   this.load.spritesheet('jammer','jammer.webp',{frameWidth:128,frameHeight:128});
@@ -391,12 +392,31 @@ class Ship extends Phaser.Scene {
   room(game?.t??this.clock);
   if(!game)return;
   const p=game.p,t=game.t;
+  bridgeKit.ground(this,shipWorld);
   voyageArt.ground(this);
   pixelAnomaly(game.anomaly,t);
   if(typeof drawMindSurfaceMarks==='function')drawMindSurfaceMarks(game);
   ctx.imageSmoothingEnabled=false;
+  // One cached penumbra per scene, scaled to the physical footprint.
+  if(!this.contact){
+   const tile=this.contact=document.createElement('canvas');tile.width=96;tile.height=48;
+   const pen=tile.getContext('2d');pen.scale(2,1);
+   const shade=pen.createRadialGradient(24,24,0,24,24,24);
+   shade.addColorStop(0,'#06090caa');shade.addColorStop(.52,'#080d117a');
+   shade.addColorStop(.82,'#080d1128');shade.addColorStop(1,'#080d1100');
+   pen.fillStyle=shade;pen.fillRect(0,0,48,48)
+  }
   for(const o of fixtures){
-   ctx.fillStyle='#070c0dab';ctx.beginPath();ctx.ellipse(o.x+9,o.y+o.r*.35,o.r*1.21,o.r*.5,0,0,7);ctx.fill();
+   const r=o.r;
+   if(!visibleRect(o.x-r*3,o.y-r*3,o.x+r*3,o.y+r*3))continue;
+   ctx.drawImage(this.contact,o.x-1.23*r,o.y-.12*r,2.65*r,1.08*r);
+   if(shipWorld&&settings.quality!=='low'){
+    const deck=shipWorld.zone(o.x,o.y);
+    const color=['#74a4b9','#74b4ac','#ba8049','#a58b60'][deck];
+    const warm=deck===2&&o.r===84;
+    const on=warm&&game.mission?.reactorAt!=null&&game.t>=game.mission.reactorAt;
+    tileLight(o.x,o.y-r*.22,r*2.7,color,on ? .16 : .078)
+   }
    if(o.k===0&&!(shipWorld&&typeof shipArtFloorReady==='function'&&shipArtFloorReady()))tileLight(o.x,o.y+6,90,'#406f51',.35)
   }
   for(const [o,s] of this.units){

@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const html=fs.readFileSync('web/index.html','utf8'),sw=fs.readFileSync('web/sw.js','utf8'),game=fs.readFileSync('web/game.js','utf8');
 const version=JSON.parse(fs.readFileSync('package.json','utf8')).version,lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
-assert.equal(version,'0.35.0-dev.1');assert.equal(lock.version,version);assert.equal(lock.packages[''].version,version);assert.match(game,/0\.35\.0-dev\.1\s+·\s+СЕКТОР 07/);assert.match(sw,/necronaut-shell-035/);
+assert.equal(version,'0.35.0');assert.equal(lock.version,version);assert.equal(lock.packages[''].version,version);assert.match(game,/0\.35\.0\s+·\s+СЕКТОР 07/);assert.match(sw,/necronaut-shell-035/);
 const refs=Array.from(html.matchAll(/(?:src|href)="([^\"]+)"/g),m=>m[1].replace(/^\//,''));const cached=Array.from(sw.matchAll(/'\/([^']+)'/g),m=>m[1]);
 for(const ref of refs){assert.ok(cached.includes(ref),`uncached HTML reference ${ref}`);assert.ok(fs.existsSync('web/'+ref.split('?')[0]),ref)}
 for(const ref of cached)assert.ok(fs.existsSync('web/'+ref.split('?')[0]),ref);
