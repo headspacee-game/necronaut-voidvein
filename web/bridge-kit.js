@@ -38,7 +38,7 @@ const bridgeKit=(()=>{
   const occupied=(x,y)=>polygons.some(p=>inside(p,x,y));
   const result=[];
   // Cut wall strips at every boundary of the union, including overlapped mouths.
-  for(const area of [world.rooms[0],...world.halls]){
+  for(const area of [world.rooms[0],...world.halls,...(world.labUnlocked?[world.lab.room]:[])]){
    const p=area.outline;
    for(let i=0;i<p.length;i++){
     const [x,y]=p[i],[X,Y]=p[(i+1)%p.length],vertical=x===X;
@@ -67,7 +67,8 @@ const bridgeKit=(()=>{
       for(let j=0;j<count;j++){
        const center=begin+(j+.5)*span/count,outer=edge+side*depth/2;
        const cell=j===0||j===count-1?11:[10,9,10,8,9][j%5];
-       result.push({cell,x:vertical?outer:center,y:vertical?center:outer,w:span/count,h:depth,angle:vertical?-side*Math.PI/2:side>0?Math.PI:0})
+       const lab=area===world.lab.room;
+       result.push({lab,cell:lab?[8,8,9,10,11,10][j%6]:cell,x:vertical?outer:center,y:vertical?center:outer,w:span/count,h:depth,angle:vertical?-side*Math.PI/2:side>0?Math.PI:0})
       }
      }
      begin=u;side=next
@@ -82,13 +83,17 @@ const bridgeKit=(()=>{
   if(image.width!==512)return;
   if(!cached.has(world))cached.set(world,build(world));
   ctx.save();ctx.imageSmoothingEnabled=false;
-  function stamp(cell,x,y,w,h,angle,alpha,crop=0){
+  const freight=scene.textures.exists('freight')?scene.textures.get('freight').getSourceImage():null;
+  function stamp(cell,x,y,w,h,angle,alpha,crop=0,sheet=image){
    if(!visibleRect(x-150,y-150,x+150,y+150))return;
    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=alpha;
-   ctx.drawImage(image,cell%4*128+5+crop,Math.floor(cell/4)*128+6,118-crop*2,116,-w/2,-h/2,w,h);
+   ctx.drawImage(sheet,cell%4*128+5+crop,Math.floor(cell/4)*128+6,118-crop*2,116,-w/2,-h/2,w,h);
    ctx.restore()
   }
-  for(const q of cached.get(world))stamp(q.cell,q.x,q.y,q.w,q.h,q.angle,.75);
+  for(const q of cached.get(world)){
+   if(q.lab&&!freight)continue;
+   stamp(q.cell,q.x,q.y,q.w,q.h,q.angle,q.lab?.55:.75,0,q.lab?freight:image)
+  }
   // A continuous cable bed joins the three desks, with short feeds to the wall.
   const half=Math.PI/2;
   for(const [x,y,len] of [[342,246,108],[425,226,68],[513,228,72],[1210,231,78],[1302,239,94],[257,794,92],[1110,793,92]]){

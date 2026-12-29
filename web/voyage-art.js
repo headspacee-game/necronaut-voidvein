@@ -23,6 +23,7 @@ const voyageArt=(()=>{
   const seq=loops[row];return row*4+seq[Math.floor((t+offset)/cadence[row])%seq.length]
  }
  function load(scene){
+  scene.load.spritesheet('freight','freight.png?v=034',{frameWidth:128,frameHeight:128});
   for(const key of ['systems','system-cycles'])scene.load.spritesheet(key,key+'.png?v=033',{frameWidth:128,frameHeight:128});
   for(const key of [...suits,'deck-traces'])scene.load.image(key,key+'.png?v=025art');
   for(const key of ['deck-stations','deck-cycles'])scene.load.spritesheet(key,key+'.png?v=025art',{frameWidth:128,frameHeight:128})
@@ -76,6 +77,11 @@ const voyageArt=(()=>{
   if(deck===0&&typeof bridgeKit!=='undefined'){
    const sprite=bridgeKit.station(scene,o,i);
    if(sprite)return sprite
+  }
+  if(deck===3&&i>=0&&scene.textures.exists('freight')){
+   const [cell,w,h]=[[0,115,105],[1,105,99],[2,124,122],[3,102,92],[4,124,134],[5,143,108],[6,95,78]][i];
+   return scene.add.image(o.x,o.y+o.r*.48,'freight',cell)
+    .setOrigin(.5,1).setDisplaySize(w,h).setDepth(o.y+1)
   }
   const device=equipment[deck]?.[i];
   if(device&&scene.textures.exists('systems')&&scene.textures.exists('system-cycles')){
@@ -137,7 +143,21 @@ const voyageArt=(()=>{
     ctx.globalAlpha=alpha;
     ctx.drawImage(sheet,cell%4*128,Math.floor(cell/4)*128,128,128,o.x+x-w/2,o.y+y-h/2,w,h)
    }
-   if(id===3)for(let k=0;k<8;k++)stamp(12,277+k*137,605,144,106,.67);
+   if(id===3&&scene.textures.exists('freight')){
+    const freight=scene.textures.get('freight').getSourceImage();
+    const tile=(cell,x,y,w,h,angle=0)=>{
+     ctx.save();ctx.translate(o.x+x,o.y+y);ctx.rotate(angle);ctx.globalAlpha=.48;
+     ctx.drawImage(freight,cell%4*128+5,Math.floor(cell/4)*128+4,118,120,-w/2,-h/2,w,h);
+     ctx.restore()
+    };
+    // Two recessed spurs connect the winch, trolley, sling and loading lane.
+    for(let k=0;k<8;k++)tile(7,315+94*k,610,95,32);
+    for(let k=0;k<3;k++)tile(7,1026,365+98*k,99,32,Math.PI/2);
+    for(const x of [402,520])tile(7,x,658,97,32,Math.PI/2);
+    for(const x of [402,520,1026])tile(15,x,610,36,36);
+    for(const x of [344,589,813])tile(14,x,610,61,34);
+    for(const x of [455,565,1145,1260])tile(15,x,x<800?274:771,41,86,Math.PI/2)
+   }
    if(equipment[id]&&systems)services(id,o);
    for(const a of traces[id])stamp(...a)
   }

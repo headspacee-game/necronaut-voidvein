@@ -30,7 +30,7 @@ const assets=[];
 run('voyageArt').load({load:{image:(k,p)=>assets.push(p),spritesheet:(k,p)=>assets.push(p)}});
 const sw=read('sw.js'),html=read('index.html');
 assert.ok(html.indexOf('voyage-art.js?')>=0&&html.indexOf('voyage-art.js?')<html.indexOf('ship.js?'));
-assert.equal(assets.length,8);
+assert.equal(assets.length,9);
 for(const p of assets){
  assert.ok(sw.includes('/'+p));
  const b=fs.readFileSync('web/'+p.split('?')[0]);
@@ -47,13 +47,14 @@ for(const o of world.fixtures){
  assert.equal(s.x,o.x);assert.equal(s.y,o.y+o.r*.48);assert.equal(s.z,o.y+1);
  assert.ok(world.blocked(o.x,o.y,15))
 }
-assert.equal(stations.filter(s=>s.instrument!=null).length,2);
+assert.equal(stations.filter(s=>s.instrument!=null).length,1);
 for(const s of stations.filter(s=>s.instrument!=null)){
  const cycle=new Set();
  for(let i=0;i<80;i++){art.advance(s,i/10);cycle.add(s.frame.name);const f=s.frame.name;art.advance(s,i/10);assert.equal(s.frame.name,f)}
  assert.equal(cycle.size,4);assert.ok([...cycle].every(n=>Math.floor(n/4)===s.instrument))
 }
 assert.equal(art.station(scene,{x:450,y:1425,r:40}),undefined);
+assert.deepEqual(stations.slice(-7).map(s=>[s.key,s.frame.name]),[0,1,2,3,4,5,6].map(i=>['freight',i]));
 const lit=stations.filter(s=>s.systemRow!=null);
 assert.deepEqual(lit.map(s=>s.systemRow),[0,1,3,2]);
 for(const s of lit){
