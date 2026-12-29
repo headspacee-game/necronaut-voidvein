@@ -4,18 +4,22 @@ const src=fs.readFileSync('tests/mission-alternatives-smoke.cjs','utf8');
 const helpers=src.slice(src.indexOf("for(const f of"),src.indexOf("yes('(()=>{quietRoutes"));
 new Function('require',pre+helpers+String.raw`
 run(fs.readFileSync('web/living-ship.js','utf8'));
+run(fs.readFileSync('web/mission-hud.js','utf8'));
 const orders=[['reactor','med','cargo'],['reactor','cargo','med'],['med','reactor','cargo'],['med','cargo','reactor'],['cargo','reactor','med'],['cargo','med','reactor']];
 for(const order of orders)for(let mask=0;mask<8;mask++){
  run('quietRoutes()');
  for(const k of order){
   const before=run('game.xp');run((mask&(1<<['reactor','med','cargo'].indexOf(k))?'alternateRoute':'standardRoute')+'('+JSON.stringify(k)+')');
   run('livingShip.step(game)');
+  const task=run('missionUI.rows(game)').find(row=>row.key===k);
+  assert.equal(task.alt,!!(mask&(1<<['reactor','med','cargo'].indexOf(k))));
+  assert.ok(task.done&&task.value==='✓');
   assert.equal(run('game.mission.routes.'+k+'.device'),2*['reactor','med','cargo'].indexOf(k)+Number(!!(mask&(1<<['reactor','med','cargo'].indexOf(k)))));
   assert.equal(run('game.xp')-before,25,k+' '+mask+' '+order);
   yes('game.pickups.length===0');
  }
  yes('Object.values(escapeSystems(game)).every(Boolean)&&game.xp===75&&!game.boss');
- run('game.t=181;visit(escapePoint("boss"))');yes('game.boss?.hp===2300&&liveElders(game).length===1');
+ run('game.t=181;visit(escapePoint("boss"))');assert.equal(run('missionUI.destination(game)'),'Иш-Ваал');yes('game.boss?.hp===2300&&liveElders(game).length===1');
  run('visit(escapePoint("exit"));stepEscape(game,3)');yes('!game.mission.escaped&&!game.resultRecord');
  run('game.boss.hp=1;damageEnemy(game.boss,20);visit(escapePoint("exit"));stepEscape(game,2.4)');yes('game.mission.escaped&&game.resultRecord.won');
 }
@@ -49,7 +53,7 @@ action().listeners.click();yes('shipWorld.zone(game.p.x,game.p.y)===0&&game.miss
 run('quietRoutes();standardRoute("cargo");at(livingShip.site(4));globalThis.guard=enemy("grunt",{x:920,y:635});guard.missionPod=true;game.enemies=[guard];livingShip.step(game)');assert.ok(action().disabled);
 run('quietRoutes();alternateRoute("cargo");at(livingShip.site(5));globalThis.runner=enemy("charger",{x:920,y:635});runner.state="charge";game.enemies=[runner];livingShip.step(game)');assert.ok(action().disabled);
 const sw=fs.readFileSync('web/sw.js','utf8');
-for(const a of ['living-ship.js','living-stations.png'])assert.ok(sw.includes('/'+a+'?v=027'));
+for(const a of ['living-ship.js','living-stations.png'])assert.ok(sw.includes('/'+a+(a.endsWith('.js')?'?v=036':'?v=027')));
 assert.equal(fs.readFileSync('web/living-stations.png').readUInt32BE(16),512);
 console.log('Living ship actions, re-entry, shared charge, costs, cancel, stale, reset, boss exclusion and PWA passed');
 `)(require);

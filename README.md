@@ -1,6 +1,10 @@
-# NECRONAUT: VOIDVEIN — v0.35.0
+# NECRONAUT: VOIDVEIN — v0.36.0
 
 [Играть на GitHub Pages](https://headspacee-game.github.io/necronaut-voidvein/)
+
+## 0.36.0
+
+- Прогресс заданий виден в HUD. Журнал открывается касанием счётчиков, клавишей J или через паузу.
 
 ## 0.35.0
 
@@ -14,7 +18,7 @@
 - `worker/index.js` — серверная логика (Cloudflare Worker ES module).
 - `drizzle/` — SQL-схема таблицы лидеров без пользовательских записей.
 - `scripts/build-worker.mjs` — сборка Worker с игровыми ресурсами.
-- `tests/` — 65 проверочных наборов, включая диагностические.
+- `tests/` — 66 проверочных наборов, включая диагностические.
 - `qa/` и `REQUIREMENTS*.md` — QA-документация, аудит, баг-репорты и требования.
 
 ## Происхождение

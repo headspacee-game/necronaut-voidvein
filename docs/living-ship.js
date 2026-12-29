@@ -136,9 +136,10 @@ const livingShip=(()=>{
     const pulse=missionRouteReduced?.matches?0:Math.sin(g.t*2.3);
     stamp(id%2?13:12,q,80+u*52,46+u*26,u*(alive?.48:.14),33);
     stamp(alive?id:id+6,q,72,76,(.45+.55*u)*(alive?1:.5),16);
+    if(typeof missionUI!=='undefined')missionUI.mark(q,74,r.spent?5:alive?15:4,'Использовать станцию',alive&&!r.away&&missionRouteInRange(g,q));
     if(alive){
      stamp(id%2?13:12,q,47,45,.16+.08*pulse,-10);
-     ctx.globalAlpha=1;missionRouteMarker(sites[id][3]+' · 1',q.x,q.y-72,id%2?'#e4b5cd':'#abd9ec')
+     ctx.globalAlpha=1;if(typeof missionUI==='undefined')missionRouteMarker(sites[id][3]+' · 1',q.x,q.y-72,id%2?'#e4b5cd':'#abd9ec')
     }
     const age=g.t-r.usedAt;
     if(age<.75)stamp(id===4?15:14,q,70+age*60,74+age*70,1-age/.75,10)

@@ -47,7 +47,7 @@ for(let i=0;i<12;i++){
  assert.ok(r.w>0&&r.h>0&&r.x+r.w<=(i%3+1)*128&&r.y+r.h<=(Math.floor(i/3)+1)*128);
 }
 const html=fs.readFileSync('web/index.html','utf8'),sw=fs.readFileSync('web/sw.js','utf8');
-for(const [p,v] of [['deck-art.js','025art'],['room.js','190d161dev133'],['ship-floor.png','190d137shipart'],['ship-props.png','190d137shipart']]){
+for(const [p,v] of [['deck-art.js','025art'],['room.js','036'],['ship-floor.png','190d137shipart'],['ship-props.png','190d137shipart']]){
  assert.ok(html.includes(p+'?v='+v));assert.ok(sw.includes('/'+p+'?v='+v))
 }
 // Review regression: the old decorative centers remain traversable, and

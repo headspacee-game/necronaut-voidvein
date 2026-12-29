@@ -82,12 +82,14 @@ const echoVault=(()=>{
   ctx.save();ctx.imageSmoothingEnabled=false;
   if(!foreground){
   stamp(e?.state==='open'?1:0,box,73,-15);
-  missionRouteMarker(e?.state==='open'?'Забрать запись':'Чёрный ящик',box.x,box.y-61,'#ffdc8d');
+  if(typeof missionUI!=='undefined')missionUI.mark(box,65,e?.state==='hunt'?4:8,e?.state==='open'?'Забрать запись':'Изучить ящик',e?.state!=='hunt'&&!g.echoAway&&missionRouteInRange(g,box));
+  else missionRouteMarker(e?.state==='open'?'Забрать запись':'Чёрный ящик',box.x,box.y-61,'#ffdc8d');
   if(e?.state==='hunt'){
    forks.forEach((q,i)=>{
     const done=e.mask&(1<<i);
     stamp(done?3:2,q,76,-21);
-    missionRouteMarker(done?'Снят':'Под удар',q.x,q.y-90,done?'#aacbbc':'#ffce83')
+    if(typeof missionUI!=='undefined')missionUI.mark(q,90,done?5:15);
+    else missionRouteMarker(done?'Снят':'Под удар',q.x,q.y-90,done?'#aacbbc':'#ffce83')
    });
   }
   }else if(e?.state==='hunt'){

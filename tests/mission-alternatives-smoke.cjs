@@ -37,7 +37,7 @@ run('game.t+=15;setSanity(game,100);game.p.hit=0;hurt(10)');yes('game.dashCd===0
 run('quietRoutes();game.dashActive=true;at(missionRoutePoint("med"));game.dashActive=true;stepEscape(game,.025)');yes('mode==="playing"&&!game.mission.routes.med.choice');
 run('quietRoutes();chooseRoute(missionRoutePoint("cargo"),"upgrade mutation missionRouteAlternative");for(let i=0;i<30;i++)game.enemies.push({hp:100,x:game.p.x+300,y:game.p.y+300,r:15});globalThis.pending=game.mission.routes.cargo.queue.length;stepEscape(game,.025)');yes('game.mission.routes.cargo.queue.length===pending');
 run('game.enemies=game.enemies.filter(e=>e.missionRoute);for(let i=0;i<8;i++){visit(missionRoutePoint("cargo"));killTagged("cargo")}');yes('game.mission.routes.cargo.stage==="pickup"');
-const png=fs.readFileSync('web/objective-alternatives.png');assert.equal(png.readUInt32BE(16),480);assert.equal(png.readUInt32BE(20),480);for(const p of ['web/index.html','web/sw.js'])assert.ok(fs.readFileSync(p,'utf8').includes('mission-alternatives.js?v=027')&&fs.readFileSync(p,'utf8').includes('objective-alternatives.png?v=021routes'));
+const png=fs.readFileSync('web/objective-alternatives.png');assert.equal(png.readUInt32BE(16),480);assert.equal(png.readUInt32BE(20),480);for(const p of ['web/index.html','web/sw.js'])assert.ok(fs.readFileSync(p,'utf8').includes('mission-alternatives.js?v=036')&&fs.readFileSync(p,'utf8').includes('objective-alternatives.png?v=021routes'));
 
 console.log('Explicit choice, dismiss/rearm, stale click, pause, real effects and cooldown, spawn cap, asset and reachability passed');
 // Integrated protection against double credit across routes, new branches,

@@ -589,9 +589,15 @@ function drawShipFeatures(g){
    tileLight(q.x,q.y,75,c,.48);
    if(g.stationHold>0){rect(q.x-30,q.y+31,60,5,'#102122');rect(q.x-30,q.y+31,60*Math.min(1,g.stationHold/.75),5,c)}
   }
+  if(typeof missionUI!=='undefined'&&g.mission){
+   const locked=shipWorld&&!deckUnlocked(g,layoutIndex);
+   const icon=state.used?5:locked?4:q.kind==='med'?9:q.kind==='power'?0:10;
+   missionUI.mark(q,54,icon,'Останьтесь у станции',!state.used&&!locked&&dist(q,g.p)<50&&g.t>=(g.stationReady||0))
+  }else{
   const label=state.used?'ИСПОЛЬЗОВАНО':(shipWorld&&!deckUnlocked(g,layoutIndex))?deckRequirement(layoutIndex):dist(q,g.p)<155?q.label:q.kind==='med'?'МЕДСТАНЦИЯ':q.kind==='power'?'ТЕРМИНАЛ':'ТАЙНИК';
   ctx.fillStyle='#0d1518ee';ctx.fillRect(q.x-ctx.measureText(label).width/2-8,q.y-50,ctx.measureText(label).width+16,22);
   ctx.fillStyle=c;ctx.fillText(label,q.x,q.y-39);
+  }
  }
  drawShipHazard(g.shipEvent,g.t);
  ctx.restore()

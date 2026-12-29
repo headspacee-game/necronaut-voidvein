@@ -184,10 +184,14 @@ function drawMissionAlternatives(g){
    const phase=ended||r.stage==='warming'||r.stage==='pickup'?2:active&&r.stage!=='available'?1:0;
    const breath=phase===1&&key!=='cargo'&&!missionRouteReduced?.matches?1+.035*Math.sin(g.t*4):1;
    missionRouteStamp(a.row,phase,q.x,q.y,a.size,r.choice==='standard'?.45:1,breath);
-   if(!r.choice||active&&!ended){const status=!r.choice?' · выбор':r.stage==='combat'?' · бой':r.stage==='warming'?' · запуск':r.stage==='carrying'?' · взят':'';missionRouteMarker(a.label+status,q.x,q.y-a.size*.82,active?'#e4b7a0':'#b5e3c9')}
+   if(typeof missionUI!=='undefined'){
+    const ready=!r.choice||active&&(r.stage==='available'||key==='reactor'&&r.carried>0);
+    const icon=ended?5:r.choice==='standard'?4:r.stage==='warming'?12:!r.choice?3:[14,14,10][a.row];
+    missionUI.mark(q,a.size*.82,icon,r.carried?'Передать осколки':'Выбрать маршрут',ready&&!r.dismissed&&missionRouteInRange(g,q))
+   }else if(!r.choice||active&&!ended){const status=!r.choice?' · выбор':r.stage==='combat'?' · бой':r.stage==='warming'?' · запуск':r.stage==='carrying'?' · взят':'';missionRouteMarker(a.label+status,q.x,q.y-a.size*.82,active?'#e4b7a0':'#b5e3c9')}
   }
-  if(key==='reactor'&&r.stage==='combat')for(const f of r.fragments){if(!visibleRect(f.x-20,f.y-30,f.x+20,f.y+20))continue;fxSprite('shard',f.x,f.y-12,3,Math.sin(g.t*3)*.2,'venom');missionRouteMarker('Осколок',f.x,f.y-32,'#d7b1e6')}
-  if(key==='cargo'&&r.stage==='pickup'){const p=worldPoint(3,ROUTE_CARGO_PICKUP);if(visibleRect(p.x-45,p.y-80,p.x+45,p.y+25)){missionRouteStamp(2,2,p.x,p.y,72);missionRouteMarker('Резервная ячейка',p.x,p.y-65,'#efcb8c')}}
+  if(key==='reactor'&&r.stage==='combat')for(const f of r.fragments){if(!visibleRect(f.x-20,f.y-30,f.x+20,f.y+20))continue;fxSprite('shard',f.x,f.y-12,3,Math.sin(g.t*3)*.2,'venom');typeof missionUI!=='undefined'?missionUI.mark(f,34,14,'Взять осколок',dist(g.p,f)<=34&&clearPath(g.p,f,2)):missionRouteMarker('Осколок',f.x,f.y-32,'#d7b1e6')}
+  if(key==='cargo'&&r.stage==='pickup'){const p=worldPoint(3,ROUTE_CARGO_PICKUP);if(visibleRect(p.x-45,p.y-80,p.x+45,p.y+25)){missionRouteStamp(2,2,p.x,p.y,72);typeof missionUI!=='undefined'?missionUI.mark(p,66,2,'Взять резерв',missionRouteInRange(g,p)):missionRouteMarker('Резервная ячейка',p.x,p.y-65,'#efcb8c')}}
  }
 }
 function drawMissionAlternativeCarry(g){

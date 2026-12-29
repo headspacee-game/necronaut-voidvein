@@ -259,6 +259,7 @@ class Ship extends Phaser.Scene {
   refreshGuideSprites();
   this.layer(-10010,()=>{this.floor()});
   this.layer(-10005,()=>{if(game)drawGround()});
+  this.layer(1819,()=>{if(game&&typeof missionUI!=='undefined')missionUI.draw(game)});
   this.layer(1820,()=>{if(game)this.air()});
   this.layer(1830,()=>{if(game)screenEffects();else {ctx.fillStyle='#03090786';ctx.fillRect(0,0,vw,vh)}},true);
   fit()
