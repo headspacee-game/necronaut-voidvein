@@ -2,6 +2,12 @@
 // A display-only atlas layer. All placement is relative to the authored world,
 // never to the current camera or the last deck the player visited.
 const voyageArt=(()=>{
+ let systems;
+ // Physical index in decks[].fixtures. Width, height and optional lighting strip.
+ const equipment={
+  1:[[0,82,121,0],[2,88,96],[4,78,91],[1,91,130,1],[3,86,85,3],[5,102,108]],
+  2:[[8,108,112],[9,104,106],[10,182,164,2],[11,115,126],[12,102,96]]
+ };
  const suits=['suit-tech','suit-hybrid','suit-infected'];
  const props=[
   [0,1,3,16,2,0,0],
@@ -17,6 +23,7 @@ const voyageArt=(()=>{
   const seq=loops[row];return row*4+seq[Math.floor((t+offset)/cadence[row])%seq.length]
  }
  function load(scene){
+  for(const key of ['systems','system-cycles'])scene.load.spritesheet(key,key+'.png?v=033',{frameWidth:128,frameHeight:128});
   for(const key of [...suits,'deck-traces'])scene.load.image(key,key+'.png?v=025art');
   for(const key of ['deck-stations','deck-cycles'])scene.load.spritesheet(key,key+'.png?v=025art',{frameWidth:128,frameHeight:128})
  }
@@ -25,7 +32,16 @@ const voyageArt=(()=>{
   const name=activeBuild(g).split(' ')[0];
   return ({'Некронавт':suits[0],'Гибрид':suits[1],'Мутант':suits[2]})[name]||null
  }
+ function lid(done,locked){
+  if(!systems)return false;
+  ctx.save();
+  if(locked)ctx.globalAlpha*=.46;
+  ctx.drawImage(systems,done?384:256,128,128,128,-23,-53,46,74);
+  ctx.restore();
+  return true
+ }
  function prepare(scene){
+  systems=scene.textures.exists('systems')?scene.textures.get('systems').getSourceImage():null;
   for(const suit of suits){
    if(!scene.textures.exists(suit))continue;
    const source=scene.textures.get(suit).getSourceImage();
@@ -61,6 +77,14 @@ const voyageArt=(()=>{
    const sprite=bridgeKit.station(scene,o,i);
    if(sprite)return sprite
   }
+  const device=equipment[deck]?.[i];
+  if(device&&scene.textures.exists('systems')&&scene.textures.exists('system-cycles')){
+   const [id,w,h,row]=device,lit=row!=null;
+   const sprite=scene.add.image(o.x,o.y+o.r*.48,lit?'system-cycles':'systems',lit?row*4:id)
+    .setOrigin(.5,1).setDisplaySize(w,h).setDepth(o.y+1);
+   if(lit)sprite.systemRow=row;
+   return sprite
+  }
   const cell=props[deck][i];if(cell==null)return;
   const animated=cell>=16,key=animated?'deck-cycles':'deck-stations';
   if(!scene.textures.exists(key))return;
@@ -70,8 +94,17 @@ const voyageArt=(()=>{
   if(animated)s.instrument=cell-16;
   return s
  }
- function advance(s,t){
+ function advance(s,t,mission=typeof game!=='undefined'?game?.mission:null){
   if(s.bridgeCell!=null)return bridgeKit.animate(s,t);
+  if(s.systemRow!=null&&s.visible){
+   const row=s.systemRow,step=reduced?.matches?0:Math.floor(t/.56+row);
+   // Reserve distinct fuel-window frames for dormant, warming and online.
+   const at=mission?.reactorAt;
+   const fuel=at==null?0:t<at?1:2+step%2;
+   const next=row*4+(row===2?fuel:[0,1,2,3,2,1][step%6]);
+   if(s.frame.name!==next)s.setFrame(next);
+   return
+  }
   if(s.instrument==null||!s.visible)return;
   const next=frame(s.instrument,reduced?.matches?0:t);
   if(s.frame.name!==next)s.setFrame(next)
@@ -105,18 +138,47 @@ const voyageArt=(()=>{
     ctx.drawImage(sheet,cell%4*128,Math.floor(cell/4)*128,128,128,o.x+x-w/2,o.y+y-h/2,w,h)
    }
    if(id===3)for(let k=0;k<8;k++)stamp(12,277+k*137,605,144,106,.67);
-   if(id===2){
-    // Flush service runs from the manifold to each relay.
-    for(const [x,y,length] of [[443,384,2],[773,382,2],[1080,397,3],[481,411,3]]){
-     ctx.save();ctx.translate(o.x+x,o.y+y);ctx.rotate(Math.PI/2);
-     ctx.globalAlpha=.54;
-     for(let j=0;j<length;j++)ctx.drawImage(sheet,128,256,128,128,j*86-45,-34,100,68);
-     ctx.restore()
-    }
-   }
+   if(equipment[id]&&systems)services(id,o);
    for(const a of traces[id])stamp(...a)
   }
   ctx.restore()
  }
- return {props,traces,load,prepare,dress,station,advance,ground,frame,costume}
+ // Recessed service runs. Segment ends sit under a fixture or a flat socket.
+ const runs={
+  1:[
+   [[285,300],[285,231],[1022,231],[1022,342],[1030,410],[1030,454]],
+   [[632,231],[632,352],[640,421],[640,467]],
+   [[290,745],[386,745],[386,802],[1168,802],[1168,747]],
+   [[285,300],[233,300],[233,745],[290,745]]
+  ],
+  2:[
+   [[482,312],[590,312],[954,312],[1100,312]],
+   [[440,510],[440,312],[482,312]],
+   [[440,551],[440,699],[475,699]],
+   [[768,510],[768,312]],
+   [[954,327],[1040,327],[1040,700]],
+   [[475,699],[475,751],[1040,751],[1040,700]]
+  ]
+ };
+ function services(id,o){
+  const w=id===1?19:24;
+  ctx.save();
+  ctx.translate(o.x,o.y);
+  for(const path of runs[id]){
+   for(let j=1;j<path.length;j++){
+    const [x,y]=path[j-1],[X,Y]=path[j],len=Math.hypot(X-x,Y-y),n=Math.ceil(len/60);
+    ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(x-X,Y-y));
+    ctx.globalAlpha=.54;
+    for(let i=0;i<n;i++)ctx.drawImage(systems,id*128+3,392,122,110,-w/2,i*len/n,w,len/n+1);
+    ctx.restore()
+   }
+   ctx.globalAlpha=.64;
+   for(let j=1;j<path.length-1;j++){
+    const [x,y]=path[j];
+    ctx.drawImage(systems,384,384,128,128,x-15,y-15,30,30)
+   }
+  }
+  ctx.restore()
+ }
+ return {lid,props,traces,load,prepare,dress,station,advance,ground,frame,costume}
 })();
