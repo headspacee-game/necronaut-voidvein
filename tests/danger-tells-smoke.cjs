@@ -14,7 +14,7 @@ run("t.kind='whisperer';t.mirages=[{x:700,y:570,r:65,fake:true}];sample()");
 yes('samples.length===1&&samples[0][3]===2');
 run("t.mirages[0].fake=false;sample()");
 yes('samples.length>1');
-run('game.enemies=[];const b=makeElder();game.enemies.push(b);b.lanes=[bossBeam({x:768,y:535},-Math.PI/2,24,500,1)];sample()');
+run('game.enemies=[];const b=makeElder();game.enemies.push(b);b.lanes=[bossBeam({x:340,y:460},-Math.PI/2,24,500,1)];sample()');
 yes('b.lanes[0].length<200&&samples.slice(0,-1).every(([x,y])=>beamHit(b.lanes[0],{x,y}))');
 run('useShipWorld(true,true);Object.assign(game.p,shipWorld.lab.center);sample()');
 yes('!dangerTells.priority(game)&&samples.length===0');

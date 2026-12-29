@@ -4,8 +4,8 @@
 const voyageArt=(()=>{
  const suits=['suit-tech','suit-hybrid','suit-infected'];
  const props=[
-  [1,2,3,16,1,0,3],
-  [17,7,5,4,6,5],
+  [0,1,3,16,2,0,0],
+  [17,5,6,4,6,7],
   [18,10,9,11,8],
   [12,14,13,12,14,15,19]
  ];
@@ -74,10 +74,10 @@ const voyageArt=(()=>{
  // From an abandoned chart and boots to a broken capsule, a scorched relay
  // and a torn shipment. Only flat, translucent debris on traversable floor.
  const traces=[
-  [[1,672,410,83],[2,559,465,99],[3,355,735,104],[0,1090,742,103],[2,455,566,74],[0,407,360,87]],
-  [[4,409,533,124],[5,426,727,91],[3,357,565,117],[6,299,588,130],[7,518,449,70],[5,1064,740,106],[2,598,393,94]],
-  [[8,1104,681,172],[9,540,713,138],[10,998,671,106],[8,648,373,117],[11,532,296,105],[9,968,460,100]],
-  [[13,381,704,120],[14,650,686,78],[15,1081,760,85],[6,1197,710,115],[0,1014,373,107],[14,578,405,78]]
+  [[1,435,340,86],[2,420,345,88],[0,278,738,110],[3,340,764,86],[0,1164,292,97],[2,1100,740,92]],
+  [[5,634,407,83],[5,1021,400,83],[3,1027,438,63],[4,346,703,108],[7,1200,727,121],[6,1110,722,101],[2,836,337,74]],
+  [[9,382,320,115],[9,690,316,110],[9,787,316,115],[9,1034,326,118],[9,1110,697,114],[8,1086,684,139],[10,464,680,90],[11,887,442,90]],
+  [[14,459,635,95],[15,572,708,83],[13,1221,709,135],[6,1278,697,104],[14,1065,374,88],[15,502,373,80]]
  ];
  function ground(scene){
   if(!shipWorld||!scene.textures.exists('deck-traces'))return;
@@ -99,10 +99,19 @@ const voyageArt=(()=>{
     ctx.globalAlpha=alpha;
     ctx.drawImage(sheet,cell%4*128,Math.floor(cell/4)*128,128,128,o.x+x-w/2,o.y+y-h/2,w,h)
    }
-   if(id===3)for(let k=0;k<8;k++)stamp(12,284+k*137,596,144,106,.67);
+   if(id===3)for(let k=0;k<8;k++)stamp(12,277+k*137,605,144,106,.67);
+   if(id===2){
+    // Flush service runs from the manifold to each relay.
+    for(const [x,y,length] of [[443,384,2],[773,382,2],[1080,397,3],[481,411,3]]){
+     ctx.save();ctx.translate(o.x+x,o.y+y);ctx.rotate(Math.PI/2);
+     ctx.globalAlpha=.54;
+     for(let j=0;j<length;j++)ctx.drawImage(sheet,128,256,128,128,j*86-45,-34,100,68);
+     ctx.restore()
+    }
+   }
    for(const a of traces[id])stamp(...a)
   }
   ctx.restore()
  }
- return {load,prepare,dress,station,advance,ground,frame,costume}
+ return {props,traces,load,prepare,dress,station,advance,ground,frame,costume}
 })();

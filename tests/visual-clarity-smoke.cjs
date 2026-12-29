@@ -1,12 +1,12 @@
 'use strict';
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const pre=fs.readFileSync('tests/lab-isolation-smoke.cjs','utf8').split("const LAB=run")[0];
-// Actual engine and known Astra console geometry, not an invented path.
+// Actual engine and known airlock console geometry, not an invented path.
 new Function('require',pre+String.raw`
-run('start("ship");game.rifle=0;game.spawn=Infinity;game.nextPool=Infinity;game.nextAnomaly=Infinity;game.coil=1;game.t=48;Object.assign(game.p,{x:768,y:530});globalThis.a=enemy("grunt",{x:681,y:384});globalThis.b=enemy("grunt",{x:855,y:384});Object.assign(a,{x:681,y:384,hp:300});Object.assign(b,{x:855,y:384,hp:300})');
+run('start("ship");game.rifle=0;game.spawn=Infinity;game.nextPool=Infinity;game.nextAnomaly=Infinity;game.coil=1;game.t=48;Object.assign(game.p,{x:1110,y:611});globalThis.a=enemy("grunt",{x:1023,y:757});globalThis.b=enemy("grunt",{x:1197,y:757});Object.assign(a,{x:1023,y:757,hp:300});Object.assign(b,{x:1197,y:757,hp:300})');
 assert.ok(run('clearPath(game.p,a,2)&&clearPath(game.p,b,2)&&!clearPath(a,b,2)'));
 run('step(.025)');assert.ok(run('a.hp===282&&b.hp===282&&game.arcs.length===2&&game.arcs.every(a=>a.tx!==a.x&&clearPath(a,{x:a.tx,y:a.ty},2))'));assert.ok(run('game.arcs.every(a=>a.x===game.p.x&&a.y===game.p.y)'));
-run('start("ship");game.rifle=0;Object.assign(game.p,{x:768,y:530});globalThis.a=enemy("grunt",{x:681,y:384});globalThis.b=enemy("grunt",{x:855,y:384});Object.assign(a,{x:681,y:384,hp:300});Object.assign(b,{x:855,y:384,hp:300});choosePower(game,"discharge");powerStep(game)');
+run('start("ship");game.rifle=0;Object.assign(game.p,{x:1110,y:611});globalThis.a=enemy("grunt",{x:1023,y:757});globalThis.b=enemy("grunt",{x:1197,y:757});Object.assign(a,{x:1023,y:757,hp:300});Object.assign(b,{x:1197,y:757,hp:300});choosePower(game,"discharge");powerStep(game)');
 assert.ok(run('a.hp===190&&b.hp===190&&game.rings.length===1&&game.rings[0].hits.length===2&&game.rings[0].life===.45'));assert.ok(run('game.rings[0].hits.every(q=>clearPath(game.rings[0],q,2))'));run('powerStep(game)');assert.ok(run('a.hp===190&&b.hp===190&&game.rings.length===1'));
 `)(require);
 const stamps=[],stack=[],marks=[],p={data:new Uint8ClampedArray(512*128*4)};for(let cell=0;cell<4;cell++)for(let y=16;y<112;y++)for(let x=16;x<112;x++)p.data[(y*512+cell*128+x)*4+3]=255;

@@ -55,7 +55,7 @@ for(const s of stations.filter(s=>s.instrument!=null)){
 }
 assert.equal(art.station(scene,{x:450,y:1425,r:40}),undefined);
 let stamps=0;env.visibleRect=()=>true;
-env.ctx={save(){},restore(){},drawImage(img,sx,sy,sw,sh,x,y,w,h){
+env.ctx={translate(){},rotate(){},save(){},restore(){},drawImage(img,sx,sy,sw,sh,x,y,w,h){
  assert.ok(this.globalAlpha<.7);assert.ok(!world.lab.overlaps(x+w/2,y+h/2,w/2));stamps++
 }};
 art.ground(scene);assert.ok(stamps>=30);assert.equal(JSON.stringify(world.fixtures),before);
