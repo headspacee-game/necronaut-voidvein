@@ -89,6 +89,7 @@ function basicEnemyGait(state,o,t,moving,stride){
 class Ship extends Phaser.Scene {
  preload(){
 
+  bridgeKit.load(this);
   voyageArt.load(this);
   this.load.image('walk','walk.webp');
   this.load.spritesheet('jammer','jammer.webp',{frameWidth:128,frameHeight:128});
@@ -391,6 +392,7 @@ class Ship extends Phaser.Scene {
   room(game?.t??this.clock);
   if(!game)return;
   const p=game.p,t=game.t;
+  bridgeKit.ground(this,shipWorld);
   voyageArt.ground(this);
   pixelAnomaly(game.anomaly,t);
   if(typeof drawMindSurfaceMarks==='function')drawMindSurfaceMarks(game);

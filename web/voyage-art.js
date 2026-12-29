@@ -57,6 +57,10 @@ const voyageArt=(()=>{
   const deck=shipWorld.zone(o.x,o.y),origin=shipWorld.origins[deck];
   if(!origin)return;
   const i=decks[deck].fixtures.findIndex(q=>q.x+origin.x===o.x&&q.y+origin.y===o.y);
+  if(deck===0&&typeof bridgeKit!=='undefined'){
+   const sprite=bridgeKit.station(scene,o,i);
+   if(sprite)return sprite
+  }
   const cell=props[deck][i];if(cell==null)return;
   const animated=cell>=16,key=animated?'deck-cycles':'deck-stations';
   if(!scene.textures.exists(key))return;
@@ -67,6 +71,7 @@ const voyageArt=(()=>{
   return s
  }
  function advance(s,t){
+  if(s.bridgeCell!=null)return bridgeKit.animate(s,t);
   if(s.instrument==null||!s.visible)return;
   const next=frame(s.instrument,reduced?.matches?0:t);
   if(s.frame.name!==next)s.setFrame(next)

@@ -74,6 +74,7 @@ assert.match(fs.readFileSync('web/sw.js','utf8'),/jammer\.webp/);
 console.log('Jammer: unique spawn, tougher HP, charge, damage, slow, dash, walls, range, stun, stagger, non-stacking, boss phase, reset and sprite cache passed');
 // Verify actual Phaser pose selection through the scene method, without a browser.
 env.Phaser={Scene:class{}};
+vm.runInContext(fs.readFileSync('web/bridge-kit.js','utf8'),env);
 vm.runInContext(fs.readFileSync('web/voyage-art.js','utf8'),env);
 vm.runInContext(fs.readFileSync('web/ship.js','utf8').split('runtime=new Phaser.Game')[0],env);
 run('globalThis.scene=new Ship();globalThis.frames=[];scene.load={image(){},spritesheet(k,path,opt){frames.push([k,path,opt.frameWidth,opt.frameHeight])}};scene.preload()');
