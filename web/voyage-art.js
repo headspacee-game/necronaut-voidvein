@@ -79,7 +79,7 @@ const voyageArt=(()=>{
    if(sprite)return sprite
   }
   if(deck===3&&i>=0&&scene.textures.exists('freight')){
-   const [cell,w,h]=[[0,115,105],[1,105,99],[2,124,122],[3,102,92],[4,124,134],[5,143,108],[6,95,78]][i];
+   const [cell,w,h]=[[0,115,105],[1,105,99],[2,116,117],[3,99,89],[4,124,134],[5,143,108],[6,95,78]][i];
    return scene.add.image(o.x,o.y+o.r*.48,'freight',cell)
     .setOrigin(.5,1).setDisplaySize(w,h).setDepth(o.y+1)
   }
@@ -121,7 +121,7 @@ const voyageArt=(()=>{
   [[1,435,340,86],[2,420,345,88],[0,278,738,110],[3,340,764,86],[0,1164,292,97],[2,1100,740,92]],
   [[5,634,407,83],[5,1021,400,83],[3,1027,438,63],[4,346,703,108],[7,1200,727,121],[6,1110,722,101],[2,836,337,74]],
   [[9,382,320,115],[9,690,316,110],[9,787,316,115],[9,1034,326,118],[9,1110,697,114],[8,1086,684,139],[10,464,680,90],[11,887,442,90]],
-  [[14,459,635,95],[15,572,708,83],[13,1221,709,135],[6,1278,697,104],[14,1065,374,88],[15,502,373,80]]
+  [[14,459,675,81],[15,572,708,78],[13,1221,709,135],[6,1278,697,104],[14,1065,374,74]]
  ];
  function ground(scene){
   if(!shipWorld||!scene.textures.exists('deck-traces'))return;
@@ -151,6 +151,8 @@ const voyageArt=(()=>{
      ctx.restore()
     };
     // Two recessed spurs connect the winch, trolley, sling and loading lane.
+    // Worn lashing strip under the two clean racks, away from the pickup.
+    tile(7,510,338,204,21);
     for(let k=0;k<8;k++)tile(7,315+94*k,610,95,32);
     for(let k=0;k<3;k++)tile(7,1026,365+98*k,99,32,Math.PI/2);
     for(const x of [402,520])tile(7,x,658,97,32,Math.PI/2);

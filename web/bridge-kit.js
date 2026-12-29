@@ -38,7 +38,7 @@ const bridgeKit=(()=>{
   const occupied=(x,y)=>polygons.some(p=>inside(p,x,y));
   const result=[];
   // Cut wall strips at every boundary of the union, including overlapped mouths.
-  for(const area of [world.rooms[0],...world.halls,...(world.labUnlocked?[world.lab.room]:[])]){
+  for(const area of [...world.rooms,...world.halls,...(world.labUnlocked?[world.lab.room]:[])]){
    const p=area.outline;
    for(let i=0;i<p.length;i++){
     const [x,y]=p[i],[X,Y]=p[(i+1)%p.length],vertical=x===X;
@@ -47,7 +47,8 @@ const bridgeKit=(()=>{
     const edge=vertical?x:y;
     if(area.id===0&&y>=807&&Y>=807&&Math.min(x,X)<580)continue;
     const filled=(u,v)=>vertical?occupied(v,u):occupied(u,v);
-    const depth=area.id===0?54:42;
+    const deck=area.id>0;
+    const depth=deck?(!vertical&&X>x?69:36):area.id===0?54:42;
     const cuts=[...new Set(polygons.flat().map(q=>q[vertical?0:1]))];
     let begin=start,side=0;
     for(let u=start;u<=start+length;u+=3){
@@ -68,7 +69,8 @@ const bridgeKit=(()=>{
        const center=begin+(j+.5)*span/count,outer=edge+side*depth/2;
        const cell=j===0||j===count-1?11:[10,9,10,8,9][j%5];
        const lab=area===world.lab.room;
-       result.push({lab,cell:lab?[8,8,9,10,11,10][j%6]:cell,x:vertical?outer:center,y:vertical?center:outer,w:span/count,h:depth,angle:vertical?-side*Math.PI/2:side>0?Math.PI:0})
+       const plate=lab?[8,8,9,10,11,10][j%6]:deck?(j%4===0?13:12):cell;
+       result.push({lab,deck,cell:plate,x:vertical?outer:center,y:vertical?center:outer,w:span/count,h:depth,angle:vertical?-side*Math.PI/2:side>0?Math.PI:0})
       }
      }
      begin=u;side=next
@@ -91,8 +93,9 @@ const bridgeKit=(()=>{
    ctx.restore()
   }
   for(const q of cached.get(world)){
-   if(q.lab&&!freight)continue;
-   stamp(q.cell,q.x,q.y,q.w,q.h,q.angle,q.lab?.55:.75,0,q.lab?freight:image)
+   const industrial=q.lab||q.deck;
+   if(industrial&&!freight)continue;
+   stamp(q.cell,q.x,q.y,q.w,q.h,q.angle,q.lab ? .55 : q.deck ? .86 : .75,0,industrial?freight:image)
   }
   // A continuous cable bed joins the three desks, with short feeds to the wall.
   const half=Math.PI/2;

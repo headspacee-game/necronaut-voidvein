@@ -9,15 +9,16 @@ for(const file of ['ship-world.js','bridge-kit.js','voyage-art.js'])evaluate(rea
 const art=evaluate('bridgeKit');
 const atlas=fs.readFileSync('web/bridge-kit.png');
 assert.deepEqual([atlas.readUInt32BE(16),atlas.readUInt32BE(20),atlas[25]],[512,768,6]);
-for(const path of ['bridge-kit.js?v=034','bridge-kit.png?v=032','freight.png?v=034'])assert.ok(read('sw.js').includes('/'+path));
-assert.ok(read('index.html').includes('bridge-kit.js?v=034'));
+for(const path of ['bridge-kit.js?v=035','bridge-kit.png?v=032','freight.png?v=034'])assert.ok(read('sw.js').includes('/'+path));
+assert.ok(read('index.html').includes('bridge-kit.js?v=035'));
 const scene={textures:{exists:()=>true},add:{image(x,y,key,frame){
  return {x,y,key,frame:{name:frame},visible:true,setFrame(n){this.frame.name=n},setOrigin(){return this},setDisplaySize(){return this},setDepth(z){this.z=z;return this}}
 }}};
 for(const unlocked of [false,true]){
  const world=env.shipWorld=evaluate('createShipWorld(decks,'+unlocked+')');
  const walls=art.build(world);
- assert.ok(walls.length>100);assert.equal(walls.some(q=>q.lab),unlocked);
+ assert.ok(walls.filter(q=>q.deck).length>80);
+ assert.ok(walls.every(q=>!q.deck||q.cell===12||q.cell===13));assert.equal(walls.some(q=>q.lab),unlocked);
  for(const q of walls){
   // Sample the entire bitmap footprint, including both ends at every mouth.
   const vertical=Math.abs(Math.sin(q.angle))>.5;
