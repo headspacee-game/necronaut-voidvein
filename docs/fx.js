@@ -186,7 +186,7 @@ function projectiles(){
  for(const b of g.hostileShots){if(b.ishBoss&&typeof drawIshVaalProjectile==='function'&&drawIshVaalProjectile(b,g.t))continue;let a=Math.atan2(b.vy,b.vx);if(!b.ishBoss&&typeof drawGeneratedHostileShot==='function'&&drawGeneratedHostileShot(b,a,g.t))continue;const pal=b.kind==='acid'?'acid':b.kind==='void'?'shard':'spit';fxSprite('spit',b.x,b.y-13,3,a,pal);fxSprite('smoke',b.x-Math.cos(a)*12,b.y-13-Math.sin(a)*12,1.6,a,pal,.55)}
  if(typeof drawIshVaalShotImpacts==='function')drawIshVaalShotImpacts(g,g.t);
  if(typeof miniMotionDrawShotContacts==='function')miniMotionDrawShotContacts(g);
- drawExtras(g);
+ if(typeof dangerTells!=='undefined'&&dangerTells.priority(g)){ctx.save();ctx.globalAlpha*=.58;drawExtras(g);ctx.restore()}else drawExtras(g);
  for(const b of g.shots){
   if(typeof drawNewBullet==='function'&&drawNewBullet(b,g))continue;
   const a=Math.atan2(b.vy,b.vx),key=b.pellet?(b.pierce?'bone':'pellet'):(b.pierce?'voidrail':'rail');
