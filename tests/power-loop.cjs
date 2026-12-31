@@ -1,0 +1,40 @@
+'use strict';
+const fs=require('node:fs');
+const pre=fs.readFileSync('tests/lab-isolation-smoke.cjs','utf8').split('const LAB=run')[0];
+new Function('require',pre+String.raw`
+run(fs.readFileSync('web/power-loop.js','utf8'));
+const yes=s=>assert.equal(run(s),true,s);
+run("globalThis.begin=()=>{start('ship');game.enemies=[];game.t=1};begin();globalThis.one=()=>enemy('grunt',{x:game.p.x+310,y:game.p.y})");
+run('globalThis.unit=one();globalThis.budget=enemyCrystalValue(unit,game);powerLoop.split(game,unit,2)');
+yes("game.enemies.length===1&&!unit.pack");
+run('powerLoop.split(game,unit,3)');
+yes("game.enemies.length===3&&game.enemies.every(e=>e.pack&&e.r===8&&e.hp===18&&dist(e,game.p)>260&&!ordinaryBlocked(e.x,e.y,e.r)&&clearPath(e,game.p,e.r))");
+yes("game.enemies.reduce((s,e)=>s+enemyCrystalValue(e,game),0)===budget");
+run('powerLoop.split(game,one(),3)');
+yes('game.enemies.length===4');
+run("for(const e of game.enemies.slice(0,3))damageEnemy(e,999)");
+yes("game.kills===3&&game.pickups.reduce((s,e)=>s+e.value,0)===budget&&powerLoop.active(game)");
+run("globalThis.expiry38=game.powerLoop.until;mode='paused';step(1)");
+yes("game.t===1&&game.powerLoop.until===expiry38");
+run("mode='playing';globalThis.foe=game.enemies.at(-1);damageEnemy(foe,20)");
+yes('foe.max-foe.hp===29');
+for(const kind of ['warden','choir','jammer','surgeon','shepherd'])yes('powerLoop.factor(game,{kind:"'+kind+'"})===1');
+for(const key of ['elder','secretBoss','archonNode','mini','missionRoute','missionPod','ecoRaised','jammer'])yes("powerLoop.factor(game,{kind:'grunt',"+key+":true})===1");
+run("game.pickups=[{x:game.p.x+120,y:game.p.y,value:4}];game.rifle=0;game.spawn=50;step(.025)");
+yes("dist(game.p,game.pickups[0])<115");
+run("game.boss={hp:1}");yes("!powerLoop.active(game)");
+run("game.boss=null;game.t=expiry38;for(let i=0;i<4;i++)powerLoop.killed(game,foe)");
+yes("!powerLoop.active(game)&&game.powerLoop.until===expiry38");
+run("game.t=19;powerLoop.killed(game,foe);game.t=25;powerLoop.killed(game,foe);powerLoop.killed(game,foe)");
+yes("!powerLoop.active(game)");
+run("powerLoop.killed(game,foe)");yes("powerLoop.active(game)");
+run("begin()");yes("!game.powerLoop&&game.lastPack===undefined");
+for(const flag of ['labShip','labBoss','labBestiary','labWeapon','qaAttempt','boss']){
+ run("begin();game."+flag+"=true;powerLoop.split(game,one(),5)");
+ yes("game.enemies.length===1");
+}
+run("begin();game.t=12;powerLoop.split(game,one(),4)");
+yes("game.enemies.length===1");
+run("begin();game.t=1;game.spawn=0;spawnWave(game,.025)");
+yes("game.enemies.length===3&&game.enemies.every(e=>e.pack)");
+`)(require);

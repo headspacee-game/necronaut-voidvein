@@ -43,7 +43,7 @@ run('game.secretBoss=null;leave()');yes('game.resultRecord.won&&!game.echoSaved&
 run('extraction();enterBox()');const old=panel.children.findLast(b=>b.className==='primary');run('quietRoutes()');old.listeners.click();
 yes('mode==="playing"&&!game.echo');
 const sw=fs.readFileSync('web/sw.js','utf8'),html=fs.readFileSync('web/index.html','utf8');
-for(const a of ['voyages.js?v=030','voyages.css?v=029','echo-vault.js?v=036','game.js?v=037tiers','ship.js?v=036']){
+for(const a of ['voyages.js?v=030','voyages.css?v=029','echo-vault.js?v=036','game.js?v=038','ship.js?v=036']){
  assert.ok(html.includes('"'+a+'"')&&sw.includes("'/"+a+"'"),a)
 }
 console.log('All 48 extended exits, route history, V-07 suspension, optional withdrawal, stale offer and PWA assets passed');
