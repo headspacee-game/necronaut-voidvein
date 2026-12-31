@@ -136,3 +136,24 @@ console.log('Archon 68 BPM 20-bar score, deterministic loop, bounded peak, pause
 assert.ok(!fs.readFileSync('web/pixel/audio.js','utf8').includes('attackCue(kind'),'historical laboratory is unchanged');
 
 console.log('Clean deterministic scores, bounded peak levels, final-boss crossfade, pause, preview and return to ambient passed');
+
+// A skipped cue must not duck the next scene when its original tail expires.
+(async()=>{
+ const mix=run('new AudioMixer()');
+ mix.init({master:100,music:70,effects:80});mix.setScene('playing');
+ const track=mix.activeTrack,events=[],bus=mix.sceneMusic.gain;
+ bus.setTargetAtTime=(value,time,rate)=>events.push({value,time,rate});
+ bus.cancelScheduledValues=t=>{for(let i=events.length-1;i>=0;i--)if(events[i].time>=t)events.splice(i,1)};
+ mix.setScene('vault');mix.rewardBuffer=Promise.resolve({duration:7.6});
+ await mix.playReward();
+ const first=mix.rewardCue;
+ assert.equal(events.at(-2).value,.105);assert.ok(events.at(-2).rate>.1);
+ assert.ok(events.at(-1).time>7.5&&events.at(-1).time<8);
+ assert.equal(first.source.connections[0].connections[0],mix.music);
+ mix.ctx.currentTime+=.4;mix.stopReward();mix.setScene('playing');
+ assert.ok(first.source.stopped);assert.equal(events.at(-1).value,1);
+ assert.ok(events.every(e=>e.time<=mix.ctx.currentTime));
+ mix.setScene('upgrade');await mix.playReward();const second=mix.rewardCue;
+ first.source.onended();assert.equal(mix.rewardCue,second);
+ second.source.onended();assert.equal(mix.rewardCue,null);assert.equal(mix.activeTrack,track);
+})().catch(err=>{console.error(err);process.exitCode=1});

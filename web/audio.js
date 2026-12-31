@@ -9,7 +9,7 @@ class AudioMixer {
     this.setTheme('ambient');
     // Build the longer Archon score during a non-combat idle turn, or lazily on entry.
     this.prepareArchon();
-    if(typeof fetch==='function'&&c.decodeAudioData)this.rewardBuffer=fetch('vault.wav?v=037metal').then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b)).catch(()=>null);
+    if(typeof fetch==='function'&&c.decodeAudioData)this.rewardBuffer=fetch('vault.wav?v=037hook').then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b)).catch(()=>null);
 
   }catch{this.ctx=null;return}}this.update(settings);try{this.ctx.resume().catch(()=>{})}catch{}}
   compose(boss){
@@ -181,8 +181,13 @@ class AudioMixer {
     const cue=this.rewardCue;if(!cue)return;
     this.rewardCue=null;
     const t=this.ctx.currentTime;
-    if(cue.source){cue.gain.gain.setTargetAtTime(0,t,.012);cue.source.stop(t+.06)}
-    this.sceneMusic.gain.setTargetAtTime(this.scene==='playing'?1:.55,t,.1)
+    if(cue.source){
+      // Cancel the scheduled return before a skip or a second chest.
+      this.sceneMusic.gain.cancelScheduledValues(t);
+      cue.gain.gain.setTargetAtTime(0,t,.055);
+      cue.source.stop(t+.31)
+    }
+    this.sceneMusic.gain.setTargetAtTime(this.scene==='playing'?1:.55,t,.14)
   }
   async playReward(){
     this.stopReward();
@@ -191,10 +196,17 @@ class AudioMixer {
     if(this.rewardCue!==cue)return;
     if(!buffer){this.rewardCue=null;this.play('level');return}
     const source=cue.source=c.createBufferSource(),gain=cue.gain=c.createGain();
-    source.buffer=buffer;gain.gain.value=.45;source.connect(gain).connect(this.music);
-    this.sceneMusic.gain.setTargetAtTime(.09,c.currentTime,.045);
-    source.onended=()=>{if(this.rewardCue===cue){this.rewardCue=null;this.sceneMusic.gain.setTargetAtTime(.55,c.currentTime,.15)}};
-    source.start()
+    const t=c.currentTime;
+    source.buffer=buffer;gain.gain.value=0;source.connect(gain).connect(this.music);
+    // Keep the game loop running underneath, including during the final chord.
+    gain.gain.setTargetAtTime(.47,t,.078);
+    this.sceneMusic.gain.setTargetAtTime(.105,t,.155);
+    this.sceneMusic.gain.setTargetAtTime(.55,t+Math.max(0,buffer.duration-.86),.25);
+    source.onended=()=>{
+      source.disconnect();gain.disconnect();
+      if(this.rewardCue===cue)this.rewardCue=null
+    };
+    source.start(t)
   }
   setScene(scene){if(this.rewardCue&&scene!=='upgrade'&&scene!=='vault')this.stopReward();if(scene===this.scene)return;this.scene=scene;if(scene!=='settings')this.previewUntil=0;if(!this.ctx)return;const t=this.ctx.currentTime;
     if(scene!=='playing'){for(const voice of this.gameVoices){try{voice.stop()}catch{}}this.gameVoices.clear();this.cueUntil={}}
