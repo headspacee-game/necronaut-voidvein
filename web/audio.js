@@ -9,7 +9,7 @@ class AudioMixer {
     this.setTheme('ambient');
     // Build the longer Archon score during a non-combat idle turn, or lazily on entry.
     this.prepareArchon();
-    if(typeof fetch==='function'&&c.decodeAudioData)this.rewardBuffer=fetch('vault.wav?v=037hook').then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b)).catch(()=>null);
+    if(typeof fetch==='function'&&c.decodeAudioData)this.rewardBuffer=fetch('vault.wav?v=038stable').then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b)).catch(()=>null);
 
   }catch{this.ctx=null;return}}this.update(settings);try{this.ctx.resume().catch(()=>{})}catch{}}
   compose(boss){

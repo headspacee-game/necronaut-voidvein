@@ -79,7 +79,7 @@ const rewardVault=(()=>{
   session.advance=()=>reveal(true);
   btn('Пропустить заставку',session.advance);
   gameAudio.playReward();
-  session.timer=setTimeout(()=>reveal(false),3750);
+  session.timer=setTimeout(()=>reveal(false),3780);
   return true
  }
  function cache(g){

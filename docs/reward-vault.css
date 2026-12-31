@@ -1,0 +1,36 @@
+#app #panel.vaultPanel{display:grid;justify-items:center;gap:8px;width:min(480px,92vw);padding:14px;background:linear-gradient(#132a32,#0c131d);border:1px solid #977546}
+.vaultTag{font:bold 17px monospace;letter-spacing:2px;color:#ffcf74}
+.vaultArt{background:url(vault.png?v=037) 0 0/300% 100%;width:min(220px,39vh);aspect-ratio:1;image-rendering:pixelated}
+.vaultArt.won{background-position:100% 0;width:min(158px,22vh)}
+.vaultPanel ul{list-style:none;padding:0;margin:0;width:100%;font:14px/1.3 system-ui}
+.vaultPanel li{display:flex;justify-content:space-between;gap:8px;padding:5px;border-top:1px solid #355057;text-align:left;color:#daf7ea}
+.vaultPanel li span{color:#9bc8ca;text-align:right}
+@media (prefers-reduced-motion:no-preference){
+ .vaultArt:not(.won){animation:vaultBeat .46875s ease-out 8,vaultLatch 3.78s steps(1) forwards}
+ @keyframes vaultBeat{0%{transform:translateY(-4px) scale(1.04);filter:brightness(1.3)}100%{transform:none}}
+ @keyframes vaultLatch{75%{background-position:50% 0}}
+}
+@media(max-height:500px){
+ #app #panel.vaultPanel{padding:7px;gap:4px}
+ .vaultArt.won{width:16vh}
+ .vaultPanel ul{font-size:12px}
+ .vaultPanel li{padding:3px}
+}
+.vaultTag.common{color:#bcddd4}
+.vaultTag.rare{color:#83dfff;letter-spacing:3px}
+.vaultTag.rare::before,.vaultTag.rare::after{content:" ◆ ";font-size:.8em}
+.vaultTag.legend{color:#ffdc81;text-shadow:0 0 12px #ec992177;font-size:21px}
+.vaultTag.legend::before,.vaultTag.legend::after{content:" ✦ ";color:#ffeacf}
+.vaultRank{font:700 12px monospace;letter-spacing:2px;color:#ffce85}
+.vaultArt.won.common{background-position:50% 0;filter:drop-shadow(0 0 5px #71b9a366)}
+.vaultArt.won.rare{--aura:#48affd;filter:drop-shadow(0 0 9px #479fff99)}
+.vaultArt.won.legend{--aura:#ffad32;filter:drop-shadow(0 0 13px #ffa62fc9)}
+@media(prefers-reduced-motion:no-preference){
+ .vaultArt.won.rare:not(.instant),.vaultArt.won.legend:not(.instant){animation:vaultSpark .47s ease-out 2}
+ .vaultArt.won.legend:not(.instant){animation-iteration-count:3}
+ @keyframes vaultSpark{25%{transform:scale(1.09);filter:brightness(1.26) drop-shadow(0 0 18px var(--aura))}}
+}
+@media(max-height:400px){
+ .vaultTag.legend{font-size:16px}
+ .vaultRank{font-size:10px}
+}

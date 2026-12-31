@@ -43,7 +43,7 @@ const voyageLog=(()=>{
   const routes=systems.map(k=>g.mission.routes?.[k]);
   const path=routes.map(a=>a?.choice==='standard'?'S':a?.choice==='alt'?'A':'X').join('');
   const used=routes.filter(a=>a?.spent).length;
-  const row={win:!!win,path,used,start:g.archiveStart||(g.secretStarter?'shotgun':'rifle'),t:r.seconds,kills:r.kills,
+  const row={win:!!win,path,used,start:g.archiveStart||(g.secretStarter?'shotgun':'rifle'),t:r.seconds,kills:g.kills,
    echo:g.echoSaved?'saved':g.echo?.state==='abandoned'?'abandoned':g.echo?'lost':'none',lab:!!g.secretLabDefeated};
   g.logEntry=row;
   const data=read();
@@ -93,7 +93,7 @@ const voyageLog=(()=>{
  function result(g){
   if(!g.logEntry)return;
   const d=document.createElement('p');d.className='statNote';
-  d.textContent=(g.archiveStart?titles[starters.indexOf(g.archiveStart)]+' · '+ranking.score(g.resultRecord.seconds,g.kills,g.resultRecord.won)+' очков · ':'')+
+  d.textContent=(g.archiveStart?titles[starters.indexOf(g.archiveStart)]+' · '+ranking.score(g.resultRecord.seconds,g.resultRecord.kills,g.resultRecord.won)+' очков · ':'')+
    (g.logFailed?'Архив не записан':g.archiveStart?'Личный рекорд '+read().best[g.archiveStart]:'Архив обновлён');
   if(!g.logFailed&&g.unlockNames?.length)d.textContent+=' · открыто: '+g.unlockNames.join(', ');
   panel.append(d);btn('Архив экспедиций',()=>show('result'))

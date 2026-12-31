@@ -6,7 +6,7 @@
 .vaultPanel li{display:flex;justify-content:space-between;gap:8px;padding:5px;border-top:1px solid #355057;text-align:left;color:#daf7ea}
 .vaultPanel li span{color:#9bc8ca;text-align:right}
 @media (prefers-reduced-motion:no-preference){
- .vaultArt:not(.won){animation:vaultBeat .46875s ease-out 8,vaultLatch 3.75s steps(1) forwards}
+ .vaultArt:not(.won){animation:vaultBeat .46875s ease-out 8,vaultLatch 3.78s steps(1) forwards}
  @keyframes vaultBeat{0%{transform:translateY(-4px) scale(1.04);filter:brightness(1.3)}100%{transform:none}}
  @keyframes vaultLatch{75%{background-position:50% 0}}
 }
