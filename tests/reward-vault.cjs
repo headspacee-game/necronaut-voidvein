@@ -42,7 +42,7 @@ run("rewardVault.advance();rewardVault.advance()");
 yes("game.p.hp===38&&game.xp===10&&game.level===2&&mode==='upgrade'&&!rewardVault.cache(game)");
 const wav=fs.readFileSync('web/vault.wav');
 assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal((wav.length-44)/wav.readUInt32LE(28),7.6);
-for(const file of ['vault.wav','vault.png','reward-vault.js','reward-vault.css'])assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/'+file+(file==='vault.wav'?'?v=037mix':'?v=037')));
+for(const file of ['vault.wav','vault.png','reward-vault.js','reward-vault.css'])assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/'+file+(file==='vault.wav'?'?v=037metal':'?v=037')));
 // The scratch break continues beyond the reveal, with headroom on every hit.
 for(let j=0;j<7;j++){
  let power=0;
