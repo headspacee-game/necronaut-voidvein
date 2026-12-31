@@ -9,7 +9,7 @@ class AudioMixer {
     this.setTheme('ambient');
     // Build the longer Archon score during a non-combat idle turn, or lazily on entry.
     this.prepareArchon();
-    if(typeof fetch==='function'&&c.decodeAudioData)this.rewardBuffer=fetch('vault.wav?v=037').then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b)).catch(()=>null);
+    if(typeof fetch==='function'&&c.decodeAudioData)this.rewardBuffer=fetch('vault.wav?v=037mix').then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b)).catch(()=>null);
 
   }catch{this.ctx=null;return}}this.update(settings);try{this.ctx.resume().catch(()=>{})}catch{}}
   compose(boss){
@@ -191,7 +191,7 @@ class AudioMixer {
     if(this.rewardCue!==cue)return;
     if(!buffer){this.rewardCue=null;this.play('level');return}
     const source=cue.source=c.createBufferSource(),gain=cue.gain=c.createGain();
-    source.buffer=buffer;gain.gain.value=.68;source.connect(gain).connect(this.music);
+    source.buffer=buffer;gain.gain.value=.51;source.connect(gain).connect(this.music);
     this.sceneMusic.gain.setTargetAtTime(.09,c.currentTime,.045);
     source.onended=()=>{if(this.rewardCue===cue){this.rewardCue=null;this.sceneMusic.gain.setTargetAtTime(.55,c.currentTime,.15)}};
     source.start()

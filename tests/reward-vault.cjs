@@ -42,7 +42,15 @@ run("rewardVault.advance();rewardVault.advance()");
 yes("game.p.hp===38&&game.xp===10&&game.level===2&&mode==='upgrade'&&!rewardVault.cache(game)");
 const wav=fs.readFileSync('web/vault.wav');
 assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal((wav.length-44)/wav.readUInt32LE(28),7.6);
-for(const file of ['vault.wav','vault.png','reward-vault.js','reward-vault.css'])assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/'+file+'?v=037'));
+for(const file of ['vault.wav','vault.png','reward-vault.js','reward-vault.css'])assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/'+file+(file==='vault.wav'?'?v=037mix':'?v=037')));
+// The scratch break continues beyond the reveal, with headroom on every hit.
+for(let j=0;j<7;j++){
+ let power=0;
+ for(let i=44+j*192000;i<44+(j+1)*192000;i+=2){
+  const v=wav.readInt16LE(i)/32768;assert.ok(Math.abs(v)<.96);power+=v*v
+ }
+ assert.ok(Math.sqrt(power/96000)>.08)
+}
 run("globalThis.bus=()=>({gain:{setTargetAtTime(v){this.value=v}}});Object.assign(gameAudio,{ctx:{currentTime:0},master:bus(),music:bus(),fx:bus()});gameAudio.update({master:100,music:0,effects:80})");
 yes("gameAudio.music.gain.value===0&&gameAudio.fx.gain.value===.8");
 `)(require);
