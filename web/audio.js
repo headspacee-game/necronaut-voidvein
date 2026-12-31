@@ -9,6 +9,7 @@ class AudioMixer {
     this.setTheme('ambient');
     // Build the longer Archon score during a non-combat idle turn, or lazily on entry.
     this.prepareArchon();
+    if(typeof fetch==='function'&&c.decodeAudioData)this.rewardBuffer=fetch('vault.wav?v=037').then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b)).catch(()=>null);
 
   }catch{this.ctx=null;return}}this.update(settings);try{this.ctx.resume().catch(()=>{})}catch{}}
   compose(boss){
@@ -176,7 +177,26 @@ class AudioMixer {
   }
   preview(theme){if(!this.ctx)return;this.previewTheme=theme;this.previewUntil=this.ctx.currentTime+12;this.setTheme(theme)}
   update(s){this.settings=s;if(!this.ctx)return;const t=this.ctx.currentTime;for(const [node,key] of [[this.master,'master'],[this.music,'music'],[this.fx,'effects']])node.gain.setTargetAtTime(Math.max(0,Math.min(100,s[key]))/100,t,.025);}
-  setScene(scene){if(scene===this.scene)return;this.scene=scene;if(scene!=='settings')this.previewUntil=0;if(!this.ctx)return;const t=this.ctx.currentTime;
+  stopReward(){
+    const cue=this.rewardCue;if(!cue)return;
+    this.rewardCue=null;
+    const t=this.ctx.currentTime;
+    if(cue.source){cue.gain.gain.setTargetAtTime(0,t,.012);cue.source.stop(t+.06)}
+    this.sceneMusic.gain.setTargetAtTime(this.scene==='playing'?1:.55,t,.1)
+  }
+  async playReward(){
+    this.stopReward();
+    if(!this.ctx||!this.rewardBuffer)return;
+    const cue=this.rewardCue={},c=this.ctx,buffer=await this.rewardBuffer;
+    if(this.rewardCue!==cue)return;
+    if(!buffer){this.rewardCue=null;this.play('level');return}
+    const source=cue.source=c.createBufferSource(),gain=cue.gain=c.createGain();
+    source.buffer=buffer;gain.gain.value=.68;source.connect(gain).connect(this.music);
+    this.sceneMusic.gain.setTargetAtTime(.09,c.currentTime,.045);
+    source.onended=()=>{if(this.rewardCue===cue){this.rewardCue=null;this.sceneMusic.gain.setTargetAtTime(.55,c.currentTime,.15)}};
+    source.start()
+  }
+  setScene(scene){if(this.rewardCue&&scene!=='upgrade'&&scene!=='vault')this.stopReward();if(scene===this.scene)return;this.scene=scene;if(scene!=='settings')this.previewUntil=0;if(!this.ctx)return;const t=this.ctx.currentTime;
     if(scene!=='playing'){for(const voice of this.gameVoices){try{voice.stop()}catch{}}this.gameVoices.clear();this.cueUntil={}}
     this.gameFx.gain.setTargetAtTime(scene==='playing'?1:0,t,.015);this.sceneMusic.gain.setTargetAtTime(scene==='playing'?1:scene==='paused'||scene==='upgrade'?.55:.8,t,.15);
   }

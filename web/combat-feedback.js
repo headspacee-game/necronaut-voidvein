@@ -185,7 +185,7 @@ function drawSynergyFeedback(g){
   const [id,row,col,color]=spec,alpha=Math.min(1,(1-u)*2);
   if(typeof drawDeepSynergy==='function')drawDeepSynergy(q,u);
   if(id&&u<.55&&typeof weaponCinemaStamp==='function')weaponCinemaStamp(id,row,u<.28?col:3,q.x,q.y-15,q.a+(q.key==='rupture'?.55:0),q.key==='rupture'?52:43,Math.max(0,1-u/.55)*.88);
-  if(q.label)feedbackPlayerLabel(q.x,q.y-44-(feedbackReducedMotion()?0:u*8),WEAPON_SYNERGIES[q.key].label,color,alpha);
+  if(q.label)feedbackPlayerLabel(q.x,q.y-44-(feedbackReducedMotion()?0:u*8),WEAPON_SYNERGIES[q.key].label+(q.chain>=3?' ×'+q.chain:''),color,alpha);
  }
 }
 function drawCombatFeedbackAir(g){

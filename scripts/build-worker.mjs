@@ -1,6 +1,6 @@
 import {readdir,readFile,mkdir,writeFile,cp,rm} from 'node:fs/promises';
 const assets={};
-async function walk(folder,prefix=''){for(const f of await readdir(folder,{withFileTypes:true})){const source=folder+'/'+f.name,path=prefix+'/'+f.name;if(f.isDirectory())await walk(source,path);else if(/\.(webp|png)$/.test(f.name)){assets[path]={type:f.name.endsWith('.png')?'image/png':'image/webp',base64:(await readFile(source)).toString('base64')}}else{const type=f.name.endsWith('.js')?'application/javascript':f.name.endsWith('.css')?'text/css':f.name.endsWith('.webmanifest')?'application/manifest+json':'text/html';assets[path]={type:type+'; charset=utf-8',body:await readFile(source,'utf8')}}}}
+async function walk(folder,prefix=''){for(const f of await readdir(folder,{withFileTypes:true})){const source=folder+'/'+f.name,path=prefix+'/'+f.name;if(f.isDirectory())await walk(source,path);else if(/\.(webp|png|wav)$/.test(f.name)){assets[path]={type:f.name.endsWith('.wav')?'audio/wav':f.name.endsWith('.png')?'image/png':'image/webp',base64:(await readFile(source)).toString('base64')}}else{const type=f.name.endsWith('.js')?'application/javascript':f.name.endsWith('.css')?'text/css':f.name.endsWith('.webmanifest')?'application/manifest+json':'text/html';assets[path]={type:type+'; charset=utf-8',body:await readFile(source,'utf8')}}}}
 await walk('web');
 // Reuse identical resources in archived builds without changing their public URLs.
 const paths=new Map(),aliases={};
