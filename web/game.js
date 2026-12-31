@@ -327,7 +327,7 @@ function finish(win){
  if(!game.resultRecord){
   setLabCombatLock(game,false);game.secretBank=bankLabProgress(game,win);endEncounter(game,false);
   expireEncounter(game,false);
-  game.resultRecord={playerId:ranking.playerId,nickname:game.nickname,seconds:Math.floor(game.t),kills:game.kills,level:game.level,won:win};
+  game.resultRecord={playerId:ranking.playerId,nickname:game.nickname,seconds:Math.floor(game.t),kills:creditedKills(game),level:game.level,won:win};
   ranking.result=game.resultRecord;
   if(typeof echoVault!=='undefined')echoVault.bank(game,win);
   if(typeof voyageLog!=='undefined')voyageLog.record(game);
@@ -335,6 +335,14 @@ function finish(win){
  }
  showResult()
 }
+function countKill(g,e){
+ g.kills++;
+ if(!e.pack)return true;
+ if(!e.pack.claimed){e.pack.claimed=true;return true}
+ g.extraPackKills=(g.extraPackKills??0)+1;
+ return false
+}
+function creditedKills(g){return g.kills-(g.extraPackKills??0)}
 function showResult(){
  const record=game.resultRecord,win=record.won;
  mode='result';visibleGame(false);
@@ -342,6 +350,10 @@ function showResult(){
  html('<h2 style="color:'+(win?'#d9ba77':'#df7979')+'">'+title+'</h2>');
  for(const [label,v] of [['Время выживания',fmt(game.t)],['Уничтожено противников',game.kills],['Нанесено урона',game.dealt],['Получено урона',game.taken],['Достигнутый уровень',game.level],['Минимум рассудка',Math.round(game.minSanity)],['Получено мутаций',Object.values(game.mutations).reduce((a,b)=>a+b,0)]]){
   let d=document.createElement('div');d.className='resultline';d.innerHTML='<span>'+label+'</span><strong>'+v+'</strong>';panel.append(d)
+ }
+ if(record.kills!==game.kills){
+  const note=document.createElement('p');note.className='statNote';
+  note.textContent='Для очков: '+record.kills+' · выводок считается за одного противника';panel.append(note)
  }
  if(ownedArtifacts(game).length){const d=document.createElement('p');d.className='statNote';d.textContent='Артефакты: '+ownedArtifacts(game).map(a=>a.name).join(', ');panel.append(d)}
  if(game.encounters?.history.length){const d=document.createElement('p');d.className='statNote';d.textContent='События: '+game.encounters.history.filter(e=>e.status==='complete').length+' завершено · '+game.encounters.history.filter(e=>e.status==='failed').length+' не выполнено';panel.append(d)}
@@ -584,7 +596,7 @@ function acceptEncounter(g,q,random=()=>encounterRandom(g)){
  const id=q.id;
  state.pending=null;state.fx={x:q.x,y:q.y,id,deck:q.deck,until:g.t+.8};entry.status='complete';
  if(id==='distress'){
-  setSanity(g,g.sanity-12);entry.status='active';state.active={id,until:g.t+20,startKills:g.kills,goal:distressTarget(g),entry}
+  setSanity(g,g.sanity-12);entry.status='active';state.active={id,until:g.t+20,startKills:creditedKills(g),goal:distressTarget(g),entry}
  }else if(id==='altar'){
   setSanity(g,g.sanity-25);g.damageMult+=.1;encounterNotice(g,'Алтарь: баз. урон +10%')
  }else if(id==='cache'){
@@ -605,7 +617,7 @@ function tickEncounter(g,dt){
  const a=state.active;
  if(a){
   if(a.id==='distress'){
-   if(g.t<=a.until&&g.kills-a.startKills>=a.goal)endEncounter(g,true);
+   if(g.t<=a.until&&creditedKills(g)-a.startKills>=a.goal)endEncounter(g,true);
    else if(g.t>=a.until)endEncounter(g,false)
   }else if(g.t>=a.until)endEncounter(g,true)
  }
@@ -623,7 +635,7 @@ function encounterStatus(g){
  const state=g.encounters,a=state?.active,q=state?.pending;
  if(a){
   const left=Math.max(0,Math.ceil(a.until-g.t));
-  return a.id==='distress'?'Сигнал: '+Math.min(a.goal,g.kills-a.startKills)+'/'+a.goal+' · '+left+' с':'Перегрузка · '+left+' с'
+  return a.id==='distress'?'Сигнал: '+Math.min(a.goal,creditedKills(g)-a.startKills)+'/'+a.goal+' · '+left+' с':'Перегрузка · '+left+' с'
  }
  if(!q)return '';
  const left=Math.max(0,Math.ceil(q.until-g.t)),d=encounterDefs[q.id];
@@ -855,7 +867,7 @@ function damageEnemy(e,amount,kind='rifle',angle=null,blast=null,ecoTransfer=nul
  const color=armored?'#a4c6d6':({shotgun:'#e5ad68',coil:'#8eeaf0',pulse:'#a3ede0',flame:'#ff9355',abyss:'#c3a3db',lash:'#dab0e7',disc:'#9ce3cf',blades:'#dbdec2',infection:'#a1b67c',phantomEcho:'#a6bad1'})[kind]||'#d0e9d8';
  if(g.impacts.length<128)g.impacts.push({x:e.x,y:e.y-(e.elder?5:10),angle,kind,color,at:g.t,life:kind==='flame'?.24:['rifle','shotgun','disc'].includes(kind)?.30:.19,damage:dmg,killed:e.hp===0,armored});
  if(e.lastImpactSound==null||g.t-e.lastImpactSound>.06){sfx('impact');e.lastImpactSound=g.t}
- burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(e.jammer&&typeof rewardVault!=='undefined')rewardVault.drop(g,e);if(typeof ecoDead==='function')ecoDead(g,e);if(e.ecoRaised){burst(e.x,e.y,'#bb9067',12);sfx('kill');return}if(e.secretBoss){defeatSecretBoss(g,e);return}if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}g.kills++;if(ecoTransfer==null&&typeof powerLoop!=='undefined')powerLoop.killed(g,e);if(ecoTransfer==null&&g.branches&&!e.missionPod)mutationBranches.killed(g,e);const routeKill=ecoTransfer==null&&typeof missionRouteKilled==='function'&&missionRouteKilled(g,e,kind);if(ecoTransfer==null&&!e.missionRoute)mutantDashRefund(g,kind);if(e.missionPod){if(!routeKill&&g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else if(!e.lateElder)g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:enemyCrystalValue(e,g)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
+ burst(e.x,e.y,color,kind==='shotgun'?4:5);if(e.hp===0){if(e.jammer&&typeof rewardVault!=='undefined')rewardVault.drop(g,e);if(typeof ecoDead==='function')ecoDead(g,e);if(e.ecoRaised){burst(e.x,e.y,'#bb9067',12);sfx('kill');return}if(e.secretBoss){defeatSecretBoss(g,e);return}if(e.elder){e.ishMarkFx=[];e.ishBeamFx=[];e.ishVolleyFx=null}const firstPackKill=countKill(g,e);if(ecoTransfer==null&&typeof powerLoop!=='undefined')powerLoop.killed(g,e);if(ecoTransfer==null&&firstPackKill&&g.branches&&!e.missionPod)mutationBranches.killed(g,e);const routeKill=ecoTransfer==null&&typeof missionRouteKilled==='function'&&missionRouteKilled(g,e,kind);if(ecoTransfer==null&&firstPackKill&&!e.missionRoute)mutantDashRefund(g,kind);if(e.missionPod){if(!routeKill&&g.mission){g.mission.podDefeated++;if(medWaveReady(g.mission))missionNotice(g,'Заражённые убиты · заберите коды');}}else if(!e.lateElder)g.pickups.push({x:e.x,y:e.y,lucid:!!e.special,value:enemyCrystalValue(e,g)});burst(e.x,e.y,'#619e7d',12);spitterDeath(e,g);if(e.kind==='carrier')broodBurst(e,g);if(e.mini)unlockDecks(g,e);awardLabCard(g,e);sfx('kill')}}
 const upgrades=[
 {id:'rifle',name:'Рельсовая винтовка',desc:g=>'Базовый урон выстрела +5',apply:g=>g.rifle++},
 {id:'speed',name:'Сапоги контрабандиста',desc:g=>'Скорость передвижения +15',apply:g=>g.speed+=15},

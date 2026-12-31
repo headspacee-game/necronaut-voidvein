@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 const pre=fs.readFileSync('tests/lab-isolation-smoke.cjs','utf8').split('const LAB=run')[0];
 new Function('require',pre+String.raw`
-run(fs.readFileSync('web/power-loop.js','utf8'));
+for(const f of ['power-loop','mutation-branches'])run(fs.readFileSync('web/'+f+'.js','utf8'));
 const yes=s=>assert.equal(run(s),true,s);
 run("globalThis.begin=()=>{start('ship');game.enemies=[];game.t=1};begin();globalThis.one=()=>enemy('grunt',{x:game.p.x+310,y:game.p.y})");
 run('globalThis.unit=one();globalThis.budget=enemyCrystalValue(unit,game);powerLoop.split(game,unit,2)');
@@ -12,12 +12,19 @@ yes("game.enemies.length===3&&game.enemies.every(e=>e.pack&&e.r===8&&e.hp===18&&
 yes("game.enemies.reduce((s,e)=>s+enemyCrystalValue(e,game),0)===budget");
 run('powerLoop.split(game,one(),3)');
 yes('game.enemies.length===4');
-run("for(const e of game.enemies.slice(0,3))damageEnemy(e,999)");
+run("globalThis.regen38=game.branches={flesh:'regen'};globalThis.pack38=game.enemies.slice(0,3);damageEnemy(pack38[1],999)");
+yes("game.kills===1&&creditedKills(game)===1");
+run("damageEnemy(pack38[1],999);damageEnemy(pack38[0],999);damageEnemy(pack38[2],999)");
+yes("game.kills===3&&creditedKills(game)===1");
+yes("ranking.score(100,creditedKills(game),false)===200");
+yes("regen38.chain.length===1");
 yes("game.kills===3&&game.pickups.reduce((s,e)=>s+e.value,0)===budget&&powerLoop.active(game)");
 run("globalThis.expiry38=game.powerLoop.until;mode='paused';step(1)");
 yes("game.t===1&&game.powerLoop.until===expiry38");
 run("mode='playing';globalThis.foe=game.enemies.at(-1);damageEnemy(foe,20)");
 yes('foe.max-foe.hp===29');
+run("damageEnemy(foe,999)");
+yes("game.kills===4&&creditedKills(game)===2&&regen38.chain.length===2");
 for(const kind of ['warden','choir','jammer','surgeon','shepherd'])yes('powerLoop.factor(game,{kind:"'+kind+'"})===1');
 for(const key of ['elder','secretBoss','archonNode','mini','missionRoute','missionPod','ecoRaised','jammer'])yes("powerLoop.factor(game,{kind:'grunt',"+key+":true})===1");
 run("game.pickups=[{x:game.p.x+120,y:game.p.y,value:4}];game.rifle=0;game.spawn=50;step(.025)");
@@ -28,7 +35,9 @@ yes("!powerLoop.active(game)&&game.powerLoop.until===expiry38");
 run("game.t=19;powerLoop.killed(game,foe);game.t=25;powerLoop.killed(game,foe);powerLoop.killed(game,foe)");
 yes("!powerLoop.active(game)");
 run("powerLoop.killed(game,foe)");yes("powerLoop.active(game)");
-run("begin()");yes("!game.powerLoop&&game.lastPack===undefined");
+run("finish(false)");
+yes("game.resultRecord.kills===2&&game.kills===4");
+run("begin()");yes("!game.powerLoop&&game.lastPack===undefined&&creditedKills(game)===0");
 for(const flag of ['labShip','labBoss','labBestiary','labWeapon','qaAttempt','boss']){
  run("begin();game."+flag+"=true;powerLoop.split(game,one(),5)");
  yes("game.enemies.length===1");

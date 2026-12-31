@@ -21,7 +21,8 @@ const powerLoop=(()=>{
      g.enemies.some(b=>b!==e&&b.hp>0&&dist(q,b)<b.r+18)))continue;
    const xp=enemyCrystalValue(e,g),hp=18+Math.floor(g.t/20);
    const pack=[e,enemy('brood',spots[1]),enemy('brood',spots[2])];
-   pack.forEach((unit,i)=>Object.assign(unit,spots[i],{kind:'brood',fast:false,pack:true,
+   const credit={claimed:false};
+   pack.forEach((unit,i)=>Object.assign(unit,spots[i],{kind:'brood',fast:false,pack:credit,
     hp,max:hp,speed:138+4*i,damage:5,r:8,xp:Math.floor(xp/3)+(i<xp%3?1:0)}));
    g.lastPack=slot;
    return
