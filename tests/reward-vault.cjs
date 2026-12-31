@@ -8,24 +8,31 @@ env.clearTimeout=()=>{};
 run(fs.readFileSync('web/reward-vault.js','utf8'));
 run("globalThis.begin=()=>{start('ship');Object.assign(game,{rifle:4,coil:1,pulse:1});game.p.hp=50};begin()");
 const yes=s=>assert.equal(run(s),true,s);
-run("globalThis.jam=()=>({...game.p,jammer:true})");
-for(const flag of ['ecoRaised','mini','secretBoss','missionPod','elder'])yes('!rewardVault.drop(game,{...jam(),'+flag+':true},()=>0)');
-yes('!rewardVault.drop(game,jam,()=>0)');
-yes('!rewardVault.drop(game,jam(),()=>.06)');
-yes('rewardVault.drop(game,jam(),()=>.0599)&&!rewardVault.drop(game,jam(),()=>0)');
+run("globalThis.jam=()=>({...game.p,kind:'jammer',jammer:true,hp:0,vaultEligible:true});globalThis.dead=jam();game.enemies.push(dead)");
+for(const flag of ['ecoRaised','mini','secretBoss','missionPod','elder'])yes('(()=>{dead.'+flag+'=true;const blocked=!rewardVault.drop(game,dead);delete dead.'+flag+';return blocked})()');
+yes('!rewardVault.drop(game,jam())');
+for(const key of ['labAttack','labBestiary','labBoss','labShip','labWeapon','qaAttempt'])yes('(()=>{game.'+key+'=true;const blocked=!rewardVault.drop(game,dead);delete game.'+key+';return blocked})()');
+run("dead.vaultEligible=false");yes("!rewardVault.drop(game,dead)");
+run("dead.vaultEligible=true;dead.hp=1");yes("!rewardVault.drop(game,dead)");
+run("dead.hp=0");yes("rewardVault.drop(game,dead)&&!rewardVault.drop(game,dead)");
+run("rewardVault.collect(game,()=>.9);rewardVault.advance();rewardVault.advance()");
+yes("!rewardVault.drop(game,dead)&&!game.vault");
 yes("!rewardVault.collect({...game})");
-for(const [r,n] of [[.3,1],[.05,3],[.049,5]]){
+for(const [r,n] of [[.18,1],[.03,3],[.029,5]]){
  run('begin();game.vault=jam();game.xp=game.xpNeed;game.dashCd=2');
  yes('rewardVault.collect(game,()=>'+r+')');
  yes("mode==='vault'&&!rewardVault.collect(game)");
  run('step(2);rewardVault.advance()');timers.at(-1)();
+ assert.ok(run('panel.innerHTML').includes(({1:'ОБЫЧНЫЙ',3:'РЕДКИЙ',5:'ДЖЕКПОТ'})[n]));
+ yes("panel.innerHTML.includes('instant')");
  yes('game.t===0&&game.dashCd===2&&Object.keys(game.upgradeCounts).length==='+n);
  yes("Object.values(game.upgradeCounts).every(x=>x===1)&&game.level===1&&!evolved(game,'rifle')&&arsenal(game).length===3");
  run('rewardVault.advance();rewardVault.advance()');
  yes("mode==='upgrade'&&game.level===2&&game.xp===0")
 }
-run("begin();game.mutations.eye=1;game.vault=jam();rewardVault.collect(game,()=>0)");
+run("begin();game.mutations.eye=1;game.vault=jam();let firstRoll=true;rewardVault.collect(game,()=>firstRoll?(firstRoll=false,0):.99)");
 timers.at(-1)();
+yes("panel.innerHTML.includes('ЛЕГЕНДАРНЫЙ')&&!panel.innerHTML.includes('instant')");
 yes("game.rifle===5&&evolved(game,'rifle')&&game.evoNotice.text===recipes.rifle[1]");
 run('rewardVault.advance();begin();game.vault=jam();rewardVault.collect(game,()=>0);begin()');
 timers.at(-1)();yes("mode==='playing'&&game.rifle===4&&!game.vault&&!game.vaultDropped");
@@ -42,7 +49,7 @@ run("rewardVault.advance();rewardVault.advance()");
 yes("game.p.hp===38&&game.xp===10&&game.level===2&&mode==='upgrade'&&!rewardVault.cache(game)");
 const wav=fs.readFileSync('web/vault.wav');
 assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal((wav.length-44)/wav.readUInt32LE(28),7.6);
-for(const file of ['vault.wav','vault.png','reward-vault.js','reward-vault.css'])assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/'+file+(file==='vault.wav'?'?v=037hook':'?v=037')));
+for(const file of ['vault.wav','vault.png','reward-vault.js','reward-vault.css'])assert.ok(fs.readFileSync('web/sw.js','utf8').includes('/'+file+(file==='vault.wav'?'?v=037hook':file==='vault.png'?'?v=037':'?v=037tiers')));
 // The guitar groove continues beyond the reveal, with headroom on every hit.
 for(let j=0;j<7;j++){
  let power=0;

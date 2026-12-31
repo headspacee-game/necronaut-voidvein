@@ -5,8 +5,11 @@ const rewardVault=(()=>{
  art.src='vault.png?v=037';
  const roll=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;
  let active=null;
- function drop(g,e,random=roll){
-  if(!ordinaryTwinRun(g)||g.vaultDropped||!e.jammer||!ordinarySynergyTarget(e)||labProtected(g)||labOverlap(e.x,e.y,18)||random()>=.06)return false;
+ function drop(g,e){
+  // Only the ship spawn director marks eligible Jammers. Training spawns never qualify.
+  if(game!==g||mode!=='playing'||!ordinaryTwinRun(g)||g.vaultDropped||!e.vaultEligible||
+    e.kind!=='jammer'||!e.jammer||e.hp!==0||!g.enemies.includes(e)||!ordinarySynergyTarget(e)||
+    labProtected(g)||labOverlap(e.x,e.y,18))return false;
   g.vaultDropped=true;
   g.vault={x:e.x,y:e.y,deck:layoutIndex};
   return true
@@ -14,14 +17,27 @@ const rewardVault=(()=>{
  function draw(g){
   const q=g.vault;
   if(!q||(!shipWorld&&q.deck!==layoutIndex)||!art.naturalWidth)return;
-  ctx.drawImage(art,0,0,192,192,q.x-28,q.y-37,56,56)
+  ctx.save();
+  ctx.shadowColor='#ffc861';ctx.shadowBlur=9;
+  ctx.drawImage(art,0,0,192,192,q.x-33,q.y-42,66,66);
+  ctx.restore()
  }
  function pick(g,random){
   // Never claim an empty weapon slot or force a sanity change on a low-sanity build.
   const pool=available(g).filter(u=>gear[u.id]?g[u.id]>0:u.id!=='focus');
-  const r=random(),max=r<.05?5:r<.30?3:1;
+  const r=random(),max=r<.03?5:r<.18?3:1;
   const n=max>=5&&pool.length>=5?5:max>=3&&pool.length>=3?3:1;
-  return Array.from({length:n},()=>pool.splice(Math.floor(random()*pool.length),1)[0])
+  const loot=[];
+  if(n===5){
+   // Test the actual recipes on a copy. The normal upgrade handler grants the evolution.
+   const ready=pool.filter(u=>g[u.id]===4&&evolved({...g,[u.id]:5},u.id));
+   if(ready.length){
+    const first=ready[Math.floor(random()*ready.length)];
+    loot.push(first);pool.splice(pool.indexOf(first),1)
+   }
+  }
+  while(loot.length<n)loot.push(pool.splice(Math.floor(random()*pool.length),1)[0]);
+  return loot
  }
  function reset(){
   if(!active)return;
@@ -49,7 +65,13 @@ const rewardVault=(()=>{
     const info=u.desc(g),gained=applyUpgrade(g,u,false,true);
     return '<li><b>'+u.name+'</b><span>'+(gained?recipes[gained][1]:info)+'</span></li>'
    });
-   html('<div class="vaultTag">ПОЛУЧЕНО ×'+rows.length+'</div><div class="vaultArt won"></div><ul>'+rows.join('')+'</ul>');
+   const tiers={1:['common','ОБЫЧНЫЙ'],3:['rare','РЕДКИЙ'],5:['legend','ЛЕГЕНДАРНЫЙ']};
+   const [tier,title]=receipt?['cache','ПОЛУЧЕНО']:tiers[rows.length];
+   const header=tier==='legend'?'ДЖЕКПОТ ×5':title+' ×'+rows.length;
+   html('<div class="vaultTag '+tier+'" role="status">'+header+'</div>'+
+    '<div class="vaultArt won '+tier+(skip?' instant':'')+'"></div>'+
+    (tier==='legend'?'<strong class="vaultRank">'+title+' ТАЙНИК</strong>':'')+
+    '<ul>'+rows.join('')+'</ul>');
    session.advance=()=>{if(!valid())return;reset();resume();updateHud();levelUp()};
    btn('Продолжить',session.advance,true);
    overlay.scrollTop=0

@@ -16,3 +16,21 @@
  .vaultPanel ul{font-size:12px}
  .vaultPanel li{padding:3px}
 }
+.vaultTag.common{color:#bcddd4}
+.vaultTag.rare{color:#83dfff;letter-spacing:3px}
+.vaultTag.rare::before,.vaultTag.rare::after{content:" ◆ ";font-size:.8em}
+.vaultTag.legend{color:#ffdc81;text-shadow:0 0 12px #ec992177;font-size:21px}
+.vaultTag.legend::before,.vaultTag.legend::after{content:" ✦ ";color:#ffeacf}
+.vaultRank{font:700 12px monospace;letter-spacing:2px;color:#ffce85}
+.vaultArt.won.common{background-position:50% 0;filter:drop-shadow(0 0 5px #71b9a366)}
+.vaultArt.won.rare{--aura:#48affd;filter:drop-shadow(0 0 9px #479fff99)}
+.vaultArt.won.legend{--aura:#ffad32;filter:drop-shadow(0 0 13px #ffa62fc9)}
+@media(prefers-reduced-motion:no-preference){
+ .vaultArt.won.rare:not(.instant),.vaultArt.won.legend:not(.instant){animation:vaultSpark .47s ease-out 2}
+ .vaultArt.won.legend:not(.instant){animation-iteration-count:3}
+ @keyframes vaultSpark{25%{transform:scale(1.09);filter:brightness(1.26) drop-shadow(0 0 18px var(--aura))}}
+}
+@media(max-height:400px){
+ .vaultTag.legend{font-size:16px}
+ .vaultRank{font-size:10px}
+}

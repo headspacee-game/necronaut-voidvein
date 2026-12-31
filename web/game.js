@@ -1608,7 +1608,7 @@ function spawnWave(g,dt){
    if(ecoPick)enemy(ecoPick);
    else if(jammer){
     const e=enemy('jammer');
-    if(e){g.nextJammer=g.t+JAMMER.respawn;g.evoNotice={text:'Глушитель · выйди из кольца',until:g.t+3}}
+    if(e){e.vaultEligible=true;g.nextJammer=g.t+JAMMER.respawn;g.evoNotice={text:'Глушитель · выйди из кольца',until:g.t+3}}
    }else enemy()
   }
   g.spawn=spawnInterval(g)
